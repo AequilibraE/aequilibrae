@@ -162,10 +162,11 @@ class Ipf:
 
             core = next(iter(self.matrix))
             self.output = self.matrix.subset([core])
+            seed = self.output[core]
             if self.nan_as_zero:
-                self.output[core] = np.nan_to_num(self.output[core])
+                np.nan_to_num(seed, copy=False)
 
-            tot_matrix = np.nansum(self.output[core])
+            tot_matrix = np.nansum(seed)
 
             # Reporting
             self.report.append("Target convergence criteria: " + str(conv_criteria))
@@ -179,7 +180,6 @@ class Ipf:
             self.report.append("Iteration,   Convergence")
             self.gap = conv_criteria + 1
 
-            seed = np.array(self.output[core], copy=True)
             iterations, self.gap = ipf_core(
                 seed,
                 self.__row_vector,
@@ -188,7 +188,6 @@ class Ipf:
                 tolerance=conv_criteria,
                 cores=self.cpus,
             )
-            self.output[core] = seed
 
             self.report.append(str(iterations) + "   ,   " + str("{:4,.10f}".format(float(np.nansum(self.gap)))))
 
@@ -216,6 +215,7 @@ class Ipf:
             procedure_id=self.procedure_id,
             timestamp=self.procedure_date,
         )
+        return record
 
     def __get_parameters(self, model):
         parameters = self.project.parameters if self.project is not None else Parameters().parameters

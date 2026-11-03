@@ -240,6 +240,16 @@ Times are medians of three measured executions after one untimed warmup, run
 sequentially on an AMD Ryzen 9 6900HX (8 physical cores, 16 logical CPUs),
 Windows.
 
+Iterative proportional fitting
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The IPF no longer rescales the whole matrix twice per iteration. It updates one factor per row and one per column
+in a single read-only pass over the seed matrix, and applies them once at the end. For matrices of 2,500 zones or
+more, this is between 4 and 7 times faster than in AequilibraE 1.X, both on a single thread and on all threads of
+a 24-core workstation. See :doc:`distribution_procedures/IPF_benchmark` for details.
+
+The balancing factors are also available through ``ipf_factors``, which does not modify the seed matrix.
+
 
 API Changes
 --------------------
@@ -699,6 +709,13 @@ stations are written with ``location_type`` 1.
 .. code-block:: python
 
     transit.export_gtfs("feed.zip", agency_url="https://www.agency.com", agency_timezone="America/Santiago")
+
+Iterative proportional fitting
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* Rows with a zero target total are now emptied. They used to keep their seed values, so the balanced matrix did
+  not add up to the targets.
+* The number of iterations returned by ``ipf_core`` is the number of iterations performed. It used to be one less.
 
 Connectivity Analysis
 ~~~~~~~~~~~~~~~~~~~~~
