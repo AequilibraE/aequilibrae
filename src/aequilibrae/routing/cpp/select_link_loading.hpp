@@ -104,7 +104,7 @@ void load_selected_paths(const SearchResults<Cost> &results,
   }
 
   if (has_selected_demand) {
-    cascade_loads(results, loading, output);
+    cascade_loads</*skip_zero_rows=*/true>(results, loading, output);
   }
 }
 

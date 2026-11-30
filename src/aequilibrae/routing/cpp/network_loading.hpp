@@ -13,7 +13,7 @@ namespace aequilibrae::paths::cpp::routing {
 // Both ordinary and selected loading seed demand at terminal states. Parents
 // receive demand from all their children before loading their own connector.
 // Preserves turn arrival history.
-template <typename T, typename Cost>
+template <bool SkipZeroRows = false, typename T, typename Cost>
 void cascade_loads(const SearchResults<Cost> &results,
                    const LoadingWorkspace<T> &workspace,
                    const LoadingOutputs<T> &output) noexcept {
@@ -29,6 +29,14 @@ void cascade_loads(const SearchResults<Cost> &results,
     }
 
     const T *row = workspace.state_loads + state * classes;
+    if constexpr (SkipZeroRows) {
+      // All children have contributed, so a zero row has nothing to propagate.
+      if (std::all_of(row, row + classes,
+                      [](T load) { return load == T{0}; })) {
+        continue;
+      }
+    }
+
     T *parent = workspace.state_loads + results.predecessors[state] * classes;
     T *link = output.link_loads + results.connectors[state] * classes;
 
