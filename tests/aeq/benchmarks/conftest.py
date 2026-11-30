@@ -37,6 +37,8 @@ pytest ./tests/aeq/benchmarks/* --benchmark-only
 So these tests are skipped with:
 pytest .
 
+Use BENCHMARK_ITERATIONS and BENCHMARK_CORES to limit the work for a short run.
+
 """
 
 
@@ -45,6 +47,7 @@ ITERATIONS = 1000
 if "BENCHMARK_ITERATIONS" in os.environ:
     ITERATIONS = int(os.environ["BENCHMARK_ITERATIONS"])
     assert ITERATIONS > 0, "BENCHMARK_ITERATIONS must be above 0"
+CORES = int(os.environ["BENCHMARK_CORES"]) if "BENCHMARK_CORES" in os.environ else None
 RGAP_TARGET = 1e-15
 
 R2_MINIMUM = 0.95
@@ -250,6 +253,29 @@ def save_flow_results_with_nodes(results_with_nodes: pd.DataFrame, model_name: s
     results_with_nodes.to_parquet(benchmark_reports_dir / f"{model_name}_{algorithm}_results_with_nodes.parquet")
 
 
+def make_assignment(graph, matrix, algorithm, *, select_links=None):
+    """Configure a clean TrafficAssignment per trial."""
+    tc = TrafficClass("car", graph, matrix)
+    if "toll" in graph.network.columns:
+        tc.set_fixed_cost("toll")
+        tc.set_vot(1.0)
+    if select_links:
+        tc.set_select_links(select_links)
+
+    assignment = TrafficAssignment()
+    assignment.set_classes([tc])
+    if CORES is not None:
+        assignment.set_cores(CORES)
+    assignment.set_vdf("BPR")
+    assignment.set_vdf_parameters({"alpha": "b", "beta": "power"})
+    assignment.set_capacity_field("capacity")
+    assignment.set_time_field("free_flow_time")
+    assignment.max_iter = ITERATIONS
+    assignment.rgap_target = RGAP_TARGET
+    assignment.set_algorithm(algorithm)
+    return assignment
+
+
 def run_validation(
     benchmark,
     graph,
@@ -259,6 +285,7 @@ def run_validation(
     algorithm,
     *,
     known_pass=None,
+    select_links=None,
 ):
     """Configure, run, bench and validate.
 
@@ -293,28 +320,10 @@ def run_validation(
         else:
             int_limit = max(INTERCEPT_MINIMUM, kp_int)
 
-    # --- factory for a clean TrafficAssignment per trial ---
-    def _make_assignment():
-        tc = TrafficClass("car", graph, matrix)
-        if "toll" in graph.network.columns:
-            tc.set_fixed_cost("toll")
-            tc.set_vot(1.0)
-
-        a = TrafficAssignment()
-        a.set_classes([tc])
-        a.set_vdf("BPR")
-        a.set_vdf_parameters({"alpha": "b", "beta": "power"})
-        a.set_capacity_field("capacity")
-        a.set_time_field("free_flow_time")
-        a.max_iter = ITERATIONS
-        a.rgap_target = RGAP_TARGET
-        a.set_algorithm(algorithm)
-        return a
-
     trials: list[pd.DataFrame] = []
 
     def _benchmarked():
-        assig: TrafficAssignment = _make_assignment()
+        assig = make_assignment(graph, matrix, algorithm, select_links=select_links)
         assig.execute()
         trials.append(assig.report())
         return assig
@@ -328,9 +337,10 @@ def run_validation(
     )
     assert len(results_with_nodes) > 0, "No matching links between assignment results and TNTP reference"
 
-    save_flow_results_with_nodes(results_with_nodes, stub, algorithm)
+    report_stub = f"{stub}_select_link_{len(select_links)}" if select_links else stub
+    save_flow_results_with_nodes(results_with_nodes, report_stub, algorithm)
 
-    save_convergence_report(trials, stub, algorithm)
+    save_convergence_report(trials, report_stub, algorithm)
 
     assert_flow_regression(
         results_with_nodes["PCE_AB"].values,
