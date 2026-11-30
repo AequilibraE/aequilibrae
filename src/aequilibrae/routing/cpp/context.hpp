@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 namespace aequilibrae::paths::cpp::routing {
 
@@ -51,15 +52,15 @@ template <typename T> struct SkimmingContext {
   }
 };
 
+constexpr std::size_t select_link_word_count(std::size_t set_count) noexcept {
+  return set_count / 64 + (set_count % 64 != 0);
+}
+
 // Masks are fixed at setup and shared across origins and workers.
 struct SelectLinkContext {
   std::size_t link_count = 0;
   std::size_t set_count = 0;
-  const bool *masks = nullptr; // [sets, links]
-
-  const bool *selection(std::size_t index) const noexcept {
-    return link_count ? masks + index * link_count : nullptr;
-  }
+  const std::uint64_t *link_masks = nullptr; // [links, words]
 };
 
 } // namespace aequilibrae::paths::cpp::routing

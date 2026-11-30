@@ -221,8 +221,8 @@ operation, with a matching C++ view:
 * ``SkimmingWorkspace`` has a ``[states, additive fields]`` buffer for summing
   skim values along paths. Skims taken directly from search labels do not
   need this buffer (costs and turn penalties).
-* ``SelectLinkWorkspace`` has one boolean per state to mark selected paths.
-  We process selection sets one at a time, so we only need one such buffer.
+* ``SelectLinkWorkspace`` has one packed mask per state to mark selected paths.
+  We mark paths for all selection sets in one walk of the settled states.
 * ``SelectLinkODWorkspace`` has one COO builder per selection set for the OD
   records produced by a worker.
 

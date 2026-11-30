@@ -81,11 +81,11 @@ template <typename T> struct SkimmingWorkspace {
   T *state_skims = nullptr; // [states, additive fields]
 };
 
-// Process sets sequentially so membership scratch does not grow with set count.
+// Mark path membership for all sets in one walk of the settled states.
 // Demand cascades use a separately supplied LoadingWorkspace.
 struct SelectLinkWorkspace {
-  std::size_t state_count = 0;
-  bool *selected_paths = nullptr;
+  std::size_t word_count = 0;
+  std::uint64_t *path_masks = nullptr; // [states, words]
 };
 
 // Group worker scratch for the assignment driver. Each kernel accepts only
