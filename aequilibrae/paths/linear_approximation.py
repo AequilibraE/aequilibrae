@@ -290,12 +290,12 @@ class LinearApproximation(WorkerThread):
                     for name, idx in c._aon_results._selected_links.items():
                         copy_two_dimensions(
                             self.sl_step_dir_ll[c._id][name]["sdr"],
-                            np.sum(aux_res.temp_sl_link_loading, axis=0)[idx, :, :],
+                            np.sum(aux_res.temp_sl_link_loading[:, idx, :, :], axis=0),
                             self.cores,
                         )
                         copy_three_dimensions(
                             self.sl_step_dir_od[c._id][name]["sdr"],
-                            np.sum(aux_res.temp_sl_od_matrix, axis=0)[idx, :, :, :],
+                            np.sum(aux_res.temp_sl_od_matrix[:, idx, :, :, :], axis=0),
                             self.cores,
                         )
 
@@ -345,7 +345,7 @@ class LinearApproximation(WorkerThread):
                         linear_combination(
                             sl_step_dir_ll["sdr"],
                             sl_step_dir_ll["sdr"],
-                            np.sum(aux_res.temp_sl_link_loading, axis=0)[idx, :, :],
+                            np.sum(aux_res.temp_sl_link_loading[:, idx, :, :], axis=0),
                             self.conjugate_stepsize,
                             self.cores,
                         )
@@ -353,7 +353,7 @@ class LinearApproximation(WorkerThread):
                         linear_combination_skims(
                             sl_step_dir_od["sdr"],
                             sl_step_dir_od["sdr"],
-                            np.sum(aux_res.temp_sl_od_matrix, axis=0)[idx, :, :, :],
+                            np.sum(aux_res.temp_sl_od_matrix[:, idx, :, :, :], axis=0),
                             self.conjugate_stepsize,
                             self.cores,
                         )
@@ -413,7 +413,7 @@ class LinearApproximation(WorkerThread):
 
                         triple_linear_combination(
                             sl_step_dir_ll["sdr"],
-                            np.sum(aux_res.temp_sl_link_loading, axis=0)[idx, :, :],
+                            np.sum(aux_res.temp_sl_link_loading[:, idx, :, :], axis=0),
                             sl_step_dir_ll["sdr"],
                             sl_step_dir_ll["prev_sdr"],
                             self.betas,
@@ -422,7 +422,7 @@ class LinearApproximation(WorkerThread):
 
                         triple_linear_combination_skims(
                             sl_step_dir_od["sdr"],
-                            np.sum(aux_res.temp_sl_od_matrix, axis=0)[idx, :, :, :],
+                            np.sum(aux_res.temp_sl_od_matrix[:, idx, :, :, :], axis=0),
                             sl_step_dir_od["sdr"],
                             sl_step_dir_od["prev_sdr"],
                             self.betas,
@@ -573,19 +573,18 @@ class LinearApproximation(WorkerThread):
                         copy_three_dimensions(c.results.skims.matrix_view, c._aon_results.skims.matrix_view, self.cores)
 
                     if c._selected_links:
+                        aux_res = self.aons[c._id].aux_res
                         for name, idx in c._aon_results._selected_links.items():
                             # Copy the temporary results into the final od matrix, referenced by link_set name
                             # The temp has an index associated with the link_set name
                             copy_three_dimensions(
                                 c.results.select_link_od.matrix[name],  # matrix being written into
-                                np.sum(self.aons[c._id].aux_res.temp_sl_od_matrix, axis=0)[
-                                    idx, :, :, :
-                                ],  # results after the iteration
+                                np.sum(aux_res.temp_sl_od_matrix[:, idx, :, :, :], axis=0),  # iteration results
                                 self.cores,  # core count
                             )
                             copy_two_dimensions(
                                 c.results.select_link_loading[name],  # output matrix
-                                np.sum(self.aons[c._id].aux_res.temp_sl_link_loading, axis=0)[idx, :, :],  # matrix 1
+                                np.sum(aux_res.temp_sl_link_loading[:, idx, :, :], axis=0),  # matrix 1
                                 self.cores,  # core count
                             )
                     flows.append(c.results.total_link_loads)
