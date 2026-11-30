@@ -1,4 +1,5 @@
 from libc.stddef cimport size_t
+from libc.stdint cimport uint64_t
 from libcpp cimport bool as cpp_bool
 from libcpp.vector cimport vector
 
@@ -39,12 +40,13 @@ cdef extern from "context.hpp" namespace "aequilibrae::paths::cpp::routing" nogi
         cpp_bool has_cost_field() noexcept
         cpp_bool has_turn_cost_field() noexcept
 
+    size_t select_link_word_count(size_t set_count) noexcept
+
     cdef cppclass CppSelectLinkContext "aequilibrae::paths::cpp::routing::SelectLinkContext":
         CppSelectLinkContext() noexcept
         size_t link_count
         size_t set_count
-        const cpp_bool *masks
-        const cpp_bool *selection(size_t index) noexcept
+        const uint64_t *link_masks
 
 
 cdef class GraphContext:
@@ -80,5 +82,5 @@ cdef class SkimmingContext:
 cdef class SelectLinkContext:
     cdef readonly size_t link_count, set_count
     cdef readonly tuple set_names
-    cdef cpp_bool[:, ::1] masks_buffer
+    cdef uint64_t[:, ::1] masks_buffer
     cdef CppSelectLinkContext view(self) noexcept nogil

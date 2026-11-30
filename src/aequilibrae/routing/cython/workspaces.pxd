@@ -1,6 +1,5 @@
 from libc.stddef cimport size_t
-from libc.stdint cimport uint32_t
-from libcpp cimport bool as cpp_bool
+from libc.stdint cimport uint32_t, uint64_t
 from libcpp.vector cimport vector
 from aequilibrae.routing.cython.outputs cimport CppSelectLinkODOutputsView
 from aequilibrae.matrix.cython.sparse_matrix_builder cimport CppSparseMatrixBuilderView
@@ -44,8 +43,8 @@ cdef extern from "workspaces.hpp" namespace "aequilibrae::paths::cpp::routing" n
 
     cdef cppclass CppSelectLinkWorkspace "aequilibrae::paths::cpp::routing::SelectLinkWorkspace":
         CppSelectLinkWorkspace() noexcept
-        size_t state_count
-        cpp_bool *selected_paths
+        size_t word_count
+        uint64_t *path_masks
 
     cdef cppclass CppAoNWorkspace "aequilibrae::paths::cpp::routing::AoNWorkspace"[T]:
         CppAoNWorkspace() noexcept
@@ -84,7 +83,7 @@ cdef class SkimmingWorkspace:
 
 cdef class SelectLinkWorkspace:
     cdef readonly size_t state_count
-    cdef cpp_bool[::1] selected_paths_buffer
+    cdef uint64_t[:, ::1] selected_paths_buffer
     cdef CppSelectLinkWorkspace view(self) noexcept nogil
 
 

@@ -449,8 +449,9 @@ cdef class SelectLinkContext:
     """
 
     def __init__(self, link_count, selections):
-        cdef cpp_bool[:, ::1] masks
-        cdef size_t row, link_index
+        cdef uint64_t[:, ::1] masks
+        cdef size_t row, link_index, word
+        cdef uint64_t bit
         if self.set_names is not None:
             raise RuntimeError("SelectLinkContext cannot be reinitialised")
 
@@ -461,9 +462,11 @@ cdef class SelectLinkContext:
             raise TypeError("selections must be a mapping of names to local link indices")
 
         names = _validate_selection_names(selections)
-        masks = array[cpp_bool]((len(names), link_count), True, False)
+        masks = array[uint64_t]((link_count, select_link_word_count(len(names))), True, 0)
 
         for row, name in enumerate(names):
+            word = row // 64
+            bit = (<uint64_t>1) << (row % 64)
             for member in selections[name]:
                 if isinstance(member, (bool, np.bool_)):
                     raise TypeError("selected link indices must be integers, not booleans")
@@ -473,7 +476,7 @@ cdef class SelectLinkContext:
                     raise ValueError("selected link index must be in [0, link_count)")
 
                 link_index = link
-                masks[row, link_index] = True
+                masks[link_index, word] |= bit
 
         # Do not retain the index lists: no operation needs them after setup.
         self.link_count = link_count
@@ -489,11 +492,6 @@ cdef class SelectLinkContext:
         context.set_count = self.set_count
 
         if self.set_count and self.link_count:
-            context.masks = &self.masks_buffer[0, 0]
+            context.link_masks = &self.masks_buffer[0, 0]
 
         return context
-
-    @property
-    def masks(self):
-        """Read-only [sets, links] view which keeps mask storage alive."""
-        return readonly_view(self.masks_buffer)

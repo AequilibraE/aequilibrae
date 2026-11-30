@@ -37,6 +37,8 @@ pytest ./tests/aequilibrae/benchmarks/* --benchmark-only
 So these tests are skipped with:
 pytest .
 
+Use BENCHMARK_ITERATIONS and BENCHMARK_CORES to limit the work for a short run.
+
 """
 
 
@@ -45,6 +47,7 @@ ITERATIONS = 1000
 if "BENCHMARK_ITERATIONS" in os.environ:
     ITERATIONS = int(os.environ["BENCHMARK_ITERATIONS"])
     assert ITERATIONS > 0, "BENCHMARK_ITERATIONS must be above 0"
+CORES = int(os.environ["BENCHMARK_CORES"]) if "BENCHMARK_CORES" in os.environ else None
 RGAP_TARGET = 1e-15
 
 R2_MINIMUM = 0.95
@@ -244,6 +247,37 @@ def save_flow_results_with_nodes(results_with_nodes: pd.DataFrame, model_name: s
     results_with_nodes.to_parquet(model_dir / f"{model_name}_{heap}_{algorithm}_results_with_nodes.parquet")
 
 
+def make_assignment(
+    network: Network,
+    matrix: AequilibraeMatrix,
+    algorithm: str,
+    *,
+    block_centroid_flows: bool,
+    heap: str = "4ary",
+    select_links: dict[str, list[tuple[int, int]]] | None = None,
+) -> TrafficAssignment:
+    """Configure a clean TrafficAssignment per trial."""
+    tc = TrafficClass(
+        name="car",
+        mode="c",
+        cost="free_flow_time",
+        demand=matrix,
+        heap=heap,
+        fixed_cost_field="toll" if "toll" in network.links else None,
+        graph_options={"block_centroid_flows": block_centroid_flows},
+        select_link_sets=select_links or {},
+    )
+    return TrafficAssignment(
+        network=network,
+        classes=[tc],
+        vdf=bpr,
+        algorithm=algorithm,
+        time_field="free_flow_time",
+        capacity_field="capacity",
+        name_mapping={"alpha": "b", "beta": "power"},
+    )
+
+
 def run_validation(
     benchmark,
     network: Network,
@@ -255,6 +289,7 @@ def run_validation(
     block_centroid_flows: bool,
     heap: str = "4ary",
     known_pass=None,
+    select_links: dict[str, list[tuple[int, int]]] | None = None,
 ):
     """Configure, run, bench and validate.
 
@@ -289,32 +324,13 @@ def run_validation(
         else:
             int_limit = max(INTERCEPT_MINIMUM, kp_int)
 
-    # --- factory for a clean TrafficAssignment per trial ---
-    def _make_assignment():
-        tc = TrafficClass(
-            name="car",
-            mode="c",
-            cost="free_flow_time",
-            demand=matrix,
-            heap=heap,
-            fixed_cost_field="toll" if "toll" in network.links else None,
-            graph_options={"block_centroid_flows": block_centroid_flows},
-        )
-        return TrafficAssignment(
-            network=network,
-            classes=[tc],
-            vdf=bpr,
-            algorithm=algorithm,
-            time_field="free_flow_time",
-            capacity_field="capacity",
-            name_mapping={"alpha": "b", "beta": "power"},
-        )
-
     trials: list[pd.DataFrame] = []
 
     def _benchmarked():
-        assig: TrafficAssignment = _make_assignment()
-        assig.execute(max_iterations=ITERATIONS, rgap=RGAP_TARGET)
+        assig = make_assignment(
+            network, matrix, algorithm, block_centroid_flows=block_centroid_flows, heap=heap, select_links=select_links
+        )
+        assig.execute(max_iterations=ITERATIONS, rgap=RGAP_TARGET, cores=CORES)
         trials.append(assig.report())
         return assig
 
@@ -327,9 +343,10 @@ def run_validation(
     )
     assert len(results_with_nodes) > 0, "No matching links between assignment results and TNTP reference"
 
-    save_flow_results_with_nodes(results_with_nodes, stub, algorithm, heap)
+    report_stub = f"{stub}_select_link_{len(select_links)}" if select_links else stub
+    save_flow_results_with_nodes(results_with_nodes, report_stub, algorithm, heap)
 
-    save_convergence_report(trials, stub, algorithm, heap)
+    save_convergence_report(trials, report_stub, algorithm, heap)
 
     assert_flow_regression(
         results_with_nodes["PCE_AB"].values,

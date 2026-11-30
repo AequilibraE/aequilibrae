@@ -2,6 +2,7 @@ import operator
 import numpy as np
 cimport cython
 from aequilibrae.matrix.cython.sparse_matrix_builder cimport SparseMatrixBuilder
+from aequilibrae.routing.cython.context cimport select_link_word_count
 
 from aequilibrae.utils.cython.array_allocations cimport array, array_pointer
 from aequilibrae.utils.cython.array_allocations import readonly_view
@@ -129,21 +130,23 @@ cdef class SkimmingWorkspace:
 cdef class SelectLinkWorkspace:
     """Select link scratch buffers."""
 
-    def __init__(self, state_count):
+    def __init__(self, state_count, word_count):
         if self.state_count:
             raise RuntimeError("SelectLinkWorkspace cannot be reinitialised")
 
-        state_count = operator.index(state_count)
-        if state_count < 1:
-            raise ValueError("state_count must be positive")
+        state_count, word_count = map(operator.index, (state_count, word_count))
+        if state_count < 1 or word_count < 1:
+            raise ValueError("state_count and word_count must be positive")
 
         self.state_count = state_count
-        self.selected_paths_buffer = array[cpp_bool](state_count, True, False)
+        self.selected_paths_buffer = array[uint64_t]((state_count, word_count), True, 0)
 
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
     cdef CppSelectLinkWorkspace view(self) noexcept nogil:
         cdef CppSelectLinkWorkspace workspace
-        workspace.state_count = self.state_count
-        workspace.selected_paths = array_pointer(self.selected_paths_buffer)
+        workspace.word_count = self.selected_paths_buffer.shape[1]
+        workspace.path_masks = &self.selected_paths_buffer[0, 0]
 
         return workspace
 
@@ -194,8 +197,8 @@ cdef class AoNWorkspace:
             self.loading = LoadingWorkspace(state_count, class_count)
         if field_count is not None:
             self.skimming = SkimmingWorkspace(state_count, field_count)
-        if select_links:
-            self.select_link = SelectLinkWorkspace(state_count)
+        if select_links and set_names:
+            self.select_link = SelectLinkWorkspace(state_count, select_link_word_count(len(set_names)))
         if od_zone_count is not None:
             self.selected_od = SelectLinkODWorkspace(od_zone_count, od_zone_count, demand_names, set_names)
 
