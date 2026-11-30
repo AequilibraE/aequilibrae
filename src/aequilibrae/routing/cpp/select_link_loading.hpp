@@ -70,6 +70,7 @@ void load_selected_paths(const SearchResults<Cost> &results,
   }
 
   std::fill_n(loading.state_loads, loading.state_count * classes, T{0});
+  bool has_selected_demand = false;
 
   for (std::size_t entry = 0; entry < query.entry_count(); ++entry) {
     const auto node = query.destination(entry);
@@ -80,11 +81,14 @@ void load_selected_paths(const SearchResults<Cost> &results,
 
     const T *demand = query.values(entry);
     for (std::size_t cls = 0; cls < classes; ++cls) {
+      has_selected_demand |= demand[cls] != T{0};
       loading.state_loads[terminal * classes + cls] += demand[cls];
     }
   }
 
-  cascade_loads(results, loading, output);
+  if (has_selected_demand) {
+    cascade_loads(results, loading, output);
+  }
 }
 
 template <typename T, typename DemandRow, typename Cost>
