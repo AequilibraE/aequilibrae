@@ -19,10 +19,11 @@ We use Folium to visualize the resulting network.
 # %%
 
 # Imports
-import folium
-from uuid import uuid4
-from tempfile import gettempdir
 from os.path import join
+from tempfile import gettempdir
+from uuid import uuid4
+
+import folium
 
 from aequilibrae.examples import create_example
 
@@ -38,12 +39,20 @@ project = create_example(fldr, "coquimbo")
 
 # %%
 # As Coquimbo already has centroids and centroid connectors, we should remove them for the sake of this example
-with project.db_connection as conn:
-    conn.execute("DELETE FROM links_full WHERE name LIKE 'centroid connector%';")
-    conn.execute("DELETE FROM nodes WHERE is_centroid=1;")
-    conn.commit()
+links = project.tables.links
+nodes = project.tables.nodes
 
-    centroids = conn.execute("SELECT COUNT(node_id) FROM nodes WHERE is_centroid=1;").fetchone()[0]
+link_data = links.data
+connector_ids = link_data.loc[link_data["name"].str.startswith("centroid connector", na=False), "link_id"].to_list()
+
+node_data = nodes.data
+centroid_ids = node_data.loc[node_data["is_centroid"] == 1, "node_id"].to_list()
+
+with project.transaction():
+    links.delete_from(connector_ids)
+    nodes.delete_from(centroid_ids)
+
+centroids = (nodes.data["is_centroid"] == 1).sum()
 
 # %%
 # If you want to make sure your deletion process has worked, you can check the
@@ -102,4 +111,3 @@ map
 
 # %%
 project.close()
-

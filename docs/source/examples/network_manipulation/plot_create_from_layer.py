@@ -70,10 +70,9 @@ lt = project.tables.link_types
 existing_types = [link_type.link_type for link_type in lt]
 
 # %%
-# We could also get it directly from the project database
+# We could also get it directly from the project table
 
-# with project.db_connection as conn:
-#     existing_types = [x[0] for x in conn.execute('Select link_type from link_types')]
+# existing_types = [link_type.link_type for link_type in project.tables.link_types]
 
 # %%
 # We add the link types that do not exist yet.

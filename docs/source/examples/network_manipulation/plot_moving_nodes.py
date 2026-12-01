@@ -52,12 +52,11 @@ node = all_nodes.get(node.node_id)
 # We do NOT recommend this, though.... It is very slow for real networks.
 
 # %%
-# Let's access our links data using a context manager instead of directly accessing the DataFrame.
-with project.db_connection as conn:
-    link_ids = conn.execute("Select link_id from links;").fetchall()
+# Let's access our links data using the table API.
+link_ids = [link.link_id for link in links]
 
-for lid in link_ids:
-    geo = links.get(lid[0]).geometry
+for link_id in link_ids:
+    geo = links.get(link_id).geometry
     plt.plot(*geo.xy, color="blue")
 
 plt.plot(*node.geometry.xy, "o", color="black")

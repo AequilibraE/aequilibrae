@@ -24,9 +24,9 @@ within a single project, using different example networks to demonstrate scenari
 # %%
 
 # Imports
-from uuid import uuid4
-from tempfile import gettempdir
 from pathlib import Path
+from tempfile import gettempdir
+from uuid import uuid4
 
 from aequilibrae.examples import create_example
 from aequilibrae.traffic import TrafficAssignment, TrafficClass
@@ -76,15 +76,17 @@ project.list_scenarios()
 # ---------------------------
 # Each scenario operates independently with its own data
 
-# Switch to the cloned scenario
+# Switch to the cloned scenarion
 project.use_scenario("limited_capacity")
 print(f"This scenario has {len(project.tables.links.data)} links")
 
 # Modify the network
-with project.db_connection as conn:
-    conn.execute(
-        "UPDATE links_full SET capacity_ab=capacity_ab/2, capacity_ba=capacity_ba/2 WHERE link_id > 20 AND link_id < 50"
-    )
+links = project.tables.links
+
+capacity_changes = links.data
+capacity_changes = capacity_changes[capacity_changes["link_id"].between(20, 50, inclusive="neither")]
+capacity_changes.loc[:, ["capacity_ab", "capacity_ba"]] /= 2
+links.update_from(capacity_changes[["link_id", "capacity_ab", "capacity_ba"]])
 
 # %%
 # Let's perform a traffic assignment in this scenario with lowered capacity
@@ -96,12 +98,16 @@ network = project.road.build_network()
 mat = project.matrices.get_matrix("demand.omx", subset=["matrix"])
 
 # Create traffic assignment with alternative parameters
-traffic = TrafficClass(
-    name="car", mode="c", cost="distance", demand=mat, graph_options={"block_centroid_flows": False}
-)
+traffic = TrafficClass(name="car", mode="c", cost="distance", demand=mat, graph_options={"block_centroid_flows": False})
 assignment = TrafficAssignment(
-    network=network, classes=[traffic], time_field="distance", capacity_field="capacity",
-    vdf=bpr, name_mapping={"alpha": 0.15, "beta": 4.0}, algorithm="msa", project=project,
+    network=network,
+    classes=[traffic],
+    time_field="distance",
+    capacity_field="capacity",
+    vdf=bpr,
+    name_mapping={"alpha": 0.15, "beta": 4.0},
+    algorithm="msa",
+    project=project,
 )
 assignment.execute(max_iterations=10)
 
@@ -150,7 +156,7 @@ project.use_scenario("root")
 final_scenarios = project.list_scenarios()
 print("\nFinal scenario summary:")
 for _, scenario in final_scenarios.iterrows():
-    project.use_scenario(scenario['scenario_name'])
+    project.use_scenario(scenario["scenario_name"])
     link_count = len(project.tables.links.data)
     result_count = len(project.results.list())
     print(f"  {scenario['scenario_name']}: {link_count} links, {result_count} results")

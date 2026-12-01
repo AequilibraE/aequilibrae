@@ -86,8 +86,9 @@ Use ``project.transaction()`` to group writes.
 
     # Sioux Falls free_flow_time is in minutes, so convert it to seconds for these examples.
     >>> project.tables.links.fields.add("travel_time_seconds", "Free-flow travel time in seconds", "REAL")
-    >>> with project.db_connection as conn:
-    ...     _ = conn.execute("UPDATE links SET travel_time_seconds = free_flow_time * 60.0")
+    >>> travel_times = project.tables.links.data[["link_id", "free_flow_time"]]
+    >>> travel_times["travel_time_seconds"] = travel_times["free_flow_time"] * 60.0
+    >>> _ = links.update_from(travel_times[["link_id", "travel_time_seconds"]])
 
     # Get the turn restrictions object
     >>> turns = project.tables.turn_restrictions
