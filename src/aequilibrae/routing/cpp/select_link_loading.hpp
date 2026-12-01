@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
 
@@ -13,15 +14,27 @@ namespace aequilibrae::paths::cpp::routing {
 // A path matches once it has used any state in this set.
 template <typename Cost>
 inline void mark_selected_paths(const SearchResults<Cost> &results,
-                                const bool *selected_links,
+                                const SelectLinkContext &context,
                                 const SelectLinkWorkspace &workspace) noexcept {
-  std::fill_n(workspace.selected_paths, workspace.state_count, false);
+  const auto words = workspace.word_count;
+  const auto root = results.metadata->root;
+  std::fill_n(workspace.path_masks + root * words, words, std::uint64_t{0});
+
+  // Settlement order puts each predecessor before its children. Every settled
+  // row is overwritten, and no terminal refers to an unsettled row.
   for (std::size_t i = 0; i < results.metadata->settled_count; ++i) {
     const auto state = results.settlement_order[i];
-    if (state != results.metadata->root) {
-      workspace.selected_paths[state] =
-          workspace.selected_paths[results.predecessors[state]] ||
-          selected_links[results.connectors[state]];
+    if (state == root) {
+      continue;
+    }
+
+    auto *path = workspace.path_masks + state * words;
+    const auto *parent =
+        workspace.path_masks + results.predecessors[state] * words;
+    const auto *link = context.link_masks + results.connectors[state] * words;
+
+    for (std::size_t word = 0; word < words; ++word) {
+      path[word] = parent[word] | link[word];
     }
   }
 }
@@ -29,9 +42,11 @@ inline void mark_selected_paths(const SearchResults<Cost> &results,
 template <typename Cost>
 inline bool selected_terminal(const SearchResults<Cost> &results,
                               std::size_t terminal,
-                              const SelectLinkWorkspace &selection) noexcept {
+                              const SelectLinkWorkspace &selection,
+                              std::size_t set) noexcept {
   return terminal != invalid_state && terminal != results.metadata->root &&
-         selection.selected_paths[terminal];
+         (selection.path_masks[terminal * selection.word_count + set / 64] &
+          (std::uint64_t{1} << (set % 64))) != 0;
 }
 
 template <typename T, typename DemandRow, typename Cost>
@@ -47,7 +62,8 @@ void write_selected_od(const SearchResults<Cost> &results,
   // Append only matched, nonzero demand
   for (std::size_t entry = 0; entry < query.entry_count(); ++entry) {
     const auto node = query.destination(entry);
-    if (selected_terminal(results, results.terminal_states[node], selection)) {
+    if (selected_terminal(results, results.terminal_states[node], selection,
+                          set)) {
       const auto *values = query.values(entry);
       if (std::any_of(values, values + query.field_count,
                       [](T value) { return value != T{0}; }))
@@ -63,28 +79,33 @@ void load_selected_paths(const SearchResults<Cost> &results,
                          const DemandRow &query,
                          const SelectLinkWorkspace &selection,
                          const LoadingWorkspace<T> &loading,
-                         const LoadingOutputs<T> &output) noexcept {
+                         const LoadingOutputs<T> &output,
+                         std::size_t set) noexcept {
   const auto classes = query.field_count;
   if (classes == 0) {
     return;
   }
 
   std::fill_n(loading.state_loads, loading.state_count * classes, T{0});
+  bool has_selected_demand = false;
 
   for (std::size_t entry = 0; entry < query.entry_count(); ++entry) {
     const auto node = query.destination(entry);
     const auto terminal = results.terminal_states[node];
-    if (!selected_terminal(results, terminal, selection)) {
+    if (!selected_terminal(results, terminal, selection, set)) {
       continue;
     }
 
     const T *demand = query.values(entry);
     for (std::size_t cls = 0; cls < classes; ++cls) {
+      has_selected_demand |= demand[cls] != T{0};
       loading.state_loads[terminal * classes + cls] += demand[cls];
     }
   }
 
-  cascade_loads(results, loading, output);
+  if (has_selected_demand) {
+    cascade_loads</*skip_zero_rows=*/true>(results, loading, output);
+  }
 }
 
 template <typename T, typename DemandRow, typename Cost>
@@ -98,16 +119,15 @@ void select_link_loading(const SearchResults<Cost> &results,
   if (loads.set_count == 0 && od.set_count == 0) {
     return;
   }
+  mark_selected_paths(results, context, selection);
   for (std::size_t set = 0; set < context.set_count; ++set) {
-    mark_selected_paths(results, context.selection(set), selection);
-
     if (od.set_count) {
       write_selected_od(results, query, selection, od, set);
     }
 
     if (loads.set_count) {
       load_selected_paths(results, query, selection, loading,
-                          loads.selection(set));
+                          loads.selection(set), set);
     }
   }
 }

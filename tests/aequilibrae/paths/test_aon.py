@@ -40,10 +40,17 @@ def assert_walk_outputs(output, expected):
 
 @pytest.mark.parametrize("turn", [False, True])
 @pytest.mark.parametrize("cores", [1, 3])
-def test_selected_full_paths_and_output_rotation(turn, cores):
+@pytest.mark.parametrize("mask_words", [1, 2])
+def test_selected_full_paths_and_output_rotation(turn, cores, mask_words):
     context = history_context(turn=turn)
     demand = {f"class_{field}": np.ones((4, 4)) for field in range(2)}
     selections = {"screenline": [0, 3, 3], "other": [2], "empty": []}
+
+    if mask_words == 2:
+        selections.update({f"unused_{index}": [] for index in range(len(selections), 63)})
+        # Set bits on both sides of the word boundary, including overlapping links.
+        selections.update({"last_in_first_word": [0, 2], "first_in_second_word": [0, 3]})
+
     fields = [np.ones(context.link_count)]
     skims = SkimmingContext(context.link_count, link_fields={"time": fields[0]})
     prepared = PreparedAoN(
