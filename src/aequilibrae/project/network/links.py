@@ -1,7 +1,6 @@
 import logging
-from typing import Any, Mapping
-
-import pandas as pd
+from collections.abc import Container
+from typing import Any
 
 from aequilibrae.project.network.links_view import LINK_ATTRIBUTES_TABLE, LINKS_VIEW, links_source, refresh_links_view
 from aequilibrae.project.project_table import SpatialProjectTable
@@ -62,15 +61,9 @@ class Links(SpatialProjectTable):
         if self._source == LINKS_VIEW:
             refresh_links_view(conn)
 
-    def _prepare_insert(self, values: Mapping[str, Any]) -> dict[str, Any]:
-        if not (("a_node" in values and "b_node" in values) or "geometry" in values):
+    def _validate_insert_columns(self, columns: Container[str]) -> None:
+        if "geometry" not in columns and not ("a_node" in columns and "b_node" in columns):
             raise ValueError("for links either a_node and b_node, or geometry must be provided")
-        return super()._prepare_insert(values=values)
-
-    def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> list[tuple[Any, ...]]:
-        if not (("a_node" in value_columns and "b_node" in value_columns) or "geometry" in value_columns):
-            raise ValueError("for links either a_node and b_node, or geometry must be provided")
-        return super()._prepare_rows(frame=frame, value_columns=value_columns)
 
     def copy(self, link_id: int) -> int:
         """Duplicate a link under a new ID and return that ID.

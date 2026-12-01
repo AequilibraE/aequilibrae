@@ -1,10 +1,11 @@
 """Table objects backed by a scenario's persistent SQLite connection."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Container, Iterator, Mapping
 from dataclasses import fields as dataclass_fields
 from dataclasses import make_dataclass
 from functools import lru_cache
+from sqlite3 import Connection
 from typing import Any
 
 import geopandas as gpd
@@ -284,17 +285,21 @@ class ProjectTable(ABC):
         :Returns:
             **key** (:obj:`Any`): Explicit or generated record key.
         """
-        with self._connection as conn:
-            row = self._prepare_insert(values)
-            if row.get(self.key) is None:
-                row[self.key] = self._next_key()
+        self._validate_insert_columns(values)
+        row = self._prepare_insert(values)
+        key = row.pop(self.key, None)
+        sql = self._insert_statement((*row, self.key))
+        parameters = [self._database_value(value) for value in row.values()]
+        parameters.append(self._database_value(key))
 
-            sql = self._insert_statement(tuple(row))
-            parameters = [self._database_value(value) for value in row.values()]
+        with self._connection as conn:
+            if key is None:
+                key = self._next_key(conn)
+                parameters[-1] = key
             conn.execute(sql, parameters)
 
         self._invalidate()
-        return row[self.key]
+        return key
 
     def update(self, key: Any = MISSING, **values: Any) -> None:
         """Update the supplied fields of one record.
@@ -307,10 +312,11 @@ class ProjectTable(ABC):
         if key is MISSING and (key := values.get(self.key, MISSING)) is MISSING:
             raise ValueError(f"table key ({self.key}) argument not provided")
 
+        sql = self._update_statement(tuple(values))
+        parameters = [self._database_value(value) for value in values.values()]
+        parameters.append(key)
+
         with self._connection as conn:
-            sql = self._update_statement(tuple(values))
-            parameters = [self._database_value(value) for value in values.values()]
-            parameters.append(key)
             self._execute_for_key(conn, sql, parameters, key)
 
         self._invalidate()
@@ -344,7 +350,7 @@ class ProjectTable(ABC):
     def insert_from(self, frame: pd.DataFrame) -> list[Any]:
         """Atomically insert records identified by a DataFrame key column.
 
-        If the key column is not provided, sequential keys starting from self._next() key is used.
+        If the key column is not provided, use sequential keys starting from the next numeric key.
 
         :Arguments:
             **frame** (:obj:`pandas.DataFrame`): Key and value columns to write.
@@ -356,27 +362,35 @@ class ProjectTable(ABC):
         if generate_key and not self.has_numeric_key:
             raise ValueError("for non-numeric key tables, the key must be provided")
 
+        self._validate_insert_columns(frame.columns)
+        if self.defaults:
+            missing_defaults = {column: value for column, value in self.defaults.items() if column not in frame}
+            frame = frame.assign(**missing_defaults).fillna(self.defaults)
+
+        # The key goes last so generated keys can be appended after preparing the other values.
+        value_columns = tuple(column for column in frame.columns if column != self.key)
+        columns = (*value_columns, self.key)
+        rows = self._prepare_rows(frame, value_columns if generate_key else columns)
+        sql = self._insert_statement(columns)
+
+        generated_keys = None
         with self._connection.transaction() as conn:
             if generate_key:
-                next_key = self._next_key()
-                frame = frame.assign(**{self.key: range(next_key, next_key + len(frame))})
-
-            missing_default_cols = set(self.defaults) - set(frame.columns)
-            frame = frame.assign(**{col: self.defaults[col] for col in missing_default_cols})
-
-            # Both functions can have the key in the columns
-            columns = tuple(col for col in frame.columns if col != self.key) + (self.key,)
-            rows = self._prepare_rows(frame, columns)
-            conn.executemany(self._insert_statement(columns), rows)
+                next_key = self._next_key(conn)
+                generated_keys = range(next_key, next_key + len(rows))
+                conn.executemany(sql, ((*row, key) for row, key in zip(rows, generated_keys, strict=True)))
+            else:
+                conn.executemany(sql, rows)
 
         self._invalidate()
-        return frame[self.key].to_list()
+        return list(generated_keys) if generated_keys is not None else frame[self.key].to_list()
 
     def update_from(self, frame: pd.DataFrame, allow_missing: bool = False) -> int:
         """
         Atomically update records identified by a DataFrame key column.
 
         Keys which do not match existing entries will raise a ValueError unless ``allow_missing`` is True.
+        Table defaults are not applied to the supplied values.
 
         :Arguments:
             **frame** (:obj:`pandas.DataFrame`): Key and value columns to write.
@@ -386,19 +400,24 @@ class ProjectTable(ABC):
         :Returns:
             **updated rows** (:obj:`int`): Number of submitted rows.
         """
-        if not allow_missing:
-            missing_rows = self.find_missing(frame[self.key].to_list(), fetch_limit=10 + 1)
+        keys_to_check = None if allow_missing else frame[self.key].to_list()
+        if self.key not in frame.columns:
+            raise ValueError(f"table key ({self.key}) not found in dataframe columns ({frame.columns})")
 
-            if missing_rows:
-                raise ValueError(
-                    f"update contained keys which do not exist: {_truncate_list_to_str(missing_rows, limit=10)}"
-                )
+        # Bind the key for the WHERE clause, not the SET clause.
+        columns = tuple(column for column in frame.columns if column != self.key)
+        rows = self._prepare_rows(frame, (*columns, self.key))
+        sql = self._update_statement(columns)
 
         with self._connection.transaction() as conn:
-            # No key here, needs to be specially handled
-            columns = tuple(col for col in frame.columns if col != self.key)
-            rows = self._prepare_rows(frame, columns + (self.key,))  # But we still need it in the rows
-            conn.executemany(self._update_statement(columns), rows)
+            if keys_to_check is not None:
+                missing_rows = self.find_missing(keys_to_check, fetch_limit=10 + 1)
+                if missing_rows:
+                    raise ValueError(
+                        f"update contained keys which do not exist: {_truncate_list_to_str(missing_rows, limit=10)}"
+                    )
+
+            conn.executemany(sql, rows)
 
         self._invalidate()
         return len(rows)
@@ -417,17 +436,16 @@ class ProjectTable(ABC):
         :Returns:
             **deleted rows** (:obj:`int`): Number of submitted rows.
         """
-
-        if not allow_missing:
-            missing_rows = self.find_missing(keys, fetch_limit=10 + 1)
-
-            if missing_rows:
-                raise ValueError(
-                    f"delete contained keys which do not exist: {_truncate_list_to_str(missing_rows, limit=10)}"
-                )
-
+        rows = [(key,) for key in keys]
         with self._connection.transaction() as conn:
-            conn.executemany(self._delete_sql, [(key,) for key in keys])
+            if not allow_missing:
+                missing_rows = self.find_missing(keys, fetch_limit=10 + 1)
+                if missing_rows:
+                    raise ValueError(
+                        f"delete contained keys which do not exist: {_truncate_list_to_str(missing_rows, limit=10)}"
+                    )
+
+            conn.executemany(self._delete_sql, rows)
 
         self._invalidate()
         return len(keys)
@@ -439,6 +457,10 @@ class ProjectTable(ABC):
             values.append(self._record_value(column, value))
         return self._record_type(*values)
 
+    def _validate_insert_columns(self, columns: Container[str]) -> None:
+        """Validate the supplied insert columns before applying defaults."""
+        return None
+
     def _prepare_insert(self, values: Mapping[str, Any]) -> dict[str, Any]:
         """Layer supplied values over defaults."""
         row = dict(self.defaults)
@@ -447,11 +469,11 @@ class ProjectTable(ABC):
 
     def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> list[tuple[Any, ...]]:
         """Convert DataFrame records into SQLite parameter rows."""
-        if self.key not in frame.columns:
-            raise ValueError(f"table key ({self.key}) not found in dataframe columns ({frame.columns})")
+        if not value_columns:
+            # itertuples would yield nothing for rows that only need a generated key.
+            return [()] * len(frame)
 
-        frame = frame[list(value_columns)].fillna(self.defaults)
-        return list(frame.itertuples(index=False, name=None))
+        return list(frame[list(value_columns)].itertuples(index=False, name=None))
 
     def _insert_statement(self, columns: tuple[str, ...]) -> str:
         """Return the INSERT statement for a column shape."""
@@ -461,9 +483,9 @@ class ProjectTable(ABC):
         """Return the UPDATE statement for a column shape."""
         return _format_update(self._source, self.key, columns, self._geometry_placeholder)
 
-    def _next_key(self) -> Any:
+    def _next_key(self, conn: Connection) -> Any:
         """Return the next numeric key available in the table."""
-        current = self._connection._connection.execute(self._max_key_sql).fetchone()[0]
+        current = conn.execute(self._max_key_sql).fetchone()[0]
         return 1 if current is None else current + 1
 
     def _change_key(self, key: Any, new_key: Any) -> None:

@@ -188,7 +188,8 @@ already be serialised for SQLite, except geometry which is handled
 internally.
 
 ``update_from()`` requires the table key as a DataFrame column. Other
-columns are the values to write. If any key does not exist, the operation
+columns are the values to write. Unlike bulk insertion, it does not fill
+missing values from table defaults. If any key does not exist, the operation
 raises ``ValueError`` before changing the table unless ``allow_missing`` is
 set to ``True``. The error reports at most the first 10 missing keys. The
 return value is the number of submitted rows:

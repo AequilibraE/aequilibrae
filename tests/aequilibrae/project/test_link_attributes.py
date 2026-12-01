@@ -1,5 +1,6 @@
 import sqlite3
 
+import pandas as pd
 import pytest
 from shapely.geometry import LineString
 
@@ -146,10 +147,26 @@ def test_links_api_writes_through_links_full(empty_project):
 
     record = links.get(10)
     assert (record.speed_ab, record.travel_time_ab, record.modes) == (50.0, 1.5, "ct")
+
+    assert links.update_from(pd.DataFrame({"link_id": [10], "speed_ab": [60.0]})) == 1
+    updated = links.get(10)
+    assert updated.speed_ab == 60.0
+    assert (updated.a_node, updated.b_node, updated.geometry) == (record.a_node, record.b_node, record.geometry)
+
     with pytest.raises(ValueError, match="no record with link_id=99"):
         links.update(99, speed_ab=1.0)
     with pytest.raises(ValueError, match="no record with link_id=99"):
         links.delete(99)
+
+
+def test_bulk_link_update_does_not_apply_insert_defaults(empty_project):
+    links = empty_project.tables.links
+    links.insert(link_id=10, modes="c", direction=1, geometry=LineString([(0, 0), (0.01, 0)]))
+
+    with pytest.raises(sqlite3.IntegrityError, match=r"NOT NULL constraint failed: links\.direction"):
+        links.update_from(pd.DataFrame({"link_id": [10], "direction": [None]}))
+
+    assert links.get(10).direction == 1
 
 
 def test_new_link_fields_go_to_link_attributes(empty_project):
