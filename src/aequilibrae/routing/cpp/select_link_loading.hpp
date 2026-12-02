@@ -20,8 +20,16 @@ inline void mark_selected_paths(const SearchResults<Cost> &results,
   const auto root = results.metadata->root;
   std::fill_n(workspace.path_masks + root * words, words, std::uint64_t{0});
 
-  // Settlement order puts each predecessor before its children. Every settled
-  // row is overwritten, and no terminal refers to an unsettled row.
+  // Reverse cascade propagation (despite forwards traversal of
+  // results.settlement_order). We want to know which destinations (for this
+  // origin) make use of our selected links. The selected links have been
+  // marked by the SelectLinkContext class upon construction. Each select link
+  // set is assigned a bit within the link_masks bitset. By then iterating
+  // forward through the settlement_order array and OR-ing the links mask with
+  // the predecessors bitset (from the workspace) we can propagate the set
+  // membership forward. We do this until we've marked all states the graph
+  // search explored (and thus all destinations). We can then tell which sets
+  // each destination makes use of by examining it's bitset.
   for (std::size_t i = 0; i < results.metadata->settled_count; ++i) {
     const auto state = results.settlement_order[i];
     if (state == root) {
