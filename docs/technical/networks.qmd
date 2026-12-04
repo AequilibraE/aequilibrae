@@ -1,0 +1,26 @@
+---
+title: "Network manipulation"
+description: "Importing, exporting and editing the network of an AequilibraE project."
+---
+
+In this section, we discuss how can we import and export data to/from an AequilibraE project. Besides, important
+concepts on geometry manipulation are presented. Finally, some examples that involve project creation, edition of links
+and nodes, and identification of disconnected links for network clean up are presented.
+
+- [Importing and exporting the network](network-import.qmd)
+- [Dealing with geometries](network-consistency.qmd)
+- [Turn restrictions](turn-restrictions.qmd)
+
+::: {.ae-related title="Examples"}
+- [Create centroid connectors](../python/examples/network_manipulation/centroid_connection.ipynb)
+- [Create project from GMNS](../python/examples/network_manipulation/create_from_gmns.ipynb)
+- [Create project from a link layer](../python/examples/network_manipulation/create_from_layer.ipynb)
+- [Create project from Overture Maps (or OpenStreetMap)](../python/examples/network_manipulation/create_from_overture.ipynb)
+- [Exploring the network on a notebook](../python/examples/network_manipulation/display.ipynb)
+- [Exporting network to GMNS](../python/examples/network_manipulation/export_to_gmns.ipynb)
+- [Finding disconnected links](../python/examples/network_manipulation/find_disconnected.ipynb)
+- [Editing network geometry: Links](../python/examples/network_manipulation/moving_link_extremity.ipynb)
+- [Editing network geometry: Nodes](../python/examples/network_manipulation/moving_nodes.ipynb)
+- [Network simplifier](../python/examples/network_manipulation/network_simplification.ipynb)
+- [Editing network geometry: Splitting link](../python/examples/network_manipulation/splitting_link.ipynb)
+:::
