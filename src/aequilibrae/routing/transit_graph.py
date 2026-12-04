@@ -1158,7 +1158,29 @@ class _GraphBase(ABC):  # noqa: B024
 
 
 class TransitGraph(_GraphBase):
-    """Transit graph used for hyperpath route computation and transit assignment."""
+    """Transit graph used for hyperpath route computation and transit assignment.
+
+    Parameters
+    ----------
+    network : pandas.DataFrame
+        Transit links.
+    centroids : numpy.ndarray
+        Node IDs of the zone centroids.
+    time_field : str
+        Link field with the travel time.
+    frequency_field : str
+        Link field with the service frequency.
+    od_node_mapping : pandas.DataFrame
+        Mapping from zones to the nodes where trips start and end.
+    a_node_field : str, optional
+        Link field with the origin node. Defaults to ``a_node``.
+    b_node_field : str, optional
+        Link field with the destination node. Defaults to ``b_node``.
+    skimming_fields : list of str, optional
+        Link fields to skim.
+    config : dict, optional
+        Extra configuration entries to store with the graph.
+    """
 
     def __init__(
         self,

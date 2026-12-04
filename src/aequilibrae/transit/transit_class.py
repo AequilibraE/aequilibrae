@@ -8,7 +8,19 @@ from aequilibrae.transit.transit_assignment_results import TransitAssignmentResu
 
 @dataclass(frozen=True, kw_only=True)
 class TransitClass:
-    """Transit demand bound to a transit graph for hyperpath assignment."""
+    """Transit demand bound to a transit graph for hyperpath assignment.
+
+    Parameters
+    ----------
+    name : str
+        Class name.
+    matrix : AequilibraeMatrix or AequilibraeSparseMatrix
+        Demand matrix, with float64 values.
+    graph : TransitGraph, optional
+        Transit graph for the class.
+    results : TransitAssignmentResults, optional
+        Results holder.
+    """
 
     name: str
     matrix: AequilibraeMatrix | AequilibraeSparseMatrix

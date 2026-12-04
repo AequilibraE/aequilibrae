@@ -23,6 +23,37 @@ class TrafficClass:
     accepts ``compact``, ``remove_dead_ends``, ``block_centroid_flows`` and
     ``allow_uturns``. Omitted U-turn policy inherits the network setting.
 
+    Parameters
+    ----------
+    mode : str
+        Mode code of the class.
+    cost : str
+        Network field with the free-flow generalised cost, in time units.
+    demand : AequilibraeMatrix or AequilibraeSparseMatrix
+        Demand matrix, with float64 values.
+    name : str, optional
+        Class name. Defaults to the mode.
+    pce : float, optional
+        Passenger car equivalent. Defaults to 1.0.
+    vot : float, optional
+        Value of time. Defaults to 1.0.
+    skimming : tuple of str, optional
+        Network fields to skim.
+    fixed_cost_field : str, optional
+        Network field with fixed costs.
+    fixed_cost_multiplier : float, optional
+        Multiplier applied to the fixed costs. Defaults to 1.0.
+    select_link_sets : dict, optional
+        Select link definitions, by name.
+    select_link_od : bool, optional
+        Whether to build the select link OD matrices. Defaults to True.
+    graph_options : dict, optional
+        Graph options for this class: ``compact``, ``remove_dead_ends``, ``block_centroid_flows``
+        and ``allow_uturns``.
+    heap : str, optional
+        Priority queue implementation used in path computation, one of
+        ``aequilibrae.routing.available_heaps()``. Defaults to ``4ary``.
+
     Examples
     --------
     ```python

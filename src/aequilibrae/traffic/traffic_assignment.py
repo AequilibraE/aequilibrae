@@ -45,6 +45,28 @@ class TrafficAssignment(AssignmentBase):
 
     For a comprehensive example on use, see the [examples](../examples/index.qmd).
 
+    Parameters
+    ----------
+    network : Network
+        Built routing network, from ``project.road.build_network()``.
+    classes : list[TrafficClass]
+        Traffic classes to assign. Their names must be unique.
+    time_field : str
+        Network field with the free-flow travel time.
+    capacity_field : str
+        Network field with the link capacity.
+    vdf : VDF
+        Volume-delay function.
+    algorithm : str
+        One of ``all-or-nothing``, ``msa``, ``frank-wolfe`` (or ``fw``), ``cfw`` and ``bfw``.
+    name_mapping : dict, optional
+        Maps VDF parameter names to network fields or constants. Without a mapping, the VDF defaults
+        supply the values.
+    preload : pandas.DataFrame or numpy.ndarray, optional
+        Preloaded flows, on directed links in network mapping order.
+    project : Project, optional
+        Project that owns the results.
+
     Examples
     --------
     ```python
@@ -112,12 +134,6 @@ class TrafficAssignment(AssignmentBase):
         preload=None,
         project=None,
     ) -> None:
-        """Retain standalone network data, then validate without preparing routing topology.
-
-        ``name_mapping`` maps VDF parameter names to network fields or constants.
-        Without a mapping, VDF defaults supply values.
-        Preload arrays use directed links in network mapping order.
-        """
         if not isinstance(network, Network):
             raise TypeError("network must be a built routing Network; call project.road.build_network() first")
         super().__init__(project=project)
@@ -673,7 +689,7 @@ class TrafficAssignment(AssignmentBase):
 
         Parameters
         ----------
-        name : str
+        matrix_name : str
             name of the matrices
         project : Project, optional
             Project we want to save the results to.

@@ -544,7 +544,7 @@ class _Matrix(MutableMapping[str, _ArrayT]):
 
         Parameters
         ----------
-        value : array-like
+        value : array_like
             One-dimensional sequence of unique integer
             zone IDs from ``0`` to ``2**64 - 1``, with the same length as
             the current index.
@@ -790,7 +790,7 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         ----------
         key : str
             Matrix name to look up or insert.
-        default : array-like, optional
+        default : array_like, optional
             Full square matrix to insert
             if the name is missing.  Defaults to ``None``, which is only
             valid when the matrix already exists.
@@ -827,7 +827,7 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
 
     Parameters
     ----------
-    index : array-like
+    index : array_like
         One-dimensional sequence of unique integer
         zone IDs from ``0`` to ``2**64 - 1`` in row and column
         order.
@@ -890,7 +890,7 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
             Named
             square arrays to share.  Each array must match the index length
             and have a supported numeric or boolean dtype.
-        index : array-like
+        index : array_like
             Ordered zone IDs shared by rows and
             columns.
         index_name : str, optional
@@ -1032,7 +1032,7 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
         ----------
         key : str
             Matrix name to create or replace.
-        value : array-like
+        value : array_like
             Values matching the collection's square
             shape, with an integer, float, boolean or complex dtype.
 
@@ -1151,7 +1151,7 @@ class AequilibraeSparseMatrix(_Matrix[SparseArray]):
 
     Parameters
     ----------
-    index : array-like
+    index : array_like
         Unique integer zone IDs from ``0`` to
         ``2**64 - 1`` in row and column order.
     index_name : str, optional
@@ -1201,7 +1201,7 @@ class AequilibraeSparseMatrix(_Matrix[SparseArray]):
         data : mapping of str to scipy.sparse.sparray
             Named square sparse arrays to share. Each array must match
             the index length and have a supported numeric or boolean dtype.
-        index : array-like
+        index : array_like
             Ordered zone IDs shared by rows and columns.
         index_name : str, optional
             Name of the zone mapping.
@@ -1347,7 +1347,7 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
     path : str or os.PathLike
         OMX file to open or
         create.
-    index : array-like, optional
+    index : array_like, optional
         One-dimensional sequence of
         unique integer zone IDs from ``0`` to ``2**64 - 1`` in row and
         column order. Its length must match the size of any existing
@@ -1555,7 +1555,7 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
         ----------
         key : str
             Matrix name to create or replace.
-        value : array-like or SciPy sparse array
+        value : array_like or SciPy sparse array
             Values matching the
             collection's square shape, with an integer, float, boolean or
             complex dtype.
@@ -1804,6 +1804,11 @@ def from_file(
         Defaults to ``None``, which infers it from the first selected
         matrix. Ignored when ``store=True``.
 
+    Returns
+    -------
+    AequilibraeMatrix, AequilibraeSparseMatrix or MatrixStore
+        The loaded matrices, or the open store when ``store=True``.
+
     Examples
     --------
     ```python
@@ -1889,16 +1894,21 @@ def from_dict(
 
     Parameters
     ----------
-    data : mapping of str to array-like or SciPy sparse arrays
+    data : mapping of str to array_like or SciPy sparse arrays
         Non-empty collection of named square matrices matching the index
         length. Values must all be dense or all be sparse, with integer,
         float, boolean or complex dtypes.
-    index : array-like
+    index : array_like
         One-dimensional sequence of unique integer zone
         IDs from ``0`` to ``2**64 - 1`` in row and column order.
     index_name : str, optional
         Zone mapping name. Defaults to
         ``"main_index"``.
+
+    Returns
+    -------
+    AequilibraeMatrix or AequilibraeSparseMatrix
+        In-memory matrices holding the named values.
 
     Examples
     --------
@@ -2008,7 +2018,7 @@ def from_df(
         Value columns to
         convert to named matrices.  Defaults to all columns except ``row``
         and ``col``.
-    index : array-like, optional
+    index : array_like, optional
         Unique integer zone IDs shared by
         rows and columns.  Must include all origin and destination
         IDs. Defaults to their sorted union.
@@ -2026,6 +2036,11 @@ def from_df(
         [](`~aequilibrae.matrix.AequilibraeSparseMatrix`) instead of an
         [](`~aequilibrae.matrix.AequilibraeMatrix`).  Defaults to ``False``. Requires
         ``fill_value=0``.
+
+    Returns
+    -------
+    AequilibraeMatrix or AequilibraeSparseMatrix
+        In-memory matrices, one per value column.
 
     Examples
     --------
