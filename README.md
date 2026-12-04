@@ -62,7 +62,7 @@ cloud deployments substantially less expensive.
 
 ## Comprehensive documentation
 
-[AequilibraE documentation built with Sphinx ](http://www.aequilibrae.com)
+[AequilibraE documentation](https://www.aequilibrae.com)
 
 
 ### What is available only in QGIS

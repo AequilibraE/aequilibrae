@@ -41,7 +41,7 @@ jobs:
         run: |
           spin python docs/scripts/data_model.py
           spin python docs/scripts/examples.py
-          cd docs && quartodoc build
+          spin run 'cd docs && quartodoc build'
 
       - name: Set up Quarto
         uses: quarto-dev/quarto-actions/setup@v2

@@ -68,6 +68,7 @@ build = [
 
 docs = [
   "quartodoc",
+  "griffe<2",  # quartodoc 0.11 fails with griffe 2
   "jupytext",
   "nbclient",
   "ipykernel",
