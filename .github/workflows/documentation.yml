@@ -51,30 +51,34 @@ jobs:
       - name: Render documentation
         run: quarto render docs
 
-      # The AequilibraE website (AequilibraE/website) builds and publishes these docs:
-      # /develop/ on a push to develop, /latest/ and /v/<version>/ on a release, /dev/aequilibrae-<PR>/ for a PR.
-      # Fork and Dependabot PRs have no access to the token and are skipped.
-      - name: Rebuild the website
-        if: >-
-          github.event_name != 'workflow_dispatch' && github.actor != 'dependabot[bot]' &&
-          !github.event.pull_request.head.repo.fork
+  # Asks the AequilibraE website (AequilibraE/website) to rebuild with these docs.
+  # Skipped without the WEBSITE_DISPATCH_TOKEN secret, which fork and Dependabot PRs never get.
+  website-rebuild:
+    needs: build
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+    steps:
+      - if: env.TOKEN != ''
         uses: peter-evans/repository-dispatch@v3
         with:
-          token: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+          token: ${{ env.TOKEN }}
           repository: AequilibraE/website
           event-type: ${{ github.event_name == 'push' && 'product-develop' || github.event_name == 'release' && 'product-release' || 'product-preview' }}
           client-payload: '{"repo": "aequilibrae", "ref": "${{ github.event.pull_request.head.sha || github.event.release.tag_name }}", "pr": "${{ github.event.number }}"}'
 
   # Removes the PR's website preview
   website-preview-cleanup:
-    if: >-
-      github.event.action == 'closed' && github.actor != 'dependabot[bot]' &&
-      !github.event.pull_request.head.repo.fork
+    if: github.event.action == 'closed'
     runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
     steps:
-      - uses: peter-evans/repository-dispatch@v3
+      - if: env.TOKEN != ''
+        uses: peter-evans/repository-dispatch@v3
         with:
-          token: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+          token: ${{ env.TOKEN }}
           repository: AequilibraE/website
           event-type: product-preview-closed
           client-payload: '{"repo": "aequilibrae", "pr": "${{ github.event.number }}"}'
