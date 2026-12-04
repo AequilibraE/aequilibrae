@@ -23,21 +23,24 @@ class TrafficClass:
     accepts ``compact``, ``remove_dead_ends``, ``block_centroid_flows`` and
     ``allow_uturns``. Omitted U-turn policy inherits the network setting.
 
-    .. code-block:: python
+    Examples
+    --------
+    ```python
+    >>> from aequilibrae.traffic import TrafficClass
 
-        >>> from aequilibrae.traffic import TrafficClass
+    >>> project = create_example(project_path)
+    >>> proj_matrices = project.matrices
 
-        >>> project = create_example(project_path)
-        >>> proj_matrices = project.matrices
+    >>> demand = proj_matrices.get_matrix("demand.omx", subset=["matrix"])
 
-        >>> demand = proj_matrices.get_matrix("demand.omx", subset=["matrix"])
+    >>> tc = TrafficClass(
+    ...     name="car", mode="c", cost='free_flow_time', demand=demand, pce=1.3,
+    ...     skimming=['free_flow_time', 'distance'], graph_options={'block_centroid_flows': False},
+    ... )
 
-        >>> tc = TrafficClass(
-        ...     name="car", mode="c", cost='free_flow_time', demand=demand, pce=1.3,
-        ...     skimming=['free_flow_time', 'distance'], graph_options={'block_centroid_flows': False},
-        ... )
+    >>> project.close()
 
-        >>> project.close()
+    ```
     """
 
     mode: str

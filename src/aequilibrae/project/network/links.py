@@ -12,30 +12,33 @@ class Links(SpatialProjectTable):
     """
     Object to manipulate the links table in the database.
 
-    .. code-block:: python
+    Examples
+    --------
+    ```python
+    >>> project = create_example(project_path)
 
-        >>> project = create_example(project_path)
+    >>> links = project.tables.links
 
-        >>> links = project.tables.links
+    # We can get a single link as an immutable record
+    >>> link = links.get(1)
+    >>> link.modes
+    'cMT'
 
-        # We can get a single link as an immutable record
-        >>> link = links.get(1)
-        >>> link.modes
-        'cMT'
+    # and write any changes
+    >>> links.update(1, lanes_ab=2, name="First Avenue")
 
-        # and write any changes
-        >>> links.update(1, lanes_ab=2, name="First Avenue")
+    # Manipulating modes has its own helpers
+    >>> links.add_mode(1, 'b')
+    >>> links.drop_mode(1, 'b')
 
-        # Manipulating modes has its own helpers
-        >>> links.add_mode(1, 'b')
-        >>> links.drop_mode(1, 'b')
+    # Coordinate many changes in one project transaction
+    >>> with project.transaction():
+    ...     for link_id in (2, 3, 4):
+    ...         links.update(link_id, speed_ab=90.0)
 
-        # Coordinate many changes in one project transaction
-        >>> with project.transaction():
-        ...     for link_id in (2, 3, 4):
-        ...         links.update(link_id, speed_ab=90.0)
+    >>> project.close()
 
-        >>> project.close()
+    ```
     """
 
     name = "links"
@@ -58,11 +61,15 @@ class Links(SpatialProjectTable):
     def copy(self, link_id: int) -> int:
         """Duplicate a link under a new ID and return that ID.
 
-        :Arguments:
-            **link_id** (:obj:`int`): ID of the link to duplicate.
+        Parameters
+        ----------
+        link_id : int
+            ID of the link to duplicate.
 
-        :Returns:
-            **link ID** (:obj:`int`): Generated ID of the duplicate.
+        Returns
+        -------
+        link ID : int
+            Generated ID of the duplicate.
         """
         link = self.get(link_id)
         values = {k: v for k, v in vars(link).items() if k != self.key and k not in self._copy_excluded_fields}
@@ -73,10 +80,12 @@ class Links(SpatialProjectTable):
 
         Logs a warning if the mode is already allowed on the link
 
-        :Arguments:
-            **link_id** (:obj:`int`): Id of the link to change
-
-            **mode** (:obj:`str` or mode record): mode_id or mode to be added to the link
+        Parameters
+        ----------
+        link_id : int
+            Id of the link to change
+        mode : str or mode record
+            mode_id or mode to be added to the link
         """
         mode_id = self.__mode_id_of(mode)
         modes = self.get(link_id).modes
@@ -90,10 +99,12 @@ class Links(SpatialProjectTable):
 
         Logs a warning if the mode is already NOT allowed on the link
 
-        :Arguments:
-            **link_id** (:obj:`int`): Id of the link to change
-
-            **mode** (:obj:`str` or mode record): mode_id or mode to be removed from the link
+        Parameters
+        ----------
+        link_id : int
+            Id of the link to change
+        mode : str or mode record
+            mode_id or mode to be removed from the link
         """
         mode_id = self.__mode_id_of(mode)
         modes = self.get(link_id).modes

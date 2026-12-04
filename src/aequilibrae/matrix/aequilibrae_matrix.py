@@ -388,22 +388,26 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         Other attributes are kept. The zone mapping and file metadata are
         always written, apart from attributes managed by OMX.
 
-        :Arguments:
-            **path** (:obj:`str` or :obj:`os.PathLike`): Destination OMX file.
+        Parameters
+        ----------
+        path : str or os.PathLike
+            Destination OMX file.
+        mode : str, optional
+            Use ``"x"`` or ``"w-"`` to
+            create a new file, ``"w"`` to replace or create a file,
+            ``"r+"`` to update an existing file, or ``"a"`` to update or
+            create a file. Defaults to ``"x"``.
+        subset : sequence of str or dict, optional
+            Matrix names or attribute queries to save. Defaults to all
+            matrices. If nothing matches, only the zone mapping and file
+            metadata are written.
+        kwargs
+            Additional keyword arguments passed to
+            ``openmatrix.open_file``.
 
-            **mode** (:obj:`str`, *Optional*): Use ``"x"`` or ``"w-"`` to
-                create a new file, ``"w"`` to replace or create a file,
-                ``"r+"`` to update an existing file, or ``"a"`` to update or
-                create a file. Defaults to ``"x"``.
-
-            **subset** (sequence of :obj:`str` or :obj:`dict`, *Optional*):
-                Matrix names or attribute queries to save. Defaults to all
-                matrices. If nothing matches, only the zone mapping and file
-                metadata are written.
-
-            **kwargs**: Additional keyword arguments passed to
-              ``openmatrix.open_file``.
-
+        Examples
+        --------
+        ```python
         >>> from pathlib import Path
         >>> from tempfile import TemporaryDirectory
         >>> demand = from_dict({"car": [[0, 12], [10, 0]]}, index=[101, 205])
@@ -414,6 +418,8 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         ...     loaded = from_file(path)
         >>> loaded == demand
         True
+
+        ```
         """
         if mode not in ("w", "a", "r+", "w-", "x"):
             raise ValueError("save_as_omx only supports modes 'w', 'a', 'r+', 'w-' and 'x'")
@@ -477,10 +483,12 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         """
         Copy selected matrices into a new in-memory matrix object.
 
-        :Arguments:
-            **subset** (sequence of :obj:`str` or :obj:`dict`): Matrix names or
-                attribute queries.  A query matches matrices with all the given
-                attributes. Each matching matrix is included once.
+        Parameters
+        ----------
+        subset : sequence of str or dict
+            Matrix names or
+            attribute queries.  A query matches matrices with all the given
+            attributes. Each matching matrix is included once.
         """
         pass
 
@@ -511,6 +519,9 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         Changing a store's index requires write access. The mapping keeps its
         existing dtype and attributes.
 
+        Examples
+        --------
+        ```python
         >>> demand = from_dict({"car": [[0, 12], [10, 0]]}, index=[101, 205])
         >>> demand.index.tolist()
         [101, 205]
@@ -519,6 +530,8 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         >>> demand.index = [1001, 1002]
         >>> int(demand.mat["car", 1001, 1002])
         12
+
+        ```
         """
         view = self._index.view()
         view.setflags(write=False)
@@ -529,10 +542,12 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         """
         Relabel zones without changing the matrix shape or value order.
 
-        :Arguments:
-            **value** (array-like): One-dimensional sequence of unique integer
-                zone IDs from ``0`` to ``2**64 - 1``, with the same length as
-                the current index.
+        Parameters
+        ----------
+        value : array-like
+            One-dimensional sequence of unique integer
+            zone IDs from ``0`` to ``2**64 - 1``, with the same length as
+            the current index.
         """
         self._set_index(value)
         self._zone_positions = {int(zone): position for position, zone in enumerate(self._index)}
@@ -554,12 +569,17 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         to a selection keeps the matrix's dtype. Values are broadcast and
         converted according to the array or dataset's rules.
 
+        Examples
+        --------
+        ```python
         >>> demand = from_dict({"car": [[0, 12], [10, 0]]}, index=[101, 205])
         >>> demand.mat["car", 101:205].tolist()
         [[0, 12], [10, 0]]
         >>> demand.mat["car", 101, 205] = 42
         >>> int(demand.mat["car", 101, 205])
         42
+
+        ```
         """
         return _MatrixIndexer(self, zones=True)
 
@@ -579,12 +599,17 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         to a selection keeps the matrix's dtype. Values are broadcast and
         converted according to the array or dataset's rules.
 
+        Examples
+        --------
+        ```python
         >>> demand = from_dict({"car": [[0, 12], [10, 0]]}, index=[101, 205])
         >>> demand.imat["car", :, 1].tolist()
         [12, 0]
         >>> demand.imat["car", 0, :] = [1, 2]
         >>> demand.imat["car", :1].tolist()
         [[1, 2]]
+
+        ```
         """
         return _MatrixIndexer(self, zones=False)
 
@@ -593,10 +618,15 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         """
         Name of the zone mapping used when reading and writing OMX files.
 
+        Examples
+        --------
+        ```python
         >>> AequilibraeMatrix(index=[101, 205]).index_name
         'main_index'
         >>> AequilibraeMatrix(index=[101, 205], index_name="zones").index_name
         'zones'
+
+        ```
         """
         return self.__index_name
 
@@ -611,10 +641,15 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         Attributes managed by OMX are visible on a store but are ignored when
         loading, copying, saving or comparing file metadata.
 
+        Examples
+        --------
+        ```python
         >>> demand = AequilibraeMatrix(index=[101, 205])
         >>> demand.metadata["description"] = "Morning demand"
         >>> demand.metadata["description"]
         'Morning demand'
+
+        ```
         """
         return self._metadata
 
@@ -623,8 +658,10 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         """
         Return mutable attributes for an existing named matrix.
 
-        :Arguments:
-            **name** (:obj:`str`): Name of an existing matrix.
+        Parameters
+        ----------
+        name : str
+            Name of an existing matrix.
         """
         pass
 
@@ -633,11 +670,16 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         """
         Shape of each matrix, determined by the number of zone IDs.
 
+        Examples
+        --------
+        ```python
         >>> demand = AequilibraeMatrix(index=[101, 205, 309])
         >>> demand.shape
         (3, 3)
         >>> len(demand)
         0
+
+        ```
         """
         length = len(self._index)
         return (length, length)
@@ -665,9 +707,14 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         OMX and sparse storage attributes are ignored. Comparing a store
         reads its matrices values from disk.
 
-        :Arguments:
-            **other** (:obj:`object`): Object to compare with this matrix collection.
+        Parameters
+        ----------
+        other : object
+            Object to compare with this matrix collection.
 
+        Examples
+        --------
+        ```python
         >>> left = from_dict({"car": [[0, float("nan")], [10, 0]]}, index=[101, 205])
         >>> right = left.subset(["car"])
         >>> left == right
@@ -675,6 +722,8 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         >>> right.matrix_metadata("car")["mode"] = "car"
         >>> left == right
         False
+
+        ```
         """
         if not isinstance(other, _Matrix):
             return NotImplemented
@@ -712,11 +761,16 @@ class _Matrix(MutableMapping[str, _ArrayT]):
 
         The zone index and file-level metadata are kept.
 
+        Examples
+        --------
+        ```python
         >>> demand = from_dict({"car": [[0]]}, index=[101])
         >>> demand.metadata["year"] = 2030
         >>> demand.clear()
         >>> list(demand), demand.index.tolist(), demand.metadata["year"]
         ([], [101], 2030)
+
+        ```
         """
         for key in list(self):
             del self[key]
@@ -732,18 +786,25 @@ class _Matrix(MutableMapping[str, _ArrayT]):
         As with a normal lookup, the result is a view for a dense in-memory
         matrix, the stored array for a sparse matrix and a copy for a store.
 
-        :Arguments:
-            **key** (:obj:`str`): Matrix name to look up or insert.
+        Parameters
+        ----------
+        key : str
+            Matrix name to look up or insert.
+        default : array-like, optional
+            Full square matrix to insert
+            if the name is missing.  Defaults to ``None``, which is only
+            valid when the matrix already exists.
 
-            **default** (array-like, *Optional*): Full square matrix to insert
-                if the name is missing.  Defaults to ``None``, which is only
-                valid when the matrix already exists.
-
+        Examples
+        --------
+        ```python
         >>> demand = AequilibraeMatrix(index=[101])
         >>> demand.setdefault("car", [[12]]).tolist()
         [[12]]
         >>> demand.setdefault("car", [[99]]).tolist()
         [[12]]
+
+        ```
         """
         if key not in self:
             self[key] = default
@@ -764,6 +825,9 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
     Matrix and index names must be non-empty strings, not paths. They cannot be
     ``"."`` or ``".."``, or contain a slash, backslash or null character.
 
+    Examples
+    --------
+    ```python
     >>> demand = AequilibraeMatrix(index=[101, 205], index_name="zones")
     >>> demand["car"] = [[0, 12], [10, 0]]
     >>> demand["bus"] = [[0, 2], [2, 0]]
@@ -775,6 +839,8 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
     >>> del demand["total"]
     >>> len(demand), demand.shape
     (2, (2, 2))
+
+    ```
     """
 
     def __init__(
@@ -785,13 +851,15 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
         """
         Create an empty in-memory collection with a shared zone index.
 
-        :Arguments:
-            **index** (array-like): One-dimensional sequence of unique integer
-                zone IDs from ``0`` to ``2**64 - 1`` in row and column
-                order.
-
-            **index_name** (:obj:`str`, *Optional*): Name of the zone
-                mapping. Defaults to ``"main_index"``.
+        Parameters
+        ----------
+        index : array-like
+            One-dimensional sequence of unique integer
+            zone IDs from ``0`` to ``2**64 - 1`` in row and column
+            order.
+        index_name : str, optional
+            Name of the zone
+            mapping. Defaults to ``"main_index"``.
         """
         self._matrices: dict[str, np.ndarray] = {}
         self._metadata: dict[str, Any] = {}
@@ -816,16 +884,18 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
         arrays keep the buffer alive. Normal matrix assignment still copies
         values.
 
-        :Arguments:
-            **data** (mapping of :obj:`str` to :obj:`numpy.ndarray`): Named
-                square arrays to share.  Each array must match the index length
-                and have a supported numeric or boolean dtype.
-
-            **index** (array-like): Ordered zone IDs shared by rows and
-                columns.
-
-            **index_name** (:obj:`str`, *Optional*): Name of the zone
-                mapping. Defaults to ``"main_index"``.
+        Parameters
+        ----------
+        data : mapping of str to numpy.ndarray
+            Named
+            square arrays to share.  Each array must match the index length
+            and have a supported numeric or boolean dtype.
+        index : array-like
+            Ordered zone IDs shared by rows and
+            columns.
+        index_name : str, optional
+            Name of the zone
+            mapping. Defaults to ``"main_index"``.
         """
         self = cls(index=index, index_name=index_name)
         for name, values in data.items():
@@ -860,20 +930,24 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
         Matrix values, the zone index and metadata are copied. Changing the
         loaded object does not change the file.
 
-        :Arguments:
-            **path** (:obj:`str` or :obj:`os.PathLike`): Existing OMX file to
-                load.
+        Parameters
+        ----------
+        path : str or os.PathLike
+            Existing OMX file to
+            load.
+        index_name : str, optional
+            Existing zone mapping to
+            read. Defaults to ``"main_index"``.
+        subset : sequence of str or dict, optional
+            Matrix names or attribute queries to load. Defaults to all
+            matrices.
+        kwargs
+            Additional keyword arguments passed to the matrix
+            constructor.
 
-            **index_name** (:obj:`str`, *Optional*): Existing zone mapping to
-                read. Defaults to ``"main_index"``.
-
-            **subset** (sequence of :obj:`str` or :obj:`dict`, *Optional*):
-                Matrix names or attribute queries to load. Defaults to all
-                matrices.
-
-            **kwargs**: Additional keyword arguments passed to the matrix
-                constructor.
-
+        Examples
+        --------
+        ```python
         >>> from pathlib import Path
         >>> from tempfile import TemporaryDirectory
         >>> demand = from_dict({"car": [[12]], "bus": [[2]]}, index=[101])
@@ -886,6 +960,8 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
         ['car']
         >>> working["car"].tolist()
         [[12]]
+
+        ```
         """
         _validate_name(index_name, "index")
         with omx.open_file(path, mode="r") as file:
@@ -924,14 +1000,21 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
         when you replace a matrix and can be used to select matrices with
         ``subset()``.
 
-        :Arguments:
-            **name** (:obj:`str`): Name of an existing matrix.
+        Parameters
+        ----------
+        name : str
+            Name of an existing matrix.
 
+        Examples
+        --------
+        ```python
         >>> demand = from_dict({"car": [[12]]}, index=[101])
         >>> demand.matrix_metadata("car")["mode"] = "car"
         >>> demand["car"] = [[15.0]]
         >>> demand.matrix_metadata("car")["mode"]
         'car'
+
+        ```
         """
         _validate_matrix_key(name)
         return self._matrix_metadata[name]
@@ -945,18 +1028,25 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
         """
         Copy a full square array into a named matrix, preserving its dtype.
 
-        :Arguments:
-            **key** (:obj:`str`): Matrix name to create or replace.
+        Parameters
+        ----------
+        key : str
+            Matrix name to create or replace.
+        value : array-like
+            Values matching the collection's square
+            shape, with an integer, float, boolean or complex dtype.
 
-            **value** (array-like): Values matching the collection's square
-                shape, with an integer, float, boolean or complex dtype.
-
+        Examples
+        --------
+        ```python
         >>> values = np.array([[12]])
         >>> demand = AequilibraeMatrix(index=[101])
         >>> demand["car"] = values
         >>> values[0, 0] = 99
         >>> demand["car"].tolist()
         [[12]]
+
+        ```
         """
         _validate_matrix_key(key)
         value = _matrix_values(value, self.shape)
@@ -973,14 +1063,21 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
 
         Changing values in the returned array also changes the matrix.
 
-        :Arguments:
-            **key** (:obj:`str`): Name of an existing matrix.
+        Parameters
+        ----------
+        key : str
+            Name of an existing matrix.
 
+        Examples
+        --------
+        ```python
         >>> demand = from_dict({"car": [[12]]}, index=[101])
         >>> values = demand["car"]
         >>> values[0, 0] = 42
         >>> demand["car"].tolist()
         [[42]]
+
+        ```
         """
         _validate_matrix_key(key)
         return self._backend[key].view()
@@ -999,10 +1096,15 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
         The arrays, zone index and metadata are copied. Changes to the result
         do not affect the original object.
 
-        :Arguments:
-            **subset** (sequence of :obj:`str` or :obj:`dict`): Matrix names or
-              attribute queries to copy.
+        Parameters
+        ----------
+        subset : sequence of str or dict
+            Matrix names or
+            attribute queries to copy.
 
+        Examples
+        --------
+        ```python
         >>> demand = from_dict({"car": [[12]], "bus": [[2]]}, index=[101])
         >>> demand.matrix_metadata("car")["mode"] = "car"
         >>> working = demand.subset([{"mode": "car"}, "car"])
@@ -1011,6 +1113,8 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
         >>> working["car"] *= 2
         >>> demand["car"].tolist(), working["car"].tolist()
         ([[12]], [[24]])
+
+        ```
         """
         mats = _query_matrices(self, subset, self.matrix_metadata)
 
@@ -1040,11 +1144,14 @@ class AequilibraeSparseMatrix(_Matrix[SparseArray]):
     mappings, file metadata, and shape use the standard OMX attributes.
 
     When reading, only ``/sparse`` is read from, dense matrices in ``/data``
-    are ignored. Use :class:`MatrixStore` or
-    :method:`AequilibraeMatrix.from_omx()` instead.
+    are ignored. Use [](`~aequilibrae.matrix.MatrixStore`) or
+    [](`~aequilibrae.matrix.AequilibraeMatrix.from_omx`) instead.
 
-    Matrix and index names follow the same rules as :class:`AequilibraeMatrix`.
+    Matrix and index names follow the same rules as [](`~aequilibrae.matrix.AequilibraeMatrix`).
 
+    Examples
+    --------
+    ```python
     >>> from scipy.sparse import coo_array
     >>> demand = AequilibraeSparseMatrix(index=[101, 205])
     >>> demand["car"] = coo_array([[0, 12], [10, 0]])
@@ -1052,18 +1159,22 @@ class AequilibraeSparseMatrix(_Matrix[SparseArray]):
     'coo'
     >>> demand["car"].toarray().tolist()
     [[0, 12], [10, 0]]
+
+    ```
     """
 
     def __init__(self, index: ArrayLike, index_name: str = "main_index") -> None:
         """
         Create an empty sparse collection with a shared zone index.
 
-        :Arguments:
-            **index** (array-like): Unique integer zone IDs from ``0`` to
-                ``2**64 - 1`` in row and column order.
-
-            **index_name** (:obj:`str`, *Optional*): Name of the zone mapping.
-                Defaults to ``"main_index"``.
+        Parameters
+        ----------
+        index : array-like
+            Unique integer zone IDs from ``0`` to
+            ``2**64 - 1`` in row and column order.
+        index_name : str, optional
+            Name of the zone mapping.
+            Defaults to ``"main_index"``.
         """
         self._matrices: dict[str, SparseArray] = {}
         self._metadata: dict[str, Any] = {}
@@ -1085,15 +1196,16 @@ class AequilibraeSparseMatrix(_Matrix[SparseArray]):
         """
         Use supplied sparse arrays without copying.
 
-        :Arguments:
-            **data** (mapping of :obj:`str` to :obj:`scipy.sparse.sparray`):
-                Named square sparse arrays to share. Each array must match
-                the index length and have a supported numeric or boolean dtype.
-
-            **index** (array-like): Ordered zone IDs shared by rows and columns.
-
-            **index_name** (:obj:`str`, *Optional*): Name of the zone mapping.
-                Defaults to ``"main_index"``.
+        Parameters
+        ----------
+        data : mapping of str to scipy.sparse.sparray
+            Named square sparse arrays to share. Each array must match
+            the index length and have a supported numeric or boolean dtype.
+        index : array-like
+            Ordered zone IDs shared by rows and columns.
+        index_name : str, optional
+            Name of the zone mapping.
+            Defaults to ``"main_index"``.
         """
         self = cls(index=index, index_name=index_name)
 
@@ -1165,17 +1277,18 @@ class AequilibraeSparseMatrix(_Matrix[SparseArray]):
         Dense matrices in ``/data`` are ignored. Values, the zone index and
         metadata are copied. Changes to the result do not change the file.
 
-        :Arguments:
-            **path** (:obj:`str` or :obj:`os.PathLike`): Existing OMX file.
-
-            **index_name** (:obj:`str`, *Optional*): Existing zone mapping to
-                read. Defaults to ``"main_index"``.
-
-            **subset** (sequence of :obj:`str` or :obj:`dict`, *Optional*):
-                Matrix names or attribute queries. Defaults to all sparse
-                matrices. Each matching matrix is loaded once.
-
-            **kwargs**: Additional keyword arguments passed to the constructor.
+        Parameters
+        ----------
+        path : str or os.PathLike
+            Existing OMX file.
+        index_name : str, optional
+            Existing zone mapping to
+            read. Defaults to ``"main_index"``.
+        subset : sequence of str or dict, optional
+            Matrix names or attribute queries. Defaults to all sparse
+            matrices. Each matching matrix is loaded once.
+        kwargs
+            Additional keyword arguments passed to the constructor.
         """
         _validate_name(index_name, "index")
         with omx.open_file(path, mode="r") as file:
@@ -1229,6 +1342,9 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
     calculations. Keep the store open while using it. Using a ``with`` block
     is recommended. Delete a matrix before changing its storage type.
 
+    Examples
+    --------
+    ```python
     >>> from pathlib import Path
     >>> from tempfile import TemporaryDirectory
     >>> with TemporaryDirectory() as directory:
@@ -1243,6 +1359,8 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
     12
     >>> working["car"].tolist()
     [[0, 42], [10, 0]]
+
+    ```
     """
 
     def __init__(
@@ -1256,29 +1374,30 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
         """
         Open or create an OMX-backed matrix collection.
 
-        :Arguments:
-
-            **path** (:obj:`str` or :obj:`os.PathLike`): OMX file to open or
-                create.
-
-            **index** (array-like, *Optional*): One-dimensional sequence of
-                unique integer zone IDs from ``0`` to ``2**64 - 1`` in row and
-                column order. Its length must match the size of any existing
-                matrices. You must use a writable mode when providing an
-                index. If omitted, the mapping named by ``index_name`` is read
-                without changing it.
-
-            **index_name** (:obj:`str`, *Optional*): Zone mapping to read or
-                write. Defaults to ``"main_index"``.  Must be a non-empty name,
-                not a path.
-
-            **mode** (:obj:`str`, *Optional*): ``"r"`` for read-only access,
-                ``"r+"`` to update an existing file, ``"x"`` or ``"w-"`` to
-                create a new file, ``"w"`` to replace or create a file, or
-                ``"a"`` to update or create a file. Defaults to ``"r"``.
-
-            **kwargs**: Additional keyword arguments passed to
-                ``openmatrix.open_file``.
+        Parameters
+        ----------
+        path : str or os.PathLike
+            OMX file to open or
+            create.
+        index : array-like, optional
+            One-dimensional sequence of
+            unique integer zone IDs from ``0`` to ``2**64 - 1`` in row and
+            column order. Its length must match the size of any existing
+            matrices. You must use a writable mode when providing an
+            index. If omitted, the mapping named by ``index_name`` is read
+            without changing it.
+        index_name : str, optional
+            Zone mapping to read or
+            write. Defaults to ``"main_index"``.  Must be a non-empty name,
+            not a path.
+        mode : str, optional
+            ``"r"`` for read-only access,
+            ``"r+"`` to update an existing file, ``"x"`` or ``"w-"`` to
+            create a new file, ``"w"`` to replace or create a file, or
+            ``"a"`` to update or create a file. Defaults to ``"r"``.
+        kwargs
+            Additional keyword arguments passed to
+            ``openmatrix.open_file``.
         """
         _validate_name(index_name, "index")
         if mode == "r" and index is not None:
@@ -1337,6 +1456,9 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
         Changes to matrix storage groups through this handle are visible to
         the store without reopening it.
 
+        Examples
+        --------
+        ```python
         >>> from pathlib import Path
         >>> from tempfile import TemporaryDirectory
         >>> with TemporaryDirectory() as directory:
@@ -1344,6 +1466,8 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
         ...         store["car"] = [[12]]
         ...         print(store.omx.list_matrices())
         ['car']
+
+        ```
         """
         return self._file
 
@@ -1359,6 +1483,9 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
 
         This is called automatically when leaving a ``with`` block.
 
+        Examples
+        --------
+        ```python
         >>> from pathlib import Path
         >>> from tempfile import TemporaryDirectory
         >>> with TemporaryDirectory() as directory:
@@ -1368,6 +1495,8 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
         ...     store.close()
         >>> working["car"].tolist()
         [[12]]
+
+        ```
         """
         if hasattr(self, "_file"):
             self.omx.close()
@@ -1393,9 +1522,14 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
         this method again afterwards to get its attributes. The sparse storage
         attribute ``FORMAT`` is ignored when writing.
 
-        :Arguments:
-            **name** (:obj:`str`): Name of an existing matrix dataset or sparse group.
+        Parameters
+        ----------
+        name : str
+            Name of an existing matrix dataset or sparse group.
 
+        Examples
+        --------
+        ```python
         >>> from pathlib import Path
         >>> from tempfile import TemporaryDirectory
         >>> with TemporaryDirectory() as directory:
@@ -1404,6 +1538,8 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
         ...         store.matrix_metadata("car")["mode"] = "car"
         ...         print(store.matrix_metadata("car")["mode"])
         car
+
+        ```
         """
         _validate_matrix_key(name)
         return self._backend[name].attrs
@@ -1415,14 +1551,18 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
         Sparse arrays are written as CSR. An existing matrix must be deleted
         before assigning values of a different storage type.
 
-        :Arguments:
+        Parameters
+        ----------
+        key : str
+            Matrix name to create or replace.
+        value : array-like or SciPy sparse array
+            Values matching the
+            collection's square shape, with an integer, float, boolean or
+            complex dtype.
 
-            **key** (:obj:`str`): Matrix name to create or replace.
-
-            **value** (array-like or SciPy sparse array): Values matching the
-                collection's square shape, with an integer, float, boolean or
-                complex dtype.
-
+        Examples
+        --------
+        ```python
         >>> from pathlib import Path
         >>> from tempfile import TemporaryDirectory
         >>> with TemporaryDirectory() as directory:
@@ -1431,6 +1571,8 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
         ...         store["car"] = [[12.5]]
         ...         print(store["car"].tolist())
         [[12.5]]
+
+        ```
         """
         _validate_matrix_key(key)
         sparse = isinstance(value, sparray)
@@ -1480,9 +1622,14 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
 
         Sparse matrices are returned as CSR arrays.
 
-        :Arguments:
-            **key** (:obj:`str`): Name of an existing matrix dataset or sparse group.
+        Parameters
+        ----------
+        key : str
+            Name of an existing matrix dataset or sparse group.
 
+        Examples
+        --------
+        ```python
         >>> from pathlib import Path
         >>> from tempfile import TemporaryDirectory
         >>> with TemporaryDirectory() as directory:
@@ -1492,6 +1639,8 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
         ...         values[0, 0] = 99
         ...         print(store["car"].tolist())
         [[12]]
+
+        ```
         """
         _validate_matrix_key(key)
         value = _lookup_to_key_error(self._backend, key)
@@ -1516,14 +1665,19 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
         result after the store closes, and changes to it do not affect the
         file. All selected matrices must have the same storage type.
 
-        :Arguments:
-            **subset** (sequence of :obj:`str` or :obj:`dict`): Matrix names or
-              attribute queries to load.
+        Parameters
+        ----------
+        subset : sequence of str or dict
+            Matrix names or
+            attribute queries to load.
+        sparse : bool, optional
+            Expected storage
+            type. Defaults to ``None``, which infers the type from the
+            first selected matrix.
 
-            **sparse** (:obj:`bool`, *Optional*): Expected storage
-                type. Defaults to ``None``, which infers the type from the
-                first selected matrix.
-
+        Examples
+        --------
+        ```python
         >>> from pathlib import Path
         >>> from tempfile import TemporaryDirectory
         >>> with TemporaryDirectory() as directory:
@@ -1534,6 +1688,8 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
         ...         working = store.subset([{"mode": "car"}])
         >>> list(working), working["car"].tolist()
         (['car'], [[12]])
+
+        ```
         """
         datasets = self._query_subset(subset)
         inferred = sparse is None
@@ -1605,11 +1761,11 @@ def from_file(
     Load an OMX file as an in-memory matrix or an on-disk store.
 
     By default, this copies all matrices and metadata into an in-memory
-    :class:`AequilibraeMatrix` or :class:`AequilibraeSparseMatrix`, inferred
+    [](`~aequilibrae.matrix.AequilibraeMatrix`) or [](`~aequilibrae.matrix.AequilibraeSparseMatrix`), inferred
     from the first selected matrix. Pass ``subset`` to load only the matrices
     you need. Mixed storage types raise ``ValueError``.
 
-    Use ``store=True`` to work with the file through a :class:`MatrixStore`
+    Use ``store=True`` to work with the file through a [](`~aequilibrae.matrix.MatrixStore`)
     instead. The store opens read-only unless you pass ``mode="r+"``.  Stores
     do not accept ``subset``. Use their ``subset()`` method to copy selected
     matrices into memory.
@@ -1623,29 +1779,34 @@ def from_file(
     there are several, ``main_index`` is used when available. Otherwise, choose
     a mapping with ``index_name``.
 
-    :Arguments:
-        **path** (:obj:`str` or :obj:`os.PathLike`): Existing OMX file to open.
+    Parameters
+    ----------
+    path : str or os.PathLike
+        Existing OMX file to open.
+    mode : str, optional
+        Store access mode, ``"r"`` or
+        ``"r+"``. Defaults to ``None``, which opens stores read-only. Must
+        be omitted for in-memory loading.
+    index_name : str, optional
+        Zone mapping to read. Defaults
+        to automatic selection of the only mapping, or ``"main_index"``
+        when several exist. Required if neither choice is available.
+    subset : sequence of str or dict, optional
+        Matrix
+        names or attribute queries to load into memory. Defaults to all
+        matrices. Cannot be combined with ``store=True``.
+    store : bool, optional
+        Return an open
+        [](`~aequilibrae.matrix.MatrixStore`) instead of an in-memory
+        [](`~aequilibrae.matrix.AequilibraeMatrix`). Defaults to ``False``.
+    sparse : bool, optional
+        Expected in-memory storage type.
+        Defaults to ``None``, which infers it from the first selected
+        matrix. Ignored when ``store=True``.
 
-        **mode** (:obj:`str`, *Optional*): Store access mode, ``"r"`` or
-            ``"r+"``. Defaults to ``None``, which opens stores read-only. Must
-            be omitted for in-memory loading.
-
-        **index_name** (:obj:`str`, *Optional*): Zone mapping to read. Defaults
-            to automatic selection of the only mapping, or ``"main_index"``
-            when several exist. Required if neither choice is available.
-
-        **subset** (sequence of :obj:`str` or :obj:`dict`, *Optional*): Matrix
-            names or attribute queries to load into memory. Defaults to all
-            matrices. Cannot be combined with ``store=True``.
-
-        **store** (:obj:`bool`, *Optional*): Return an open
-            :class:`MatrixStore` instead of an in-memory
-            :class:`AequilibraeMatrix`. Defaults to ``False``.
-
-        **sparse** (:obj:`bool`, *Optional*): Expected in-memory storage type.
-            Defaults to ``None``, which infers it from the first selected
-            matrix. Ignored when ``store=True``.
-
+    Examples
+    --------
+    ```python
     >>> from pathlib import Path
     >>> from tempfile import TemporaryDirectory
     >>> demand = from_dict({"car": [[0, 12], [10, 0]]}, index=[101, 205], index_name="zones")
@@ -1660,6 +1821,8 @@ def from_file(
     [[0, 12], [10, 0]]
     >>> working["car"].tolist()
     [[0, 42], [10, 0]]
+
+    ```
     """
     if store:
         if subset is not None:
@@ -1715,8 +1878,8 @@ def from_dict(
     """
     Create named square matrices from a mapping of names to array-like values.
 
-    The result is an in-memory :class:`AequilibraeMatrix` or
-    :class:`AequilibraeSparseMatrix`, inferred from the first value. All values
+    The result is an in-memory [](`~aequilibrae.matrix.AequilibraeMatrix`) or
+    [](`~aequilibrae.matrix.AequilibraeSparseMatrix`), inferred from the first value. All values
     must have the same storage type. Mixed dense and sparse inputs will raise a
     ``ValueError``. The mapping must contain at least one matrix.
 
@@ -1724,19 +1887,22 @@ def from_dict(
     format. Its shape must match the number of zones in ``index``, which sets
     the row and column order.
 
-    :Arguments:
+    Parameters
+    ----------
+    data : mapping of str to array-like or SciPy sparse arrays
+        Non-empty collection of named square matrices matching the index
+        length. Values must all be dense or all be sparse, with integer,
+        float, boolean or complex dtypes.
+    index : array-like
+        One-dimensional sequence of unique integer zone
+        IDs from ``0`` to ``2**64 - 1`` in row and column order.
+    index_name : str, optional
+        Zone mapping name. Defaults to
+        ``"main_index"``.
 
-        **data** (mapping of :obj:`str` to array-like or SciPy sparse arrays):
-            Non-empty collection of named square matrices matching the index
-            length. Values must all be dense or all be sparse, with integer,
-            float, boolean or complex dtypes.
-
-        **index** (array-like): One-dimensional sequence of unique integer zone
-            IDs from ``0`` to ``2**64 - 1`` in row and column order.
-
-        **index_name** (:obj:`str`, *Optional*): Zone mapping name. Defaults to
-          ``"main_index"``.
-
+    Examples
+    --------
+    ```python
     >>> demand = from_dict(
     ...     {"car": [[0, 12], [10, 0]], "bus": [[0, 2], [2, 0]]},
     ...     index=[101, 205], index_name="zones",
@@ -1752,6 +1918,8 @@ def from_dict(
     [[0, 12], [10, 0]]
     >>> demand.index.tolist()
     [101, 205]
+
+    ```
     """
     if not data:
         raise ValueError("data must contain at least one matrix")
@@ -1827,36 +1995,41 @@ def from_df(
     ``sparse=True`` to construct CSR arrays directly from the records without
     allocating dense matrices. Sparse matrices require ``fill_value=0``.
 
-    :Arguments:
-        **df** (:obj:`pandas.DataFrame`): Origin-destination records with zone
-            IDs and matrix value columns.
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Origin-destination records with zone
+        IDs and matrix value columns.
+    row : str
+        Column containing origin zone IDs.
+    col : str
+        Column containing destination zone IDs.
+    subset : sequence of str, optional
+        Value columns to
+        convert to named matrices.  Defaults to all columns except ``row``
+        and ``col``.
+    index : array-like, optional
+        Unique integer zone IDs shared by
+        rows and columns.  Must include all origin and destination
+        IDs. Defaults to their sorted union.
+    index_name : str, optional
+        Zone mapping name. Defaults to
+        ``"main_index"``.
+    fill_value : float, optional
+        Value for pairs without
+        records. Defaults to ``0``.
+    dtype : NumPy dtype-like, optional
+        Dtype used for all output
+        matrices. Defaults to `float`.
+    sparse : bool, optional
+        Return an
+        [](`~aequilibrae.matrix.AequilibraeSparseMatrix`) instead of an
+        [](`~aequilibrae.matrix.AequilibraeMatrix`).  Defaults to ``False``. Requires
+        ``fill_value=0``.
 
-        **row** (:obj:`str`): Column containing origin zone IDs.
-
-        **col** (:obj:`str`): Column containing destination zone IDs.
-
-        **subset** (sequence of :obj:`str`, *Optional*): Value columns to
-            convert to named matrices.  Defaults to all columns except ``row``
-            and ``col``.
-
-        **index** (array-like, *Optional*): Unique integer zone IDs shared by
-            rows and columns.  Must include all origin and destination
-            IDs. Defaults to their sorted union.
-
-        **index_name** (:obj:`str`, *Optional*): Zone mapping name. Defaults to
-            ``"main_index"``.
-
-        **fill_value** (:obj:`float`, *Optional*): Value for pairs without
-            records. Defaults to ``0``.
-
-        **dtype** (NumPy dtype-like, *Optional*): Dtype used for all output
-            matrices. Defaults to :obj:`float`.
-
-        **sparse** (:obj:`bool`, *Optional*): Return an
-            :class:`AequilibraeSparseMatrix` instead of an
-            :class:`AequilibraeMatrix`.  Defaults to ``False``. Requires
-            ``fill_value=0``.
-
+    Examples
+    --------
+    ```python
     >>> trips = pd.DataFrame({"origin": [101, 101, 309], "destination": [205, 205, 101], "car": [2, 3, 7]})
     >>> demand = from_df(
     ...     trips, row="origin", col="destination", subset=["car"],
@@ -1866,6 +2039,8 @@ def from_df(
     [[-1.0, 5.0, -1.0], [-1.0, -1.0, -1.0], [7.0, -1.0, -1.0]]
     >>> from_df(trips, row="origin", col="destination").index.tolist()
     [101, 205, 309]
+
+    ```
     """
     if sparse and fill_value != 0:
         raise ValueError("sparse matrices require fill_value=0")

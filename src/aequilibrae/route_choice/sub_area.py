@@ -31,19 +31,25 @@ class SubAreaAnalysis:
         union represents the desired sub-area. Perform a route choice assignment, then call the
         ``post_process`` method to obtain a sub-area matrix.
 
-        Check how to run sub-area analysis :ref:`here <example_usage_sub_area_analysis>`.
+        Check how to run sub-area analysis [here](../examples/route_choice/subarea_analysis.ipynb).
 
-        :param project: Required project supplying the source network links and nodes and owning route choice results.
-        :raises ValueError: If no project is supplied.
-
-        :Arguments:
-            **graph** (:obj:`Graph`): Graph object.
-
-            **subarea** (:obj:`gpd.GeoDataFrame`): A GeoPandas GeoDataFrame whose geometry union
+        Parameters
+        ----------
+        project
+            Required project supplying the source network links and nodes and owning route choice results.
+        graph : Graph
+            Graph object.
+        subarea : gpd.GeoDataFrame
+            A GeoPandas GeoDataFrame whose geometry union
             represents the sub-area.
-
-            **demand** (:obj:`Union[AequilibraeMatrix, AequilibraeSparseMatrix]`): The demand matrix to
+        demand : Union[AequilibraeMatrix, AequilibraeSparseMatrix]
+            The demand matrix to
             provide to the route choice assignment.
+
+        Raises
+        ------
+        ValueError
+            If no project is supplied.
         """
         if project is None:
             raise ValueError("An explicit project is required")
@@ -97,15 +103,19 @@ class SubAreaAnalysis:
         """
         Apply the necessary post processing to the route choice assignment select link results.
 
-        :Arguments:
-            **demand_cols** (:obj:`[list[str]]`, optional): If provided, only construct the
+        Parameters
+        ----------
+        demand_cols : list[str], optional
+            If provided, only construct the
             sub-area matrix for these demand matrices.
-
-            **keep_original_ods** (:obj:`bool`, optional): If provided, the original origin and destination IDs for
+        keep_original_ods : bool, optional
+            If provided, the original origin and destination IDs for
             the demand will be kept. This will create a significantly larger demand matrix but is more flexible.
 
-        :Returns:
-            **sub_area_demand** (:obj:`pd.DataFrame`): A DataFrame representing the sub-area demand matrix.
+        Returns
+        -------
+        sub_area_demand : pd.DataFrame
+            A DataFrame representing the sub-area demand matrix.
         """
         assert self.rc.demand is not None
 

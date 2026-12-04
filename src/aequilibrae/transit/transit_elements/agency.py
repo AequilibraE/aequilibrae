@@ -7,11 +7,11 @@ from aequilibrae.transit.transit_elements.basic_element import BasicPTElement
 class Agency(BasicPTElement):
     """Transit Agency to load into the database
 
-    * agency_id (:obj:`int`): ID for the transit agency
-    * agency (:obj:`str`): Name of the transit agency
-    * feed_date (:obj:`str`): Date for the transit feed using in the import
-    * service_date (:obj:`str`): Date for the route services being imported
-    * description (:obj:`str`): Description of the feed"""
+    * agency_id (`int`): ID for the transit agency
+    * agency (`str`): Name of the transit agency
+    * feed_date (`str`): Date for the transit feed using in the import
+    * service_date (`str`): Date for the route services being imported
+    * description (`str`): Description of the feed"""
 
     def __init__(self, conn: Connection):
         self.agency = ""

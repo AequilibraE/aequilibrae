@@ -42,28 +42,32 @@ def estimate_heuristic_scale(graph, coordinates=None, *, heuristic="euclidean") 
     """
     Calculate a conservative A* coefficient.
 
-    :Arguments:
-        **graph** (:obj:`Graph`): Prepared graph with a nonnegative cost field.
-
-        **coordinates** (:obj:`pandas.DataFrame`): ``x`` and ``y`` columns for
-            Euclidean distance, or ``lon`` and ``lat`` columns in degrees for
-            Haversine distance, indexed by external node ID. Required for
-            either heuristic. All retained graph nodes must be present in one
-            common coordinate system.
-
-        **heuristic** (:obj:`str`): ``euclidean`` (default) or ``haversine``.
-
-    :Returns:
-        :obj:`float`: The smallest finite link cost divided by its positive
-            endpoint distance, with a small round-off margin. Zero is returned
-            if there are no such bounds. A zero-cost link can also force a zero
-            scale.
-
     This bound works for every destination, including nonnegative turn costs.
     It ignores turn and centroid restrictions, which can only remove paths or
     increase their costs. Recalculate after changing coordinates or decreasing
     link costs.  Project geographic geometry to a suitable local CRS before
     supplying x/y.
+
+    Parameters
+    ----------
+    graph : Graph
+        Prepared graph with a nonnegative cost field.
+    coordinates : pandas.DataFrame
+        ``x`` and ``y`` columns for
+        Euclidean distance, or ``lon`` and ``lat`` columns in degrees for
+        Haversine distance, indexed by external node ID. Required for
+        either heuristic. All retained graph nodes must be present in one
+        common coordinate system.
+    heuristic : str
+        ``euclidean`` (default) or ``haversine``.
+
+    Returns
+    -------
+    float
+        The smallest finite link cost divided by its positive
+        endpoint distance, with a small round-off margin. Zero is returned
+        if there are no such bounds. A zero-cost link can also force a zero
+        scale.
     """
     context = graph.routing
     heuristic_context = make_heuristic_context(graph.all_nodes, coordinates, heuristic, 1.0)

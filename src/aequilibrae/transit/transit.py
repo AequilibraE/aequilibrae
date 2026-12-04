@@ -35,8 +35,10 @@ class Transit(WorkerThread):
 
     def __init__(self, project: "Project"):
         """
-        :Arguments:
-            **project** (:obj:`Project`): The Project to connect to.
+        Parameters
+        ----------
+        project : Project
+            The Project to connect to.
         """
         super().__init__(None)
 
@@ -51,17 +53,21 @@ class Transit(WorkerThread):
     ) -> GTFSRouteSystemBuilder:
         """Returns a ``GTFSRouteSystemBuilder`` object compatible with the project
 
-        :Arguments:
-            **agency** (:obj:`str`): Name for the agency this feed refers to (e.g. 'CTA')
+        Parameters
+        ----------
+        agency : str
+            Name for the agency this feed refers to (e.g. 'CTA')
+        file_path : str
+            Full path to the GTFS feed (e.g. 'D:/project/my_gtfs_feed.zip')
+        day : str, optional
+            Service data contained in this field to be imported (e.g. '2019-10-04')
+        description : str, optional
+            Description for this feed (e.g. 'CTA2019 fixed by John Doe')
 
-            **file_path** (:obj:`str`): Full path to the GTFS feed (e.g. 'D:/project/my_gtfs_feed.zip')
-
-            **day** (:obj:`str`, *Optional*): Service data contained in this field to be imported (e.g. '2019-10-04')
-
-            **description** (:obj:`str`, *Optional*): Description for this feed (e.g. 'CTA2019 fixed by John Doe')
-
-        :Returns:
-            **gtfs_feed** (:obj:`StaticGTFS`): A GTFS feed that can be added to this network
+        Returns
+        -------
+        gtfs_feed : StaticGTFS
+            A GTFS feed that can be added to this network
         """
         gtfs = GTFSRouteSystemBuilder(
             project=self.project,
@@ -80,14 +86,16 @@ class Transit(WorkerThread):
     def export_gtfs(self, file_path: str, agency_url: str, agency_timezone: str, prefix_ids: bool = False) -> None:
         """Writes the transit services of the transit database to a zipped GTFS feed
 
-        :Arguments:
-            **file_path** (:obj:`str`): Path of the zip file to write (e.g. 'D:/feeds/feed.zip')
-
-            **agency_url** (:obj:`str`): URL of the agencies (e.g. 'https://www.agency.com'), not kept on import
-
-            **agency_timezone** (:obj:`str`): Time zone of the agencies (e.g. 'America/Santiago'), not kept on import
-
-            **prefix_ids** (:obj:`bool`, *Optional*): Prefixes GTFS IDs with the agency, e.g. 'Metro:1', so agencies
+        Parameters
+        ----------
+        file_path : str
+            Path of the zip file to write (e.g. 'D:/feeds/feed.zip')
+        agency_url : str
+            URL of the agencies (e.g. 'https://www.agency.com'), not kept on import
+        agency_timezone : str
+            Time zone of the agencies (e.g. 'America/Santiago'), not kept on import
+        prefix_ids : bool, optional
+            Prefixes GTFS IDs with the agency, e.g. 'Metro:1', so agencies
             sharing IDs can be exported together. Agencies imported for several dates also get the date, e.g.
             'Metro_20260105:1'. Defaults to ``False``
         """
@@ -115,11 +123,13 @@ class Transit(WorkerThread):
         Save the previously build transit graphs to the 'public_transport.sqlite' database. Saving may be filtered
         by 'period_id'.
 
-        :Arguments:
-            **period_ids** (:obj:`int`): List of periods of to save. Defaults to
-                'project.tables.periods.default_period.period_id'.
-            **force** (:obj:`bool`): Remove the existing graphs before saving the 'period_ids' graphs. Default 'False'.
-
+        Parameters
+        ----------
+        period_ids : int
+            List of periods of to save. Defaults to
+            'project.tables.periods.default_period.period_id'.
+        force : bool
+            Remove the existing graphs before saving the 'period_ids' graphs. Default 'False'.
         """
         if period_ids is None:
             period_ids: list[int] = list(self.graphs.keys())
@@ -135,10 +145,12 @@ class Transit(WorkerThread):
         Remove the previously saved transit graphs from the 'public_transport.sqlite' database. Removing may be filtered
         by 'period_id'.
 
-        :Arguments:
-            **period_ids** (:obj:`int`): List of periods of to save.
-            **unload** (:obj:`bool`): Also unload the graph.
-
+        Parameters
+        ----------
+        period_ids : int
+            List of periods of to save.
+        unload : bool
+            Also unload the graph.
         """
         for period_id in period_ids:
             with self.project.transit_connection as pt_conn, self.project.db_connection as project_conn:
@@ -151,9 +163,10 @@ class Transit(WorkerThread):
         Load the previously saved transit graphs from the 'public_transport.sqlite' database. Loading may be filtered
         by 'period_id'.
 
-        :Arguments:
-            **period_ids** (:obj:`int`): List of periods of to load. Defaults to all available graph configurations.
-
+        Parameters
+        ----------
+        period_ids : int
+            List of periods of to load. Defaults to all available graph configurations.
         """
         if period_ids is None:
             with self.project.db_connection as conn:
@@ -166,30 +179,36 @@ class Transit(WorkerThread):
     def build_pt_preload(self, start: int, end: int, inclusion_cond: str = "start") -> pd.DataFrame:
         """Builds a preload vector for the transit network over the specified time period
 
-        :Arguments:
-            **start** (:obj:`int`): The start of the period for which to check pt schedules (seconds from midnight)
-
-            **end** (:obj:`int`): The end of the period for which to check pt schedules, (seconds from midnight)
-
-            **inclusion_cond** (:obj:`str`): Specifies condition with which to include/exclude pt trips from the
+        Parameters
+        ----------
+        start : int
+            The start of the period for which to check pt schedules (seconds from midnight)
+        end : int
+            The end of the period for which to check pt schedules, (seconds from midnight)
+        inclusion_cond : str
+            Specifies condition with which to include/exclude pt trips from the
             preload.
 
-        :Returns:
-            **preloads** (:obj:`pd.DataFrame`): A DataFrame of preload from transit vehicles that can be directly used
+        Returns
+        -------
+        preloads : pd.DataFrame
+            A DataFrame of preload from transit vehicles that can be directly used
             in an assignment
 
-        .. code-block:: python
+        Examples
+        --------
+        ```python
+        >>> project = create_example(project_path, "coquimbo")
 
-            >>> project = create_example(project_path, "coquimbo")
+        >>> start = int(6.5 * 60 * 60) # 6:30 am
+        >>> end = int(8.5 * 60 * 60)   # 8:30 am
 
+        >>> transit = project.transit
+        >>> preload = transit.build_pt_preload(start, end)
 
-            >>> start = int(6.5 * 60 * 60) # 6:30 am
-            >>> end = int(8.5 * 60 * 60)   # 8:30 am
+        >>> project.close()
 
-            >>> transit = project.transit
-            >>> preload = transit.build_pt_preload(start, end)
-
-            >>> project.close()
+        ```
         """
         with self.project.transit_connection as conn:
             return pd.read_sql(self.__build_pt_preload_sql(start, end, inclusion_cond), conn)

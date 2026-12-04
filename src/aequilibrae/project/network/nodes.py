@@ -14,25 +14,28 @@ class Nodes(SpatialProjectTable):
     """
     Object to manipulate the nodes table in the database.
 
-    .. code-block:: python
+    Examples
+    --------
+    ```python
+    >>> from shapely.geometry import Point
 
-        >>> from shapely.geometry import Point
+    >>> project = create_example(project_path)
 
-        >>> project = create_example(project_path)
+    >>> nodes = project.tables.nodes
 
-        >>> nodes = project.tables.nodes
+    # We can get a single node as an immutable record
+    >>> node = nodes.get(21)
 
-        # We can get a single node as an immutable record
-        >>> node = nodes.get(21)
+    # and write changes explicitly
+    >>> nodes.update(21, geometry=Point(1, 2))
 
-        # and write changes explicitly
-        >>> nodes.update(21, geometry=Point(1, 2))
+    # Centroids are created with their id and position
+    >>> nodes.insert(node_id=998877, is_centroid=1, geometry=Point(1, 3))
+    998877
 
-        # Centroids are created with their id and position
-        >>> nodes.insert(node_id=998877, is_centroid=1, geometry=Point(1, 3))
-        998877
+    >>> project.close()
 
-        >>> project.close()
+    ```
     """
 
     name = "nodes"
@@ -43,20 +46,24 @@ class Nodes(SpatialProjectTable):
     def new_centroid(self, node_id: int, geometry: Point) -> int:
         """Creates a new centroid with a given ID at the given position
 
-        :Arguments:
-            **node_id** (:obj:`int`): ID of the centroid to be created
-
-            **geometry** (:obj:`Point`): Position of the centroid
+        Parameters
+        ----------
+        node_id : int
+            ID of the centroid to be created
+        geometry : Point
+            Position of the centroid
         """
         return self.insert(node_id=node_id, is_centroid=1, geometry=geometry)
 
     def renumber(self, node_id: int, new_id: int) -> None:
         """Renumbers a node in the network
 
-        :Arguments:
-            **node_id** (:obj:`int`): Current node_id
-
-            **new_id** (:obj:`int`): New node_id
+        Parameters
+        ----------
+        node_id : int
+            Current node_id
+        new_id : int
+            New node_id
         """
         new_id = int(new_id)
         if new_id == node_id:
@@ -79,7 +86,7 @@ class Nodes(SpatialProjectTable):
         all those that satisfy the mode and link_types criteria and are inside the provided area.
 
         The selection of the nodes that will be connected is done simply by computing running the
-        `KMeans2 <https://docs.scipy.org/doc/scipy/reference/generated/scipy.cluster.vq.kmeans2.html>`_
+        [KMeans2](https://docs.scipy.org/doc/scipy/reference/generated/scipy.cluster.vq.kmeans2.html)
         clustering algorithm from SciPy and selecting the nodes closest to each cluster centroid.
 
         When there are no node candidates inside the provided area, is it progressively expanded until
@@ -87,17 +94,19 @@ class Nodes(SpatialProjectTable):
 
         If fewer candidates than required connectors are found, all candidates are connected.
 
-        :Arguments:
-            **node_id** (:obj:`int`): Id of the centroid to connect
-
-            **mode_id** (:obj:`str`): Mode ID we are trying to connect
-
-            **link_types** (:obj:`str`, *Optional*): String with all the link type IDs that can
+        Parameters
+        ----------
+        node_id : int
+            Id of the centroid to connect
+        mode_id : str
+            Mode ID we are trying to connect
+        link_types : str, optional
+            String with all the link type IDs that can
             be considered. eg: yCdR. Defaults to ALL link types
-
-            **connectors** (:obj:`int`, *Optional*): Number of connectors to add. Defaults to 1
-
-            **area** (:obj:`Polygon`, *Optional*): Area limiting the search for connectors
+        connectors : int, optional
+            Number of connectors to add. Defaults to 1
+        area : Polygon, optional
+            Area limiting the search for connectors
         """
         if self.get(node_id).is_centroid != 1:
             logger.warning("Connecting a mode only makes sense for centroids and not for regular nodes")
@@ -120,8 +129,10 @@ class Nodes(SpatialProjectTable):
     def lonlat(self) -> pd.DataFrame:
         """Returns all nodes lon/lat coords as a Pandas DataFrame
 
-        :Returns:
-            **table** (:obj:`DataFrame`): Pandas DataFrame with all the nodes, with geometry as lon/lat
+        Returns
+        -------
+        table : DataFrame
+            Pandas DataFrame with all the nodes, with geometry as lon/lat
         """
         return pd.read_sql(
             "SELECT node_id, ST_X(geometry) AS lon, ST_Y(geometry) AS lat FROM nodes",

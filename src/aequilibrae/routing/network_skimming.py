@@ -17,28 +17,30 @@ logger = logging.getLogger(__name__)
 
 class NetworkSkimming(WorkerThread):
     """
+    Examples
+    --------
+    ```python
+    >>> from aequilibrae.routing import NetworkSkimming
 
-    .. code-block:: python
+    >>> project = create_example(project_path)
+    >>> graph = project.road.build_graph('c', 'distance', skimming=['distance'], compact=True)
 
-        >>> from aequilibrae.routing import NetworkSkimming
+    >>> skm = NetworkSkimming(graph)
+    >>> skm.execute()
 
-        >>> project = create_example(project_path)
-        >>> graph = project.road.build_graph('c', 'distance', skimming=['distance'], compact=True)
+    # The skim report (if any error generated) is available here
+    >>> skm.report
+    []
 
-        >>> skm = NetworkSkimming(graph)
-        >>> skm.execute()
+    # To access the in-memory skim matrix
+    >>> matrix = skm.results.skims
 
-        # The skim report (if any error generated) is available here
-        >>> skm.report
-        []
+    # Or you can save the results to disk
+    >>> matrix.save_as_omx(project_path / 'skimming_result.omx')
 
-        # To access the in-memory skim matrix
-        >>> matrix = skm.results.skims
+    >>> project.close()
 
-        # Or you can save the results to disk
-        >>> matrix.save_as_omx(project_path / 'skimming_result.omx')
-
-        >>> project.close()
+    ```
     """
 
     signal = SIGNAL(object)
@@ -123,7 +125,9 @@ class NetworkSkimming(WorkerThread):
         Resulting number of cores will be adjusted to a minimum of zero or the maximum available in the system if the
         inputs result in values outside those limits
 
-        :Arguments:
-            **cores** (:obj:`int`): Number of cores to be used in computation
+        Parameters
+        ----------
+        cores : int
+            Number of cores to be used in computation
         """
         self.cores = clamp_cores(cores)

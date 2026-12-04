@@ -56,26 +56,6 @@ cdef class RouteChoiceSetResults:
             perform_assignment: bool = True,
     ):
         """
-        :Arguments:
-            **ods** (`obj`: list[tuple[int, int]]): Labelled OD pairs in execution order.
-              No verification of these is performed here.
-
-            **disutility_cutoff_constant** (`obj`: float): The constant term of the linear (cuttoff = m * x + c)
-              disutility cutoff function. Any route with a cost higher than this function when applied to the minimum
-              disutility within the route set is masked out.
-
-            **disutility_cutoff_coefficient** (`obj`: float): The coefficient term of the linear (cuttoff = m * x + c)
-              disutility cutoff function. Any route with a cost higher than this function when applied to the minimum
-              disutility within the route set is masked out.
-
-            **beta** (`obj`: float): The beta parameter for the path-sized logit.
-
-            **store_results** (`obj`: bool): Whether or not to store the route set computation results. At a minimum
-              stores the route sets per OD. If `perform_assignment` is True then the assignment results are stored as
-              well.
-
-            **perform_assignment** (`obj`: bool): Whether or not to perform a path-sized logit assignment.
-
         NOTE: This class makes no attempt to be thread safe when improperly accessed. Multithreaded accesses should be
         coordinated to not collide. Each index of `ods` should only ever be accessed by a single thread.
 
@@ -83,6 +63,28 @@ cdef class RouteChoiceSetResults:
         differ. When True the previous internal buffers will be reused. This will highly likely result incorrect
         results. When False some new internal buffers will used, link loading results will still be incorrect. Thus A
         SINGLE `ods` INDEX SHOULD NOT BE ACCESSED MULTIPLE TIMES.
+
+        Parameters
+        ----------
+        ods : list[tuple[int, int]]
+            Labelled OD pairs in execution order.
+            No verification of these is performed here.
+        disutility_cutoff_constant : float
+            The constant term of the linear (cuttoff = m * x + c)
+            disutility cutoff function. Any route with a cost higher than this function when applied to the minimum
+            disutility within the route set is masked out.
+        disutility_cutoff_coefficient : float
+            The coefficient term of the linear (cuttoff = m * x + c)
+            disutility cutoff function. Any route with a cost higher than this function when applied to the minimum
+            disutility within the route set is masked out.
+        beta : float
+            The beta parameter for the path-sized logit.
+        store_results : bool
+            Whether or not to store the route set computation results. At a minimum
+            stores the route sets per OD. If `perform_assignment` is True then the assignment results are stored as
+            well.
+        perform_assignment : bool
+            Whether or not to perform a path-sized logit assignment.
         """
 
         if not store_results and not perform_assignment:

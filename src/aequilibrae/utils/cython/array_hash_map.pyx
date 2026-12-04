@@ -10,16 +10,17 @@ from aequilibrae.utils.cython.array_allocations cimport array, array_pointer, co
 @cython.final
 cdef class ArrayHashMap:
     """Initialise an immutable uint64 hash map from parallel arrays.
-
-    :Arguments:
-        **keys**, **values**: One-dimensional, contiguous uint64 buffers of equal
-        length. Pairs are copied into C++ storage, keeping the last value for
-        duplicate keys. Read-only buffers are accepted.
-
     Index with an integer to obtain a Python integer, or with a one-dimensional,
     contiguous uint64 buffer to obtain a new NumPy uint64 array in query order.
     Both forms raise ``KeyError`` for a missing key; bulk lookup reports the
     first missing key without returning partial results.
+
+    Parameters
+    ----------
+    keys, values
+        One-dimensional, contiguous uint64 buffers of equal
+        length. Pairs are copied into C++ storage, keeping the last value for
+        duplicate keys. Read-only buffers are accepted.
     """
 
     cdef unique_ptr[CppArrayHashMap[uint64_t, uint64_t]] _map

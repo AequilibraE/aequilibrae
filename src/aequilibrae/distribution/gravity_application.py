@@ -23,88 +23,95 @@ class GravityApplication:
 
     Vectors are a pandas DataFrame.
 
-    .. code-block:: python
+    Examples
+    --------
+    ```python
+    >>> import pandas as pd
+    >>> from aequilibrae.distribution import SyntheticGravityModel, GravityApplication
 
-        >>> import pandas as pd
-        >>> from aequilibrae.distribution import SyntheticGravityModel, GravityApplication
+    >>> project = create_example(project_path)
 
-        >>> project = create_example(project_path)
+    # We define the model we will use
+    >>> model = SyntheticGravityModel()
 
-        # We define the model we will use
-        >>> model = SyntheticGravityModel()
+    # Before adding a parameter to the model, you need to define the model functional form
+    # You can select one of GAMMA, EXPO or POWER.
+    >>> model.function = "GAMMA"
 
-        # Before adding a parameter to the model, you need to define the model functional form
-        # You can select one of GAMMA, EXPO or POWER.
-        >>> model.function = "GAMMA"
+    # Only the parameter(s) applicable to the chosen functional form will have any effect
+    >>> model.alpha = 0.1
+    >>> model.beta = 0.0001
 
-        # Only the parameter(s) applicable to the chosen functional form will have any effect
-        >>> model.alpha = 0.1
-        >>> model.beta = 0.0001
+    # We load the impedance matrix
+    >>> matrix = project.matrices.get_matrix("skims.omx", subset=["distance_blended"])
 
-        # We load the impedance matrix
-        >>> matrix = project.matrices.get_matrix("skims.omx", subset=["distance_blended"])
+    # We create the vectors we will use
+    >>> query = "SELECT zone_id, population, employment FROM zones;"
+    >>> with project.db_connection as conn:
+    ...     df = pd.read_sql(query, conn)
+    >>> df.sort_values(by="zone_id", inplace=True)
+    >>> df.set_index("zone_id", inplace=True)
 
-        # We create the vectors we will use
-        >>> query = "SELECT zone_id, population, employment FROM zones;"
-        >>> with project.db_connection as conn:
-        ...     df = pd.read_sql(query, conn)
-        >>> df.sort_values(by="zone_id", inplace=True)
-        >>> df.set_index("zone_id", inplace=True)
+    # You create the vectors you would have
+    >>> df = df.assign(productions=df.population * 3.0)
+    >>> df = df.assign(attractions=df.employment * 4.0)
+    >>> vectors = df[["productions", "attractions"]]
 
-        # You create the vectors you would have
-        >>> df = df.assign(productions=df.population * 3.0)
-        >>> df = df.assign(attractions=df.employment * 4.0)
-        >>> vectors = df[["productions", "attractions"]]
+    # Balance the vectors
+    >>> vectors["attractions"] *= vectors["productions"].sum() / vectors["attractions"].sum()
 
-        # Balance the vectors
-        >>> vectors["attractions"] *= vectors["productions"].sum() / vectors["attractions"].sum()
+    # Create the problem object
+    >>> args = {"impedance": matrix,
+    ...         "vectors": vectors,
+    ...         "row_field": "productions",
+    ...         "model": model,
+    ...         "column_field": "attractions",
+    ...         "nan_as_zero":True
+    ...         }
+    >>> gravity = GravityApplication(**args)
 
-        # Create the problem object
-        >>> args = {"impedance": matrix,
-        ...         "vectors": vectors,
-        ...         "row_field": "productions",
-        ...         "model": model,
-        ...         "column_field": "attractions",
-        ...         "nan_as_zero":True
-        ...         }
-        >>> gravity = GravityApplication(**args)
+    # Solve and save the outputs
+    >>> gravity.apply()
+    >>> gravity.output.save_as_omx(project_path / 'matrices' / 'gravity_omx.omx')
 
-        # Solve and save the outputs
-        >>> gravity.apply()
-        >>> gravity.output.save_as_omx(project_path / 'matrices' / 'gravity_omx.omx')
+    >>> project.close()
 
-        >>> project.close()
+    ```
     """
 
     def __init__(self, project=None, **kwargs):
         """
         Instantiates the IPF problem
 
-        :Arguments:
-            **model** (:obj:`SyntheticGravityModel`): Synthetic gravity model to apply
+        Parameters
+        ----------
+        model : SyntheticGravityModel
+            Synthetic gravity model to apply
+        impedance : AequilibraeMatrix
+            Impedance matrix to be used
+        vectors : pd.DataFrame
+            Dataframe with data for row and column totals
+        row_field : str
+            Field name that contains the data for the row totals
+        column_field : str
+            Field name that contains the data for the column totals
+        project : Project, optional
+            The Project supplying parameters and result ownership.
+        core_name : str, optional
+            Name for the output matrix core. Defaults to "gravity"
+        parameters : str, optional
+            Convergence parameters. Defaults to those in the parameter file
+        nan_as_zero : bool, optional
+            If NaN values should be treated as zero. Defaults to ``True``
 
-            **impedance** (:obj:`AequilibraeMatrix`): Impedance matrix to be used
-
-            **vectors** (:obj:`pd.DataFrame`): Dataframe with data for row and column totals
-
-            **row_field** (:obj:`str`): Field name that contains the data for the row totals
-
-            **column_field** (:obj:`str`): Field name that contains the data for the column totals
-
-            **project** (:obj:`Project`, *Optional*): The Project supplying parameters and result ownership.
-
-            **core_name** (:obj:`str`, *Optional*): Name for the output matrix core. Defaults to "gravity"
-
-            **parameters** (:obj:`str`, *Optional*): Convergence parameters. Defaults to those in the parameter file
-
-            **nan_as_zero** (:obj:`bool`, *Optional*): If NaN values should be treated as zero. Defaults to ``True``
-
-        :Results:
-            **output** (:obj:`AequilibraeMatrix`): Result Matrix
-
-            **report** (:obj:`list`): Iteration and convergence report
-
-            **error** (:obj:`str`): Error description
+        Attributes
+        ----------
+        output : AequilibraeMatrix
+            Result Matrix
+        report : list
+            Iteration and convergence report
+        error : str
+            Error description
         """
 
         self.project = project
@@ -192,10 +199,12 @@ class GravityApplication:
     def save_to_project(self, file_name: str, project=None) -> None:
         """Saves the matrix output to the project file
 
-        :Arguments:
-            **file_name** (:obj:`str`): Name for the OMX matrix file
-
-            **project** (:obj:`Project`, *Optional*): Project we want to save the results to.
+        Parameters
+        ----------
+        file_name : str
+            Name for the OMX matrix file
+        project : Project, optional
+            Project we want to save the results to.
             Defaults to the explicitly supplied constructor project
         """
 

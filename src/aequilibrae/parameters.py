@@ -27,23 +27,26 @@ class Parameters:
 
     Please observe that OSM information handled on network is not the same on the OSM group.
 
-    .. code-block:: python
+    Examples
+    --------
+    ```python
+    >>> from aequilibrae.project import Parameters
 
-        >>> from aequilibrae.project import Parameters
+    >>> project = Project.create(project_path)
 
-        >>> project = Project.create(project_path)
+    >>> p = project.project_parameters
 
-        >>> p = project.project_parameters
+    >>> p.parameters['system']['logging_directory'] =  "/path_to/other_logging_directory"
+    >>> p.parameters['osm']['overpass_endpoint'] = "http://192.168.0.110:32780/api"
+    >>> p.parameters['osm']['timeout'] = 180
+    >>> p.write_back()
 
-        >>> p.parameters['system']['logging_directory'] =  "/path_to/other_logging_directory"
-        >>> p.parameters['osm']['overpass_endpoint'] = "http://192.168.0.110:32780/api"
-        >>> p.parameters['osm']['timeout'] = 180
-        >>> p.write_back()
+    >>> # You can also restore the software default values
+    >>> p.restore_default()
 
-        >>> # You can also restore the software default values
-        >>> p.restore_default()
+    >>> project.close()
 
-        >>> project.close()
+    ```
     """
 
     file_default: Path = Path(__file__).parent / "parameters.yml"
@@ -65,7 +68,10 @@ class Parameters:
     def write_back(self) -> None:
         """Write the parameters back to file.
 
-        :raises ValueError: If no project folder was supplied.
+        Raises
+        ------
+        ValueError
+            If no project folder was supplied.
         """
         if self.file is None:
             raise ValueError("An explicit path is required to write parameters")
@@ -94,20 +100,27 @@ class Parameters:
         string representation in "derivative_functional_form". If a derivative of a custom VDF is not
         specified, it will use a finite difference scheme to calculate the derivative.
 
-        :Arguments:
-            **exclude_builtins** (:obj:`bool`, *Optional*): Setting to exclude the built in preset
+        Parameters
+        ----------
+        exclude_builtins : bool, optional
+            Setting to exclude the built in preset
             VDFs, for example bpr. Defaults to False, so presets are included
-            **function_map** (:obj:`dict[str, tuple[Callable, Callable]]`, *Optional*): mapping of
+        function_map : dict[str, tuple[Callable, Callable]], optional
+            mapping of
             user supplied function names to (function, derivative) tuples, taking precedence over
             preset vdf definitions. Then the parameters can reference these functions
             by their name and spec in the "function" entry.
 
-        :Returns:
-            **results** (:obj:`dict[str, VDF]`): mapping of VDF names to their constructed VDF
+        Returns
+        -------
+        results : dict[str, VDF]
+            mapping of VDF names to their constructed VDF
             objects.
 
-        :Raises:
-            **ValueError**: if a "function" entry references a preset not found in function_map
+        Raises
+        ------
+        ValueError
+            if a "function" entry references a preset not found in function_map
             or a built in preset, if a "spec" contains keys not present in the preset's default
             spec, or if an entry defines neither "function" nor "functional_form".
         """

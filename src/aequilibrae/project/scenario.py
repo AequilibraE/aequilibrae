@@ -88,8 +88,10 @@ class Scenario:
     def transit_connection(self) -> NestedTransactionManager:
         """The transit connection manager.
 
-        Raises:
-            RuntimeError: If no transit database has been created for this scenario.
+        Raises
+        ------
+        RuntimeError
+            If no transit database has been created for this scenario.
         """
         return self.connections.transit_connection
 
@@ -123,8 +125,10 @@ class Scenario:
     def transit(self) -> Transit:
         """The transit table gateway.
 
-        Raises:
-            RuntimeError: If no transit database has been created for this scenario.
+        Raises
+        ------
+        RuntimeError
+            If no transit database has been created for this scenario.
         """
         if self._transit is None:
             raise RuntimeError("this scenario has no transit database; call create_transit_database() first")

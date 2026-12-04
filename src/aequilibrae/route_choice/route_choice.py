@@ -83,7 +83,7 @@ class RouteChoice:
 
         BFSLE implementation based on "Route choice sets for very high-resolution data" by
         Nadine Rieser-Schüssler, Michael Balmer & Kay W. Axhausen (2013).
-        `DOI: 10.1080/18128602.2012.671383 <https://doi.org/10.1080/18128602.2012.671383>`_.
+        [DOI: 10.1080/18128602.2012.671383](https://doi.org/10.1080/18128602.2012.671383).
 
         Setting the parameters for the route choice:
 
@@ -132,10 +132,12 @@ class RouteChoice:
           ``disutility_cutoff_coefficient * cost + disutility_cutoff_constant`` within the route set
           is masked out.
 
-        :Arguments:
-            **algorithm** (:obj:`str`): Algorithm to be used
-
-            **kwargs** (:obj:`dict`): Dictionary with all parameters for the algorithm
+        Parameters
+        ----------
+        algorithm : str
+            Algorithm to be used
+        kwargs : dict
+            Dictionary with all parameters for the algorithm
         """
         if algorithm is not None:
             algo_dict = {i: i for i in self.all_algorithms}
@@ -176,10 +178,12 @@ class RouteChoice:
     def set_cores(self, cores: int) -> None:
         """Allows one to set the number of cores to be used
 
-            Inherited from :obj:`AssignmentResultsBase`
+        Inherited from `AssignmentResultsBase`
 
-        :Arguments:
-            **cores** (:obj:`int`): Number of CPU cores to use
+        Parameters
+        ----------
+        cores : int
+            Number of CPU cores to use
         """
         self.cores = clamp_cores(cores)
 
@@ -187,14 +191,17 @@ class RouteChoice:
         """
         Set save path for route choice results. Provide ``None`` to disable.
 
-        .. warning:
+        ::: {.callout-warning}
+        Enabling route saving will disable in memory results. Viewing the results will read
+        the results from disk first.
+        :::
 
-            Enabling route saving will disable in memory results. Viewing the results will read
-            the results from disk first.
-
-        :Arguments:
-            **where** (:obj:`Optional[pathlib.Path]`): Directory to save the dataset to.
-            **to_parquet_kwargs** (:obj:`dict`): Keyword arguments to supply to the underlying ``to_parquet`` call.
+        Parameters
+        ----------
+        where : Optional[pathlib.Path]
+            Directory to save the dataset to.
+        to_parquet_kwargs : dict
+            Keyword arguments to supply to the underlying ``to_parquet`` call.
         """
 
         if where is not None:
@@ -208,12 +215,13 @@ class RouteChoice:
         """
         Set the demand matrix for the assignment.
 
-        :Arguments:
-            **demand** (:obj:`AequilibraeMatrix` or
-                :obj:`AequilibraeSparseMatrix`, *Optional*): Demand for
-                assignment. Node IDs are inferred from the index and must be
-                graph centroids. Use :func:`aequilibrae.matrix.from_df` to
-                convert a DataFrame.
+        Parameters
+        ----------
+        demand : AequilibraeMatrix or AequilibraeSparseMatrix, optional
+            Demand for
+            assignment. Node IDs are inferred from the index and must be
+            graph centroids. Use [](`~aequilibrae.matrix.from_df`) to
+            convert a DataFrame.
         """
         if not isinstance(demand, (AequilibraeMatrix, AequilibraeSparseMatrix)):
             raise TypeError("demand must be an AequilibraeMatrix or AequilibraeSparseMatrix")
@@ -226,8 +234,10 @@ class RouteChoice:
         """
         Prepare OD pairs for batch computation.
 
-        :Arguments:
-            **nodes** (:obj:`Union[list[int], list[tuple[int, int]]]`): List of node IDs to
+        Parameters
+        ----------
+        nodes : Union[list[int], list[tuple[int, int]]]
+            List of node IDs to
             operate on. If a 1D list is provided, OD pairs are taken to be all pair
             permutations of the list. If a list of pairs is provided OD pairs are taken as is.
             All node IDs must be present in the compressed graph. To make a node ID always appear
@@ -267,17 +277,21 @@ class RouteChoice:
         Node IDs must be present in the compressed graph. To make a node ID always appear in
         the compressed graph add it as a centroid.
 
-        :Arguments:
-            **origin** (:obj:`int`): Origin node ID.
+        Parameters
+        ----------
+        origin : int
+            Origin node ID.
+        destination : int
+            Destination node ID.
+        demand : float
+            If provided an assignment will be
+            performed with this demand.  Non-zero demand requires centroid
+            endpoints.
 
-            **destination** (:obj:`int`): Destination node ID.
-
-            **demand** (:obj:`float`): If provided an assignment will be
-                performed with this demand.  Non-zero demand requires centroid
-                endpoints.
-
-        :Returns:
-            **route set** (:obj:`list[tuple[np.ndarray, np.ndarray]]`): A list of routes as ID/direction array pairs.
+        Returns
+        -------
+        route set : list[tuple[np.ndarray, np.ndarray]]
+            A list of routes as ID/direction array pairs.
         """
         self.procedure_id = uuid4().hex
         self.procedure_date = str(datetime.today())
@@ -304,8 +318,10 @@ class RouteChoice:
 
         To access results see ``RouteChoice.get_results()``.
 
-        :Arguments:
-            **perform_assignment** (:obj:`bool`): Whether or not to perform an assignment.
+        Parameters
+        ----------
+        perform_assignment : bool
+            Whether or not to perform an assignment.
             Defaults to ``False``.
         """
         if self.demand is None and self._nodes is None:
@@ -457,8 +473,10 @@ class RouteChoice:
         The classes key is also a dictionary with all the user classes per transit class and
         their respective matrix totals.
 
-        :Returns:
-            **info** (:obj:`dict`): Dictionary with summary information
+        Returns
+        -------
+        info : dict
+            Dictionary with summary information
         """
 
         matrix_totals = self.demand.totals() if self.demand is not None else {}
@@ -485,8 +503,10 @@ class RouteChoice:
         ``origin`` to ``destination``. Matching ``route directions`` arrays contain +1 for the ab direction
         and -1 for the ba direction.
 
-        :Returns:
-            **results** (:obj:`pd.DataFrame`): Table with the results of the route choice procedure
+        Returns
+        -------
+        results : pd.DataFrame
+            Table with the results of the route choice procedure
         """
         if self.where is None:
             results = self.__rc.get_results()
@@ -502,9 +522,12 @@ class RouteChoice:
         Files will be saved as a parquet hive dataset partitioned by the origin ID. Existing path-files will not be
         removed to allow incremental route choice set generation.
 
-        :Arguments:
-            **where** (:obj:`Optional[pathlib.Path]`): Directory to save the dataset to.
-            **to_parquet_kwargs** (:obj:`dict`): Keyword arguments to supply to the underlying ``to_parquet`` call.
+        Parameters
+        ----------
+        where : Optional[pathlib.Path]
+            Directory to save the dataset to.
+        to_parquet_kwargs : dict
+            Keyword arguments to supply to the underlying ``to_parquet`` call.
         """
         where = where if where is not None else self.where
         if where is None:
@@ -516,8 +539,10 @@ class RouteChoice:
         """
         Translates the link loading results from the graph format into the network format.
 
-        :Returns:
-            **dataset** (:obj:`Union[Tuple[pd.DataFrame, pd.DataFrame], pd.DataFrame]`): A tuple
+        Returns
+        -------
+        dataset : Union[Tuple[pd.DataFrame, pd.DataFrame], pd.DataFrame]
+            A tuple
             of link loading results as DataFrames. Columns are the matrix name concatenated
             direction.
         """
@@ -580,13 +605,13 @@ class RouteChoice:
 
         Supply ``links=None`` to disable select link analysis.
 
-        :Arguments:
-            **links** (:obj:`Union[None, Dict[Hashable, List[Union[Tuple[int, int], List[Tuple[int, int]]]]]]`):
+        Parameters
+        ----------
+        links : Union[None, Dict[Hashable, List[Union[Tuple[int, int], List[Tuple[int, int]]]]]]
             Name of link set and link IDs and directions to be used in select link analysis.
-
-            **link_loading** (:obj:`bool`): Enable select link loading. If disabled only OD matrix
+        link_loading : bool
+            Enable select link loading. If disabled only OD matrix
             results are available.
-
         """
         self._selected_links = {}
         self.sl_link_loading = link_loading
@@ -637,8 +662,10 @@ class RouteChoice:
         """
         Get the select link loading results.
 
-        :Returns:
-            **dataset** (:obj:`Tuple[pd.DataFrame, pd.DataFrame]`): Select link loading results
+        Returns
+        -------
+        dataset : Tuple[pd.DataFrame, pd.DataFrame]
+            Select link loading results
             as DataFrames. Columns are the matrix name concatenated with the select link set
             and direction.
         """
@@ -662,10 +689,11 @@ class RouteChoice:
         """
         Get the select link OD matrix results as a sparse matrix.
 
-        :Returns:
-            **select link OD matrix results** (:obj:`Dict[str,
-                AequilibraeSparseMatrix]`): Returns a dict of select link set
-                names to labelled sparse OD matrices.
+        Returns
+        -------
+        select link OD matrix results : Dict[str, AequilibraeSparseMatrix]
+            Returns a dict of select link set
+            names to labelled sparse OD matrices.
         """
 
         if self.demand is None:
@@ -690,10 +718,12 @@ class RouteChoice:
         """
         Saves the link link flows for all classes into the results database.
 
-        :Arguments:
-            **table_name** (:obj:`str`): Name of the table being inserted to.
-
-            **project** (:obj:`Project`, `Optional`): Project we want to save the results to.
+        Parameters
+        ----------
+        table_name : str
+            Name of the table being inserted to.
+        project : Project, optional
+            Project we want to save the results to.
             Defaults to the explicitly supplied constructor project
         """
         project = self._resolve_project(project)
@@ -713,10 +743,12 @@ class RouteChoice:
         """
         Saves the select link link flows into the results database.
 
-        :Arguments:
-            **table_name** (:obj:`str`): Name of the table being inserted to.
-
-            **project** (:obj:`Project`, `Optional`): Project we want to save the results to.
+        Parameters
+        ----------
+        table_name : str
+            Name of the table being inserted to.
+        project : Project, optional
+            Project we want to save the results to.
             Defaults to the explicitly supplied constructor project
         """
         project = self._resolve_project(project)

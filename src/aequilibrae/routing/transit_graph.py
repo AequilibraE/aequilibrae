@@ -135,8 +135,10 @@ class _GraphBase(ABC):  # noqa: B024
         """
         Returns the default integer and float types used for computation
 
-        :Arguments:
-            **tp** (:obj:`str`): data type. 'int' or 'float'
+        Parameters
+        ----------
+        tp : str
+            data type. 'int' or 'float'
         """
         if tp == "int":
             return self.__int_type
@@ -171,19 +173,21 @@ class _GraphBase(ABC):  # noqa: B024
         the inference that all links connected to these nodes are centroid
         connectors.
 
-        :Arguments:
-            **centroids** (``np.ndarray`` or ``None``, optional): Array with centroid IDs. Mandatory type
-                ``Int64``, unique and positive.
-
-            **remove_dead_ends** (``bool``, optional): Whether or not to remove dead ends from the graph.
-                Defaults to ``True``.
-
-            **allow_uturns_everywhere** (:obj:`bool`, optional): Allow U-turns at all possible places within the
-                graph. This will allow U-turns anywhere that has both an incoming and outgoing link, severely hindering
-                the effectiveness of graph compression. This is option should rarely be used. **The U-turns allowed by
-                this option will never be taken unless turn penalties are set**. Refer to
-                ``graph.set_turn_restrictions`` to allow U-turns at intersections. This option will reduce the
-                effectiveness of dead-end link removal and graph compression.
+        Parameters
+        ----------
+        centroids : np.ndarray or None, optional
+            Array with centroid IDs. Mandatory type
+            ``Int64``, unique and positive.
+        remove_dead_ends : bool, optional
+            Whether or not to remove dead ends from the graph.
+            Defaults to ``True``.
+        allow_uturns_everywhere : bool, optional
+            Allow U-turns at all possible places within the
+            graph. This will allow U-turns anywhere that has both an incoming and outgoing link, severely hindering
+            the effectiveness of graph compression. This is option should rarely be used. **The U-turns allowed by
+            this option will never be taken unless turn penalties are set**. Refer to
+            ``graph.set_turn_restrictions`` to allow U-turns at intersections. This option will reduce the
+            effectiveness of dead-end link removal and graph compression.
         """
         self.__network_error_checking__()
 
@@ -338,23 +342,25 @@ class _GraphBase(ABC):  # noqa: B024
         """
         Returns the results from path computation result holder.
 
-        :Arguments:
-            **origin** (:obj:`int`): origin for the path
-
-            **destination** (:obj:`int`): destination for the path
-
-            **early_exit** (:obj:`bool`): stop constructing the shortest path tree once the destination is found.
+        Parameters
+        ----------
+        origin : int
+            origin for the path
+        destination : int
+            destination for the path
+        early_exit : bool
+            stop constructing the shortest path tree once the destination is found.
             Doing so may cause subsequent calls to 'update_trace' to recompute the tree. Default is ``False``.
-
-            **a_star** (:obj:`bool`): whether or not to use A* over Dijkstra's algorithm.
+        a_star : bool
+            whether or not to use A* over Dijkstra's algorithm.
             When ``True``, 'early_exit' is always ``True``. Default is ``False``.
-
-            **heuristic** (:obj:`str`): ``euclidean`` (default) or ``haversine`` if A* is enabled.
-
-            **coordinates** (:obj:`pandas.DataFrame`, optional): Planar ``x`` and ``y`` columns indexed by
+        heuristic : str
+            ``euclidean`` (default) or ``haversine`` if A* is enabled.
+        coordinates : pandas.DataFrame, optional
+            Planar ``x`` and ``y`` columns indexed by
             external node ID, required for Euclidean A*. Haversine uses the graph's longitude/latitude.
-
-            **heuristic_scale** (:obj:`float`): Finite, nonnegative coefficient required for A*.  Use
+        heuristic_scale : float
+            Finite, nonnegative coefficient required for A*.  Use
             ``aequilibrae.routing.estimate_heuristic_scale`` for a conservative bound. A larger scale can give
             non-shortest paths.
         """
@@ -377,8 +383,10 @@ class _GraphBase(ABC):  # noqa: B024
         """
         Returns the results from network skimming result holder.
 
-        :Arguments:
-            **cores** (:obj:`Union[int, None]`): number of cores (threads) to be used in computation
+        Parameters
+        ----------
+        cores : Union[int, None]
+            number of cores (threads) to be used in computation
         """
         from aequilibrae.routing.network_skimming import NetworkSkimming
 
@@ -394,8 +402,10 @@ class _GraphBase(ABC):  # noqa: B024
         """
         Excludes a list of links from a graph by setting their B node equal to their A node
 
-        :Arguments:
-            **links** (:obj:`list`): List of link IDs to be excluded from the graph
+        Parameters
+        ----------
+        links : list
+            List of link IDs to be excluded from the graph
         """
         filter = self.network.link_id.isin(links)
         # We check is the list makes sense in order to warn the user
@@ -461,8 +471,10 @@ class _GraphBase(ABC):  # noqa: B024
         """
         Sets the field to be used for path computation
 
-        :Arguments:
-            **cost_field** (:obj:`str`): Field name. Must be numeric
+        Parameters
+        ----------
+        cost_field : str
+            Field name. Must be numeric
         """
 
         cost_field = cost_field.lower()
@@ -501,8 +513,10 @@ class _GraphBase(ABC):  # noqa: B024
 
         Skimming with A* may produce results that differ from traditional Dijkstra's due to its use a heuristic.
 
-        :Arguments:
-            **skim_fields** (:obj:`list`): Fields must be numeric
+        Parameters
+        ----------
+        skim_fields : list
+            Fields must be numeric
         """
         if not skim_fields:
             self.skim_fields = []
@@ -556,8 +570,10 @@ class _GraphBase(ABC):  # noqa: B024
 
         Default value is ``True``.
 
-        :Arguments:
-            **block_centroid_flows** (:obj:`bool`): Whether to block flows through centroids.
+        Parameters
+        ----------
+        block_centroid_flows : bool
+            Whether to block flows through centroids.
         """
         if not isinstance(block_centroid_flows, bool):
             raise TypeError("block_centroid_flows needs to be boolean")
@@ -637,23 +653,25 @@ class _GraphBase(ABC):  # noqa: B024
         Prepared graphs are rebuilt using their existing preparation settings,
         and their cost and skim fields are restored.
 
-        :Arguments:
-            **turn_restrictions** (:obj:`pd.DataFrame`): DataFrame with columns:
-                - from_node: incoming leg origin node
-                - via_node: turn node
-                - to_node: outgoing leg destination node
-                - penalty: turn penalty in time units
+        Parameters
+        ----------
+        turn_restrictions : pd.DataFrame
+            DataFrame with columns:
+            - from_node: incoming leg origin node
+            - via_node: turn node
+            - to_node: outgoing leg destination node
+            - penalty: turn penalty in time units
 
-                ``None``, ``NaN`` and ``+inf`` are treated as prohibited turns.
-                Negative values are not allowed.
+            ``None``, ``NaN`` and ``+inf`` are treated as prohibited turns.
+            Negative values are not allowed.
 
-                Restrictions are interpreted as directed movement sequences
-                ``from_node -> via_node -> to_node``. All three nodes and both
-                directed legs must exist in the full graph.
-
-            **allow_path_uturns** (:obj:`bool`): Whether U-turns are allowed within paths.
-                U-turns are transitions that return to the same node immediately
-                before the turn. Default is ``False``.
+            Restrictions are interpreted as directed movement sequences
+            ``from_node -> via_node -> to_node``. All three nodes and both
+            directed legs must exist in the full graph.
+        allow_path_uturns : bool
+            Whether U-turns are allowed within paths.
+            U-turns are transitions that return to the same node immediately
+            before the turn. Default is ``False``.
         """
         required_cols = {"from_node", "via_node", "to_node", "penalty"}
         if not required_cols.issubset(turn_restrictions.columns):
@@ -1027,8 +1045,10 @@ class _GraphBase(ABC):  # noqa: B024
         """
         Returns graph fields that are available to be set as skims.
 
-        :Returns:
-            **list** (:obj:`str`): Skimmeable field names
+        Returns
+        -------
+        list : str
+            Skimmeable field names
         """
         return [x for x in self.graph.columns if x not in ["link_id", "a_node", "b_node", "direction", "id"]]
 
@@ -1103,25 +1123,30 @@ class _GraphBase(ABC):  # noqa: B024
         use directed network link indices and dense network node indices, rather than
         the legacy graph IDs and external node IDs used by this method.
 
-        .. code-block:: python
+        Returns
+        -------
+        idx : np.array
+            index array for ``data``
+        data : np.array
+            array of link ids
+        node_mapping
+            (`np.array`): array of node_mapping ids
 
-            >>> project = create_example(project_path)
+        Examples
+        --------
+        ```python
+        >>> project = create_example(project_path)
 
-            >>> network = project.road.build_network()
-            >>> graph = network.build_graph("c", centroids=np.arange(1, 25), compact=True, remove_dead_ends=True)
+        >>> network = project.road.build_network()
+        >>> graph = network.build_graph("c", centroids=np.arange(1, 25), compact=True, remove_dead_ends=True)
 
-            >>> idx = graph.mapping.expansion_offsets
-            >>> data = graph.mapping.expansion_links
-            >>> node_mapping = graph.mapping.network_node_to_graph
+        >>> idx = graph.mapping.expansion_offsets
+        >>> data = graph.mapping.expansion_links
+        >>> node_mapping = graph.mapping.network_node_to_graph
 
-            >>> project.close()
+        >>> project.close()
 
-        :Returns:
-            **idx** (:obj:`np.array`): index array for ``data``
-
-            **data** (:obj:`np.array`): array of link ids
-
-            **node_mapping**: (:obj:`np.array`): array of node_mapping ids
+        ```
         """
 
         return create_compressed_link_network_mapping(self)
