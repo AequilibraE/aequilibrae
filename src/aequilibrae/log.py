@@ -4,19 +4,22 @@ from pathlib import Path
 class Log:
     """API entry point to the log file contents
 
-    .. code-block:: python
+    Examples
+    --------
+    ```python
+    >>> project = Project.create(project_path)
 
-        >>> project = Project.create(project_path)
+    >>> log = project.log()
 
-        >>> log = project.log()
+    # We get all entries for the log file
+    >>> entries = log.contents()
 
-        # We get all entries for the log file
-        >>> entries = log.contents()
+    # Or clear everything (NO UN-DOs)
+    >>> log.clear()
 
-        # Or clear everything (NO UN-DOs)
-        >>> log.clear()
+    >>> project.close()
 
-        >>> project.close()
+    ```
     """
 
     def __init__(self, project_base_path: Path):
@@ -25,8 +28,10 @@ class Log:
     def contents(self) -> list:
         """Returns contents of log file
 
-        :Returns:
-            **log_contents** (:obj:`list`): List with all entries in the log file
+        Returns
+        -------
+        log_contents : list
+            List with all entries in the log file
         """
 
         with open(self.log_file_path, "r") as file:

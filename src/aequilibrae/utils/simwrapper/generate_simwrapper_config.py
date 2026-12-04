@@ -2,19 +2,24 @@
 
 Usage
 -----
-.. code-block:: python
-    :caption: Generate SimWrapper dashboard for an example project
-
-    >>> from aequilibrae.examples import create_example
-    >>> from aequilibrae.utils.simwrapper.generate_simwrapper_config import SimwrapperConfigGenerator
-    >>> prj = create_example(project_path)
-    >>> gen = SimwrapperConfigGenerator(prj, output_dir='simwrapper')
-    >>> gen.write_yamls()
-    >>> prj.close()
 
 Notes
 -----
 - `output_dir` must be inside the project directory
+
+Examples
+--------
+Generate SimWrapper dashboard for an example project
+
+```python
+>>> from aequilibrae.examples import create_example
+>>> from aequilibrae.utils.simwrapper.generate_simwrapper_config import SimwrapperConfigGenerator
+>>> prj = create_example(project_path)
+>>> gen = SimwrapperConfigGenerator(prj, output_dir='simwrapper')
+>>> gen.write_yamls()
+>>> prj.close()
+
+```
 """
 
 import json
@@ -46,18 +51,24 @@ class SimwrapperConfigGenerator:
     ):
         """Initialise the configuration generator.
 
-        Arguments:
-            **project** (:obj:`Project`): AequilibraE Project object
-            **output_dir** (:obj:`str`, optional): Path where SimWrapper output files will be written.
-                Relative paths are created under the project's base directory. Absolute paths are
-                accepted only when they reside inside the project; absolute paths outside the
-                project will raise a ValueError.
-            **max_results_tables** (:obj:`int`, optional): Maximum number of results scenarios to include
-                when ``results_tables`` is not specified (default: 3)
-            **results_tables** (:obj:`list[str]`, optional): Explicit list of results table names to include.
-                When set, no automatic truncation is applied
-            **centroid_link_types** (:obj:`list[str]`, optional): Link type names considered to be centroid
-                connectors. When not provided, the generator attempts to infer them
+        Parameters
+        ----------
+        project : Project
+            AequilibraE Project object
+        output_dir : str, optional
+            Path where SimWrapper output files will be written.
+            Relative paths are created under the project's base directory. Absolute paths are
+            accepted only when they reside inside the project; absolute paths outside the
+            project will raise a ValueError.
+        max_results_tables : int, optional
+            Maximum number of results scenarios to include
+            when ``results_tables`` is not specified (default: 3)
+        results_tables : list[str], optional
+            Explicit list of results table names to include.
+            When set, no automatic truncation is applied
+        centroid_link_types : list[str], optional
+            Link type names considered to be centroid
+            connectors. When not provided, the generator attempts to infer them
         """
         self.project = project
         self.max_results_tables = int(max_results_tables) if max_results_tables is not None else 3
@@ -185,10 +196,14 @@ class SimwrapperConfigGenerator:
         Otherwise, selects up to ``self.max_results_tables`` most recent results based on the
         ``timestamp`` field when available.
 
-        Returns:
-            **tables** (:obj:`list[str]`): Selected results table names
-            **truncated** (:obj:`bool`): Whether some scenarios were omitted
-            **total** (:obj:`int`): Total number of available scenarios
+        Returns
+        -------
+        tables : list[str]
+            Selected results table names
+        truncated : bool
+            Whether some scenarios were omitted
+        total : int
+            Total number of available scenarios
         """
         res_df = results_dataframe
         total = int(len(res_df))
@@ -255,9 +270,12 @@ class SimwrapperConfigGenerator:
         Uses explicit ``self.centroid_link_types`` when provided; otherwise attempts to infer
         centroid link types by name.
 
-        Returns:
-            **centroid_filter** (:obj:`str`): SQL boolean expression matching centroid connectors
-            **non_centroid_filter** (:obj:`str`): SQL boolean expression matching non-centroid links
+        Returns
+        -------
+        centroid_filter : str
+            SQL boolean expression matching centroid connectors
+        non_centroid_filter : str
+            SQL boolean expression matching non-centroid links
         """
         centroid_names = self.centroid_link_types
         if centroid_names is None:
@@ -441,8 +459,10 @@ class SimwrapperConfigGenerator:
 
         The Vega spec references the CSV using a relative URL to keep the output folder portable.
 
-        Returns:
-            **spec_name** (:obj:`str`): Vega spec filename
+        Returns
+        -------
+        spec_name : str
+            Vega spec filename
         """
 
         # where to save it

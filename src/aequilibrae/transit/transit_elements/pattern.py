@@ -27,10 +27,12 @@ class Pattern(BasicPTElement):
 
     def __init__(self, route_id, gtfs_feed) -> None:
         """
-        :Arguments:
-            *route_id* (:obj:`str`): route ID for which this stop pattern belongs
-
-            *gtfs_feed* (:obj:`Geo`): Parent feed object
+        Parameters
+        ----------
+        route_id : str
+            route ID for which this stop pattern belongs
+        gtfs_feed : Geo
+            Parent feed object
         """
         self.pattern_hash = ""
         self.pattern_id = -1

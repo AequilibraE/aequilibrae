@@ -102,7 +102,72 @@ website:
             - python/migration/traffic-assignment.qmd
             - python/migration/route-choice-transit.qmd
         - python/examples/index.qmd
-        - python/api/index.qmd
+        - section: "API reference"
+          href: python/api/index.qmd
+          contents:
+            - section: "aequilibrae"
+              contents:
+                - python/api/Project.qmd
+            - section: "aequilibrae.project"
+              contents:
+                - python/api/MigrationManager.qmd
+                - python/api/NetworkSimplifier.qmd
+                - python/api/Parameters.qmd
+            - section: "aequilibrae.routing"
+              contents:
+                - python/api/Graph.qmd
+                - python/api/Network.qmd
+                - python/api/NetworkSkimming.qmd
+                - python/api/PathResults.qmd
+                - python/api/SkimResults.qmd
+                - python/api/estimate_heuristic_scale.qmd
+            - section: "aequilibrae.traffic"
+              contents:
+                - python/api/VDF.qmd
+                - python/api/AssignmentResults.qmd
+                - python/api/TrafficAssignment.qmd
+                - python/api/TrafficClass.qmd
+            - section: "aequilibrae.traffic.vdf"
+              contents:
+                - python/api/akcelik.qmd
+                - python/api/bpr.qmd
+                - python/api/bpr2.qmd
+                - python/api/builtin_vdfs.qmd
+                - python/api/conical.qmd
+                - python/api/inrets.qmd
+            - section: "aequilibrae.transit"
+              contents:
+                - python/api/TransitAssignment.qmd
+                - python/api/TransitAssignmentResults.qmd
+                - python/api/TransitClass.qmd
+                - python/api/TransitGraph.qmd
+            - section: "aequilibrae.route_choice"
+              contents:
+                - python/api/RouteChoice.qmd
+                - python/api/SubAreaAnalysis.qmd
+            - section: "aequilibrae.distribution"
+              contents:
+                - python/api/GravityApplication.qmd
+                - python/api/GravityCalibration.qmd
+                - python/api/Ipf.qmd
+                - python/api/SyntheticGravityModel.qmd
+            - section: "aequilibrae.matrix"
+              contents:
+                - python/api/AequilibraeMatrix.qmd
+                - python/api/AequilibraeSparseMatrix.qmd
+                - python/api/MatrixStore.qmd
+                - python/api/from_df.qmd
+                - python/api/from_dict.qmd
+                - python/api/from_file.qmd
+            - section: "aequilibrae.examples"
+              contents:
+                - python/api/create_example.qmd
+                - python/api/list_examples.qmd
+            - section: "aequilibrae.utils"
+              contents:
+                - python/api/basic_config.qmd
+                - python/api/ensure_spatialite_binaries.qmd
+                - python/api/set_known_spatialite_folder.qmd
         - section: "Development"
           href: python/development/index.qmd
           contents:
@@ -128,6 +193,112 @@ ae-source:
 
 filters:
   - aequilibrae
+  - interlinks
+
+# quartodoc build writes objects.json to the project root; the interlinks filter resolves
+# [](`~aequilibrae.traffic.TrafficAssignment`) references through it
+interlinks:
+  autolink: false
+
+quartodoc:
+  package: aequilibrae
+  source_dir: ../src
+  dir: python/api
+  title: "API reference"
+  renderer:
+    style: markdown
+    display_name: name
+  options:
+    include_inherited: false
+    include_private: false
+    signature_name: short
+  sections:
+    - title: "aequilibrae"
+      desc: "The project."
+      package: aequilibrae
+      contents:
+        - Project
+    - title: "aequilibrae.project"
+      desc: "Project components: parameters, migrations and network simplification."
+      package: aequilibrae.project
+      contents:
+        - MigrationManager
+        - NetworkSimplifier
+        - Parameters
+    - title: "aequilibrae.routing"
+      desc: "Graphs, path computation and skimming."
+      package: aequilibrae.routing
+      contents:
+        - Graph
+        - Network
+        - NetworkSkimming
+        - PathResults
+        - SkimResults
+        - estimate_heuristic_scale
+    - title: "aequilibrae.traffic"
+      desc: "Static traffic assignment."
+      package: aequilibrae.traffic
+      contents:
+        - VDF
+        - AssignmentResults
+        - TrafficAssignment
+        - TrafficClass
+    - title: "aequilibrae.traffic.vdf"
+      desc: "Built-in volume-delay functions."
+      package: aequilibrae.traffic.vdf
+      contents:
+        - akcelik
+        - bpr
+        - bpr2
+        - builtin_vdfs
+        - conical
+        - inrets
+    - title: "aequilibrae.transit"
+      desc: "Transit assignment."
+      package: aequilibrae.transit
+      contents:
+        - TransitAssignment
+        - TransitAssignmentResults
+        - TransitClass
+        - TransitGraph
+    - title: "aequilibrae.route_choice"
+      desc: "Route choice and sub-area analysis."
+      package: aequilibrae.route_choice
+      contents:
+        - RouteChoice
+        - SubAreaAnalysis
+    - title: "aequilibrae.distribution"
+      desc: "Trip distribution."
+      package: aequilibrae.distribution
+      contents:
+        - GravityApplication
+        - GravityCalibration
+        - Ipf
+        - SyntheticGravityModel
+    - title: "aequilibrae.matrix"
+      desc: "Matrices and their file formats."
+      package: aequilibrae.matrix
+      contents:
+        - AequilibraeMatrix
+        - AequilibraeSparseMatrix
+        - MatrixStore
+        - from_df
+        - from_dict
+        - from_file
+    - title: "aequilibrae.examples"
+      desc: "Example projects."
+      package: aequilibrae.examples
+      contents:
+        - name: create_example
+          dynamic: true
+        - list_examples
+    - title: "aequilibrae.utils"
+      desc: "Logging and SpatiaLite helpers."
+      package: aequilibrae.utils
+      contents:
+        - basic_config
+        - ensure_spatialite_binaries
+        - set_known_spatialite_folder
 
 format:
   html:

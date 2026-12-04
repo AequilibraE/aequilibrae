@@ -81,8 +81,10 @@ class Tables(WorkerThread):
         """
         Returns a list of all fields that can be skimmed
 
-        :Returns:
-            :obj:`list`: List of all fields that can be skimmed
+        Returns
+        -------
+        list
+            List of all fields that can be skimmed
         """
 
         with self.__connections.db_connection as conn:
@@ -131,8 +133,10 @@ class Tables(WorkerThread):
         """
         Returns a list of all the modes in this model
 
-        :Returns:
-            :obj:`list`: List of all modes
+        Returns
+        -------
+        list
+            List of all modes
         """
 
         with self.__connections.db_connection as conn:
@@ -143,8 +147,10 @@ class Tables(WorkerThread):
         """
         Exports AequilibraE network to csv files in GMNS format.
 
-        :Arguments:
-            **path** (:obj:`str`): Output folder path.
+        Parameters
+        ----------
+        path : str
+            Output folder path.
         """
 
         gmns_exporter = GMNSExporter(
@@ -232,8 +238,10 @@ class Tables(WorkerThread):
         """
         Returns the number of links in the model
 
-        :Returns:
-            :obj:`int`: Number of links
+        Returns
+        -------
+        int
+            Number of links
         """
         return self.__count_items("link_id", "links", "link_id>=0")
 
@@ -241,8 +249,10 @@ class Tables(WorkerThread):
         """
         Returns the number of centroids in the model
 
-        :Returns:
-            :obj:`int`: Number of centroids
+        Returns
+        -------
+        int
+            Number of centroids
         """
         return self.__count_items("node_id", "nodes", "is_centroid=1")
 
@@ -250,16 +260,20 @@ class Tables(WorkerThread):
         """
         Returns the number of nodes in the model
 
-        :Returns:
-            :obj:`int`: Number of nodes
+        Returns
+        -------
+        int
+            Number of nodes
         """
         return self.__count_items("node_id", "nodes", "node_id>=0")
 
     def extent(self):
         """Queries the extent of the network included in the model
 
-        :Returns:
-            **model extent** (:obj:`Polygon`): Shapely polygon with the bounding box of the model network.
+        Returns
+        -------
+        model extent : Polygon
+            Shapely polygon with the bounding box of the model network.
         """
         with self.__connections.db_connection as conn:
             poly = shapely.wkb.loads(conn.execute('Select ST_asBinary(GetLayerExtent("Links"))').fetchone()[0])
@@ -268,8 +282,10 @@ class Tables(WorkerThread):
     def convex_hull(self) -> Polygon:
         """Queries the model for the convex hull of the entire network
 
-        :Returns:
-            **model coverage** (:obj:`Polygon`): Shapely (Multi)polygon of the model network.
+        Returns
+        -------
+        model coverage : Polygon
+            Shapely (Multi)polygon of the model network.
         """
         with self.__connections.db_connection as conn:
             sql = 'Select ST_asBinary("geometry") from Links where ST_Length("geometry") > 0;'

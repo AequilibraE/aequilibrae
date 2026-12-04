@@ -161,7 +161,7 @@ class Graph:
     def compute_path(self, origin: int, destination: int, **kwargs: object) -> PathResults:
         """Compute a path with nodes and mileposts on this built graph.
 
-        Additional arguments are passed to :class:`PathResults`, including
+        Additional arguments are passed to [](`~aequilibrae.routing.PathResults`), including
         explicit coordinates and a heuristic scale when using A*.
         """
         from aequilibrae.routing.results.path_results import PathResults
@@ -186,7 +186,10 @@ class Graph:
         through themselves. Individual turn restrictions are not considered.
         With no active links, only the first retained node is considered connected.
 
-        :returns: Disconnected external node IDs in retained graph-node order.
+        Returns
+        -------
+        np.ndarray
+            Disconnected external node IDs in retained graph-node order.
         """
         # Extract active directed links from the routing context
         active = np.isfinite(self.cost)

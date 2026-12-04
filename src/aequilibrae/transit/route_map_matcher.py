@@ -54,10 +54,12 @@ class RouteMapMatcher(WorkerThread):
     def initialize_graph(self):
         """Build the graph for links for a certain mode while splitting the closest links at stops' projection
 
-        :Arguments:
-            **mode_id** (:obj:`int`): Mode ID for which we will build the graph for
-
-            **distance_to_project** (:obj:`float`, *Optional*): Radius search for links to break at the stops.
+        Parameters
+        ----------
+        mode_id : int
+            Mode ID for which we will build the graph for
+        distance_to_project : float, optional
+            Radius search for links to break at the stops.
             Defaults to 50m
         """
         logger.debug("Called build_graph_with_broken_stops")
@@ -269,11 +271,16 @@ class RouteMapMatcher(WorkerThread):
         Performs post-processing to:
         - Filter out short back-and-forth movements
 
-        Args:
-            path_directions: List of link traversal directions
-            path_links: List of broken-network road link IDs, with stop connectors already removed
+        Parameters
+        ----------
+        path_directions
+            List of link traversal directions
+        path_links
+            List of broken-network road link IDs, with stop connectors already removed
 
-        Returns:
+        Returns
+        -------
+        pd.DataFrame
             DataFrame with columns ['link_id', 'dir']
         """
 
@@ -337,11 +344,16 @@ class RouteMapMatcher(WorkerThread):
 
         These links are candidates for cost discounting during map-matching.
 
-        Args:
-            route_shape: LineString geometry of the route
-            geolinks: GeoDataFrame of network links with 'link_id' column
+        Parameters
+        ----------
+        route_shape
+            LineString geometry of the route
+        geolinks
+            GeoDataFrame of network links with 'link_id' column
 
-        Returns:
+        Returns
+        -------
+        list[int]
             List of link_ids that intersect the buffered route shape
         """
         geolinks = self._network_links[["link_id", "geometry"]]
@@ -356,11 +368,15 @@ class RouteMapMatcher(WorkerThread):
     def assemble_shape(self, df: pd.DataFrame, enforce_single_parts: bool = True) -> Union[LineString, MultiLineString]:
         """Assembles a LineString shape from the matched path links.
 
-        Args:
-            df: pd.DataFrame with 'link_id' and 'dir' columns from map_match_route()
+        Parameters
+        ----------
+        df
+            pd.DataFrame with 'link_id' and 'dir' columns from map_match_route()
 
-        Returns:
-            LineString: The assembled route shape
+        Returns
+        -------
+        LineString
+            The assembled route shape
         """
         if df.empty:
             return LineString()

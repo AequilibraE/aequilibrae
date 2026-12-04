@@ -12,6 +12,8 @@ logger = logging.getLogger(__name__)
 
 
 class TransitAssignment(AssignmentBase):
+    """Transit assignment with optimal strategies (hyperpaths)."""
+
     all_algorithms = ["optimal-strategies", "os"]
 
     def __init__(self, *args, project=None, **kwargs):
@@ -23,8 +25,10 @@ class TransitAssignment(AssignmentBase):
         """
         Sets Transit classes to be assigned
 
-        :Arguments:
-            **classes** (:obj:`List[TransitClass]`): List of TransitClass's for assignment
+        Parameters
+        ----------
+        classes : List[TransitClass]
+            List of TransitClass's for assignment
         """
 
         ids = {x._id for x in classes}
@@ -36,8 +40,10 @@ class TransitAssignment(AssignmentBase):
         """
         Adds a Transit class to the assignment
 
-        :Arguments:
-            **transport_class** (:obj:`TransitClass`): Transit class
+        Parameters
+        ----------
+        transport_class : TransitClass
+            Transit class
         """
 
         ids = [x._id for x in self.classes if x._id == transport_class._id]
@@ -60,8 +66,10 @@ class TransitAssignment(AssignmentBase):
 
         'os' is also accepted as an alternative to 'optimal-strategies'
 
-        :Arguments:
-            **algorithm** (:obj:`str`): Algorithm to be used
+        Parameters
+        ----------
+        algorithm : str
+            Algorithm to be used
         """
         algo_dict = {i: i for i in self.all_algorithms}
         algo_dict["os"] = "optimal-strategies"
@@ -79,16 +87,18 @@ class TransitAssignment(AssignmentBase):
     ) -> None:
         """Allows one to set the number of cores to be used AFTER transit classes have been added
 
-        Inherited from :obj:`AssignmentResultsBase`
+        Inherited from `AssignmentResultsBase`
 
-        :Arguments:
-            **cores** (:obj:`int`): Number of CPU cores to use
-
-            **threading_threshold** (:obj:`int`, `Optional`): Minimum number of array elements for elementwise
+        Parameters
+        ----------
+        cores : int
+            Number of CPU cores to use
+        threading_threshold : int, optional
+            Minimum number of array elements for elementwise
             operations to be threaded. Negative values disable threading for those operations. When not provided,
             the current value is kept
-
-            **elementwise_cores** (:obj:`int`, `Optional`): Number of CPU cores for elementwise
+        elementwise_cores : int, optional
+            Number of CPU cores for elementwise
             (``parallel_numpy``/VDF) operations. When not provided, it is resolved from the
             ``AEQ_ELEMENTWISE_CPUS`` environment variable or ``parameters.yml``, defaulting to at most
             8 threads
@@ -108,8 +118,10 @@ class TransitAssignment(AssignmentBase):
         The classes key is also a dictionary with all the user classes per transit class and their respective
         matrix totals
 
-        :Returns:
-            **info** (:obj:`dict`): Dictionary with summary information
+        Returns
+        -------
+        info : dict
+            Dictionary with summary information
         """
 
         classes = {}
@@ -143,12 +155,14 @@ class TransitAssignment(AssignmentBase):
 
         Method fails if table exists
 
-        :Arguments:
-            **table_name** (:obj:`str`): Name of the table to hold this assignment result
-
-            **keep_zero_flows** (:obj:`bool`): Whether we should keep records for zero flows. Defaults to ``True``
-
-            **project** (:obj:`Project`, *Optional*): Project we want to save the results to.
+        Parameters
+        ----------
+        table_name : str
+            Name of the table to hold this assignment result
+        keep_zero_flows : bool
+            Whether we should keep records for zero flows. Defaults to ``True``
+        project : Project, optional
+            Project we want to save the results to.
             Defaults to the explicitly supplied constructor project
         """
 
@@ -172,8 +186,10 @@ class TransitAssignment(AssignmentBase):
     def results(self) -> pd.DataFrame:
         """Prepares the assignment results as a Pandas DataFrame
 
-        :Returns:
-            **DataFrame** (:obj:`pd.DataFrame`): Pandas DataFrame with all the assignment results indexed on *link_id*
+        Returns
+        -------
+        DataFrame : pd.DataFrame
+            Pandas DataFrame with all the assignment results indexed on *link_id*
         """
         assig_results = [
             pd.DataFrame(cls.results.get_load_results()).rename(columns={"volume": cls._id + "_volume"})
@@ -186,8 +202,10 @@ class TransitAssignment(AssignmentBase):
         """
         Sets the graph field that contains free flow travel time -> e.g. 'trav_time'
 
-        :Arguments:
-            **time_field** (:obj:`str`): Field name
+        Parameters
+        ----------
+        time_field : str
+            Field name
         """
         if not isinstance(time_field, str) or not time_field:
             raise ValueError("time_field must be a nonempty string")
@@ -200,8 +218,10 @@ class TransitAssignment(AssignmentBase):
         """
         Sets the graph field that contains the frequency -> e.g. 'freq'
 
-        :Arguments:
-            **frequency_field** (:obj:`str`): Field name
+        Parameters
+        ----------
+        frequency_field : str
+            Field name
         """
         self._check_field(frequency_field)
         self._config["Frequency field"] = frequency_field
@@ -211,14 +231,17 @@ class TransitAssignment(AssignmentBase):
         Sets the skimming fields for the transit assignment.
 
         Also accepts predefined skimming fields:
-            - discrete: 'boardings', 'alightings', 'inner_transfers', 'outer_transfers', and 'transfers'.
-            - continuous: 'trav_time', 'on_board_trav_time', 'dwelling_time', 'egress_trav_time', 'access_trav_time',
-              'walking_trav_time', 'transfer_time', 'in_vehicle_trav_time', and 'waiting_time'.
+
+        - discrete: 'boardings', 'alightings', 'inner_transfers', 'outer_transfers', and 'transfers'.
+        - continuous: 'trav_time', 'on_board_trav_time', 'dwelling_time', 'egress_trav_time', 'access_trav_time',
+          'walking_trav_time', 'transfer_time', 'in_vehicle_trav_time', and 'waiting_time'.
 
         Provide no argument to disable.
 
-        :Arguments:
-            **skimming_fields** (:obj:`list[str]`): Optional list of field names, or predefined skimming type.
+        Parameters
+        ----------
+        skimming_fields : list[str]
+            Optional list of field names, or predefined skimming type.
         """
 
         if skimming_fields:

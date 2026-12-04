@@ -29,27 +29,31 @@ class RoadNetwork:
     ) -> "Network":
         """Copy project tables into an independent routing Network.
 
-        :Arguments:
-            **fields** (:obj:`list`, *Optional*): When working with very large graphs with large number of fields in the
+        Parameters
+        ----------
+        fields : list, optional
+            When working with very large graphs with large number of fields in the
             database, it may be useful to specify which fields to use
-
-            **modes** (:obj:`list`, *Optional*): Network modes to include in the source data
-
-            **limit_to_area** (:obj:`Polygon`, *Optional*): When working with a very large model area, you may want to
+        modes : list, optional
+            Network modes to include in the source data
+        limit_to_area : Polygon, optional
+            When working with a very large model area, you may want to
             filter your database to a small area for your computation, which you can do by providing a polygon.
             The search is limited to a spatial index search, so it is very fast but NOT PRECISE.
 
+        Examples
+        --------
         To use the 'fields' parameter, a minimalistic option is the following
 
-        .. code-block:: python
+        ```python
+        >>> project = create_example(project_path)
 
-            >>> project = create_example(project_path)
+        >>> fields = ['distance']
+        >>> network = project.road.build_network(fields, modes=['c', 'w'])
 
-            >>> fields = ['distance']
-            >>> network = project.road.build_network(fields, modes=['c', 'w'])
+        >>> project.close()
 
-            >>> project.close()
-
+        ```
         """
         from aequilibrae.routing.network import Network
 

@@ -10,25 +10,28 @@ class SkimResults:
     """
     Network skimming result holder.
 
-    .. code-block:: python
+    Examples
+    --------
+    ```python
+    >>> from aequilibrae.routing import SkimResults
 
-          >>> from aequilibrae.routing import SkimResults
+    >>> project = create_example(project_path)
 
-          >>> project = create_example(project_path)
+    # Mode c is car in this project
+    # minimize travel time
+    # Skims travel time and distance
+    >>> car_graph = project.road.build_graph(
+    ...     'c', 'free_flow_time', skimming=['free_flow_time', 'distance'], compact=True
+    ... )
 
-          # Mode c is car in this project
-          # minimize travel time
-          # Skims travel time and distance
-          >>> car_graph = project.road.build_graph(
-          ...     'c', 'free_flow_time', skimming=['free_flow_time', 'distance'], compact=True
-          ... )
+    >>> res = SkimResults()
+    >>> res.prepare(car_graph)
 
-          >>> res = SkimResults()
-          >>> res.prepare(car_graph)
+    >>> res.skims.save_as_omx(project_path / "skim_matrices.omx")
 
-          >>> res.skims.save_as_omx(project_path / "skim_matrices.omx")
+    >>> project.close()
 
-          >>> project.close()
+    ```
     """
 
     def __init__(self):
@@ -41,10 +44,12 @@ class SkimResults:
         """
         Prepares the object with dimensions corresponding to the graph objects
 
-        :Arguments:
-            **graph** (:obj:`Graph`): Needs to have been set with number of centroids and list of skims (if any)
-
-            **output** (:obj:`SkimmingOutputs`, *Optional*): Existing output buffer to share.
+        Parameters
+        ----------
+        graph : Graph
+            Needs to have been set with number of centroids and list of skims (if any)
+        output : SkimmingOutputs, optional
+            Existing output buffer to share.
         """
 
         if not isinstance(graph, Graph):
@@ -60,8 +65,10 @@ class SkimResults:
         """
         Set the priority queue implementation used for path computation. Must be one of ``get_heaps()``.
 
-        :Arguments:
-            **heap** (:obj:`str`): Heap to use.
+        Parameters
+        ----------
+        heap : str
+            Heap to use.
         """
         if heap not in HEAP_MAP:
             raise ValueError(f"heap must be one of {self.get_heaps()}")

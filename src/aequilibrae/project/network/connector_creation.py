@@ -107,30 +107,32 @@ def bulk_connector_creation(
     network nodes that support the specified transport modes. It can either limit connections
     to nodes within the same zone or find the globally nearest nodes.
 
-    :Arguments:
-        **conn** (:obj:`Connection`): Database connection for executing SQL operations.
-
-        **project_nodes** (:obj:`gpd.GeoDataFrame`): GeoDataFrame containing network nodes
+    Parameters
+    ----------
+    conn : Connection
+        Database connection for executing SQL operations.
+    project_nodes : gpd.GeoDataFrame
+        GeoDataFrame containing network nodes
         with columns including node_id, is_centroid, modes, and geometry.
-
-        **project_links** (:obj:`gpd.GeoDataFrame`): GeoDataFrame containing network links
+    project_links : gpd.GeoDataFrame
+        GeoDataFrame containing network links
         with columns including link_id, a_node, b_node, modes, direction, and link_type.
-
-        **project_zones** (:obj:`gpd.GeoDataFrame`): GeoDataFrame containing zone polygons
+    project_zones : gpd.GeoDataFrame
+        GeoDataFrame containing zone polygons
         with columns including zone_id and geometry.
-
-        **modes** (:obj:`list[str]`): List of transport mode strings to create connectors for.
-
-        **k_connectors** (:obj:`int`, `Optional`): Number of nearest neighbour connections
+    modes : list[str]
+        List of transport mode strings to create connectors for.
+    k_connectors : int, optional
+        Number of nearest neighbour connections
         to create per centroid. Defaults to 1.
-
-        **limit_to_zone** (:obj:`bool`, `Optional`): If True, only connects to nodes within
+    limit_to_zone : bool, optional
+        If True, only connects to nodes within
         the same zone. If False, finds globally nearest nodes. Defaults to True.
-
-        **distance_upper_bound** (:obj:`float`, `Optional`): Maximum distance for connections.
+    distance_upper_bound : float, optional
+        Maximum distance for connections.
         Defaults to infinity.
-
-        **projected_crs** (:obj:`str | int`, `Optional`): Coordinate reference system for
+    projected_crs : str | int, optional
+        Coordinate reference system for
         distance calculations. If None, estimates a local UTM CRS from the centroids.
     """
     assert project_links.crs == project_nodes.crs == project_zones.crs, "Mismatched CRS"
@@ -252,21 +254,25 @@ def k_nearest(
     """
     Finds the k nearest nodes to each centroid using a KDTree spatial index.
 
-    :Arguments:
-        **k** (:obj:`int`): Number of nearest neighbours to find for each centroid.
-
-        **centroids** (:obj:`gpd.GeoDataFrame`): GeoDataFrame containing centroid points
+    Parameters
+    ----------
+    k : int
+        Number of nearest neighbours to find for each centroid.
+    centroids : gpd.GeoDataFrame
+        GeoDataFrame containing centroid points
         with node_id and geometry columns.
-
-        **nodes** (:obj:`gpd.GeoDataFrame`): GeoDataFrame containing network nodes with
+    nodes : gpd.GeoDataFrame
+        GeoDataFrame containing network nodes with
         node_id and geometry columns to search within.
+    distance_upper_bound : float
+        Maximum distance for neighbour search.
+    crs : int | str
+        Coordinate reference system for distance calculations.
 
-        **distance_upper_bound** (:obj:`float`): Maximum distance for neighbour search.
-
-        **crs** (:obj:`int | str`): Coordinate reference system for distance calculations.
-
-    :Returns:
-        **pd.DataFrame**: DataFrame with columns a_node (centroid), b_node (nearest node),
+    Returns
+    -------
+    pd.DataFrame
+        DataFrame with columns a_node (centroid), b_node (nearest node),
         and distance, sorted by a_node and distance.
     """
     kdTree = KDTree(nodes.to_crs(crs).get_coordinates().to_numpy())
@@ -310,24 +316,28 @@ def k_nearest_in_zone(
     Uses spatial indexing to first determine which nodes fall within each zone, then
     calculates distances only between centroids and nodes in the same zone.
 
-    :Arguments:
-        **k** (:obj:`int`): Number of nearest neighbours to find for each centroid.
-
-        **zones** (:obj:`gpd.GeoDataFrame`): GeoDataFrame containing zone polygons with
+    Parameters
+    ----------
+    k : int
+        Number of nearest neighbours to find for each centroid.
+    zones : gpd.GeoDataFrame
+        GeoDataFrame containing zone polygons with
         zone_id and geometry columns.
-
-        **centroids** (:obj:`gpd.GeoDataFrame`): GeoDataFrame containing centroid points
+    centroids : gpd.GeoDataFrame
+        GeoDataFrame containing centroid points
         with node_id and geometry columns, corresponding to zones.
-
-        **nodes** (:obj:`gpd.GeoDataFrame`): GeoDataFrame containing network nodes with
+    nodes : gpd.GeoDataFrame
+        GeoDataFrame containing network nodes with
         node_id and geometry columns to search within.
+    distance_upper_bound : float
+        Maximum distance for neighbour search.
+    crs : int | str
+        Coordinate reference system for distance calculations.
 
-        **distance_upper_bound** (:obj:`float`): Maximum distance for neighbour search.
-
-        **crs** (:obj:`int | str`): Coordinate reference system for distance calculations.
-
-    :Returns:
-        **pd.DataFrame**: DataFrame with columns a_node (centroid), b_node (nearest node),
+    Returns
+    -------
+    pd.DataFrame
+        DataFrame with columns a_node (centroid), b_node (nearest node),
         and distance, limited to k nearest nodes per centroid within the same zone.
     """
     res = zones.sindex.query(nodes.geometry, predicate="within")
@@ -376,10 +386,14 @@ def normalise_mode_strings(x) -> str:
     Takes a sequence of mode strings and returns a single string containing
     unique characters sorted alphabetically.
 
-    :Arguments:
-        **x** (:obj:`Iterable[str]`): Collection of mode strings to normalise.
+    Parameters
+    ----------
+    x : Iterable[str]
+        Collection of mode strings to normalise.
 
-    :Returns:
-        **str**: Normalised string with unique characters sorted alphabetically.
+    Returns
+    -------
+    str
+        Normalised string with unique characters sorted alphabetically.
     """
     return "".join(sorted(set(x)))

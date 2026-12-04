@@ -21,6 +21,17 @@ logger = logging.getLogger(__name__)
 
 
 class NetworkSimplifier(WorkerThread):
+    """
+    Simplify a project's network by merging links.
+
+    The project database is altered in place, so make a backup before simplifying.
+
+    Parameters
+    ----------
+    project : Project
+        Project whose network is simplified. Required.
+    """
+
     signal = SIGNAL(object)
 
     def __init__(self, project: Optional["Project"] = None) -> None:
@@ -38,10 +49,12 @@ class NetworkSimplifier(WorkerThread):
         """
         Simplifies the network by merging links that are shorter than a given threshold
 
-        :Arguments:
-            **graph** (:obj:`Graph`): AequilibraE graph. Prepared graphs must use compact topology.
-
-            **max_speed_ratio** (:obj:`float`, *Optional*): Maximum ratio between the fastest
+        Parameters
+        ----------
+        graph : Graph
+            AequilibraE graph. Prepared graphs must use compact topology.
+        max_speed_ratio : float, optional
+            Maximum ratio between the fastest
             and slowest speed for a link to be considered for simplification.
         """
         self.graph = graph
@@ -227,8 +240,10 @@ class NetworkSimplifier(WorkerThread):
         """
         Collapses links into nodes, adjusting the network in the neighbourhood.
 
-        :Arguments:
-            **links** (:obj:`List[int]`): List containing link IDs to be collapsed.
+        Parameters
+        ----------
+        links : List[int]
+            List containing link IDs to be collapsed.
         """
         srid = self.link_layer.crs.to_epsg()
         target_links = self.link_layer.query("link_id in @links")

@@ -11,17 +11,21 @@ cdef class Bar:
     An atomic progress counter designed for use outside of the GIL.
 
     This class maintains atomic counters for progress tracking that can be updated from `nogil` or C++ contexts without
-    acquiring locks. It emits signals via a purely Python-side mechanism (SIGNAL) when refreshed by the :obj:`Bridge`,
+    acquiring locks. It emits signals via a purely Python-side mechanism (SIGNAL) when refreshed by the `Bridge`,
     allowing QGIS or console updates (like tqdm) to occur in the main thread.
 
-    :Arguments:
-        **msg** (:obj:`str`, optional): A format string for the progress message. Must contain
-            placeholders for current counter and total (e.g., "{}/{}"). Defaults to "{}/{}".
+    Parameters
+    ----------
+    msg : str, optional
+        A format string for the progress message. Must contain
+        placeholders for current counter and total (e.g., "{}/{}"). Defaults to "{}/{}".
+    total : int, optional
+        The total number of iterations expected. Defaults to 0.
 
-        **total** (:obj:`int`, optional): The total number of iterations expected. Defaults to 0.
-
-    :Attributes:
-        **msg** (:obj:`str`): The format string used for status updates.
+    Attributes
+    ----------
+    msg : str
+        The format string used for status updates.
     """
 
     def __init__(self, msg: str = None, total: int = 0):
@@ -39,8 +43,10 @@ cdef class Bar:
         """
         Atomically sets the total number of expected iterations.
 
-        :Arguments:
-            **total** (:obj:`int`): The new total value.
+        Parameters
+        ----------
+        total : int
+            The new total value.
         """
         self.__total.store(total, memory_order.memory_order_relaxed)
 
@@ -48,8 +54,10 @@ cdef class Bar:
         """
         Atomically sets the current progress counter.
 
-        :Arguments:
-            **value** (:obj:`int`): The new counter value.
+        Parameters
+        ----------
+        value : int
+            The new counter value.
         """
         self.__counter.store(value, memory_order.memory_order_relaxed)
 
@@ -57,8 +65,10 @@ cdef class Bar:
         """
         Retrieves the current total value atomically.
 
-        :Returns:
-            **total** (:obj:`int`): The current total.
+        Returns
+        -------
+        total : int
+            The current total.
         """
         return self.__total.load(memory_order.memory_order_relaxed)
 
@@ -66,8 +76,10 @@ cdef class Bar:
         """
         Retrieves the current progress counter atomically.
 
-        :Returns:
-            **counter** (:obj:`int`): The current progress value.
+        Returns
+        -------
+        counter : int
+            The current progress value.
         """
         return self.__counter.load(memory_order.memory_order_relaxed)
 
@@ -81,7 +93,7 @@ cdef class Bar:
         """
         Checks atomic counters against cached values and emits update signals if changed.
 
-        This method is intended to be called by the :obj:`Bridge` loop running in a thread with the GIL acquired.
+        This method is intended to be called by the `Bridge` loop running in a thread with the GIL acquired.
         """
         cdef:
             uint64_t counter = self.get_counter()

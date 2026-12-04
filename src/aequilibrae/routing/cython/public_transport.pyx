@@ -24,19 +24,21 @@ logger = logging.getLogger(__name__)
 class HyperpathGenerating:
     """A class for hyperpath generation.
 
-    :Arguments:
-        **edges** (:obj:`pandas.DataFrame`): The edges of the graph.
-
-        **tail** (:obj:`str`, optional): The column name for the tail of the edge. Default is "tail".
-
-        **head** (:obj:`str`, optional): The column name for the head of the edge. Default is "head".
-
-        **trav_time** (:obj:`str`, optional): The column name for the travel time of the edge.
+    Parameters
+    ----------
+    edges : pandas.DataFrame
+        The edges of the graph.
+    tail : str, optional
+        The column name for the tail of the edge. Default is "tail".
+    head : str, optional
+        The column name for the head of the edge. Default is "head".
+    trav_time : str, optional
+        The column name for the travel time of the edge.
         Default is "trav_time".
-
-        **freq** (:obj:`str`, optional): The column name for the frequency of the edge. Default is "freq".
-
-        **check_edges** (:obj:`bool`, optional): If ``True``, check the validity of the edges.
+    freq : str, optional
+        The column name for the frequency of the edge. Default is "freq".
+    check_edges : bool, optional
+        If ``True``, check the validity of the edges.
         Default is ``False``.
     """
 
@@ -249,10 +251,12 @@ class HyperpathGenerating:
         supplied at construction.  Skims are returned in a packed dense
         ``skim_matrix`` in [origins, destinations, fields] order.
 
-        :Arguments:
-            **demand** (:obj:`DenseMatrix` or :obj:`SparseMatrix`): Finite, non-negative float64 demand.
-
-            **threads** (:obj:`int`, optional): The number of threads to use for computation.
+        Parameters
+        ----------
+        demand : DenseMatrix or SparseMatrix
+            Finite, non-negative float64 demand.
+        threads : int, optional
+            The number of threads to use for computation.
             Default is ``0`` (using all available threads).
         """
         n_centroids = self._o_vert_ids.shape[0]
@@ -346,13 +350,15 @@ class HyperpathGenerating:
 
         Method fails if table exists
 
-        :Arguments:
-            **table_name** (:obj:`str`): Name of the table to hold this assignment result.
-
-            **keep_zero_flows** (:obj:`bool`): Whether we should keep records for zero flows.
+        Parameters
+        ----------
+        table_name : str
+            Name of the table to hold this assignment result.
+        keep_zero_flows : bool
+            Whether we should keep records for zero flows.
             Defaults to ``True``.
-
-            **project** (:obj:`Project`, optional): Project we want to save the results to.
+        project : Project, optional
+            Project we want to save the results to.
             An explicit project is required
         """
 

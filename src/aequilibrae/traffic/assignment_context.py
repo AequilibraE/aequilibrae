@@ -210,8 +210,10 @@ class PreparedTrafficClass:
         Congested time includes link travel time and turn delay. Assignment cost
         also includes fixed costs, such as tolls converted to time units.
 
-        :Arguments:
-            **skim_fields** (:obj:`Union[None, str]`): Name of the skims to use. If None, uses default only
+        Parameters
+        ----------
+        skim_fields : Union[None, str]
+            Name of the skims to use. If None, uses default only
         """
         if self.congested_time.size == 0:
             raise RuntimeError("Run the assignment before skimming congested costs")

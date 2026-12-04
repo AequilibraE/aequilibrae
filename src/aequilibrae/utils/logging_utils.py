@@ -18,12 +18,14 @@ class AequilibraETQDMStreamHandler(logging.StreamHandler):
     """
     Logging handler that writes messages using tqdm.write to avoid interfering with progress bars.
 
-    :Arguments:
-        **args** (:obj:`*args`): Variable length argument list passed to the parent logging.StreamHandler.
-
-        **tqdm_class** (:obj:`type`, optional): The tqdm class to use for writing. Defaults to the imported tqdm.
-
-        **kwargs** (:obj:`**kwargs`): Arbitrary keyword arguments passed to the parent logging.StreamHandler.
+    Parameters
+    ----------
+    *args
+        Variable length argument list passed to the parent logging.StreamHandler.
+    tqdm_class : type, optional
+        The tqdm class to use for writing. Defaults to the imported tqdm.
+    **kwargs
+        Arbitrary keyword arguments passed to the parent logging.StreamHandler.
     """
 
     def __init__(self, *args, tqdm_class=tqdm, show_progress: bool | None = None, **kwargs):
@@ -41,8 +43,10 @@ class AequilibraETQDMStreamHandler(logging.StreamHandler):
     def emit(self, record):
         """Emits a record.
 
-        Args:
-            record (logging.LogRecord): The log record to emit.
+        Parameters
+        ----------
+        record : logging.LogRecord
+            The log record to emit.
         """
         if not self.__show_progress:
             super().emit(record)
@@ -71,16 +75,20 @@ def basic_config(level: int = logging.INFO, stream=sys.stdout, format: str = DEF
     and not running inside QGIS. It disables propagation to avoid interference from
     root loggers.
 
-    :Arguments:
-        **level** (:obj:`int`, optional): The logging level to set. Defaults to logging.INFO.
+    Parameters
+    ----------
+    level : int, optional
+        The logging level to set. Defaults to logging.INFO.
+    stream : IO, optional
+        The stream to write logs to. Defaults to sys.stdout.
+    format : str, optional
+        The log format string. Defaults to DEFAULT_FORMAT.
 
-        **stream** (:obj:`IO`, optional): The stream to write logs to. Defaults to sys.stdout.
-
-        **format** (:obj:`str`, optional): The log format string. Defaults to DEFAULT_FORMAT.
-
-    :Returns:
-        **handler** (:obj:`logging.Handler`): The handler attached to the 'aequilibrae' logger. If the logger already
-            has a handler writing to standard out or standard error, returns None.
+    Returns
+    -------
+    handler : logging.Handler
+        The handler attached to the 'aequilibrae' logger. If the logger already
+        has a handler writing to standard out or standard error, returns None.
     """
     logger = logging.getLogger("aequilibrae")
 
@@ -105,17 +113,21 @@ def basic_config(level: int = logging.INFO, stream=sys.stdout, format: str = DEF
 
 def debug_bridge(logger: logging.Logger):
     """
-    Context manager yielding a :obj:`Bridge` when ``logger`` is enabled for DEBUG, or ``None`` otherwise.
+    Context manager yielding a `Bridge` when ``logger`` is enabled for DEBUG, or ``None`` otherwise.
 
     The Bridge surfaces DEBUG-level messages emitted from C++/Cython (e.g. which priority queue the
     path finding is using). Since a Bridge runs a monitoring thread whose teardown can take up to its
     polling interval, it is only spun up when those messages would actually be logged.
 
-    :Arguments:
-        **logger** (:obj:`logging.Logger`): The logger the Bridge should dispatch to.
+    Parameters
+    ----------
+    logger : logging.Logger
+        The logger the Bridge should dispatch to.
 
-    :Returns:
-        **context manager**: yields a :obj:`Bridge` or ``None``.
+    Returns
+    -------
+    context manager
+        yields a `Bridge` or ``None``.
     """
     from aequilibrae.utils.cython.bridge import Bridge
 
@@ -126,10 +138,12 @@ def default_log_file_config(handler: logging.Handler, format: str = DEFAULT_FORM
     """
     Attaches a file handler to the AequilibraE logger with default formatting.
 
-    :Arguments:
-        **handler** (:obj:`logging.Handler`): The logging handler (usually a FileHandler) to attach.
-
-        **format** (:obj:`str`, optional): The log format string to use for this handler. Defaults to DEFAULT_FORMAT.
+    Parameters
+    ----------
+    handler : logging.Handler
+        The logging handler (usually a FileHandler) to attach.
+    format : str, optional
+        The log format string to use for this handler. Defaults to DEFAULT_FORMAT.
     """
     logger = logging.getLogger("aequilibrae")
 

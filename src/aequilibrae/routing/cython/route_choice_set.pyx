@@ -138,15 +138,21 @@ cdef class RouteChoiceSet:
 
         Additional arguments are forwarded to ``RouteChoiceSet.batched``.
 
-        :Arguments:
-            **origin** (:obj:`int`): Origin node ID. Must be present within compact graph. Recommended to choose a
-                centroid.
-            **destination** (:obj:`int`): Destination node ID. Must be present within compact graph. Recommended to
-                choose a centroid.
-            **demand** (:obj:`double`): Demand for this single OD pair. Non-zero demand requires centroid endpoints.
+        Parameters
+        ----------
+        origin : int
+            Origin node ID. Must be present within compact graph. Recommended to choose a
+            centroid.
+        destination : int
+            Destination node ID. Must be present within compact graph. Recommended to
+            choose a centroid.
+        demand : double
+            Demand for this single OD pair. Non-zero demand requires centroid endpoints.
 
-        :Returns: **route set** (:obj:`list[tuple[np.ndarray, np.ndarray]]`): Returns unique variable length
-            ID/direction array pairs. Represents paths from ``origin`` to ``destination``.
+        Returns
+        -------
+        route_set : list[tuple[np.ndarray, np.ndarray]]
+            Unique variable length ID/direction array pairs. Represents paths from ``origin`` to ``destination``.
         """
         df = pd.DataFrame({
             "origin id": [origin],
@@ -210,31 +216,46 @@ cdef class RouteChoiceSet:
         Often the returned list for each OD pair's length is ``max_routes``, however, it may be limited by ``max_depth``
         or if all unique possible paths have been found then a smaller set will be returned.
 
-        :Arguments:
-            **demand** (:obj:`AequilibraeMatrix` or :obj:`AequilibraeSparseMatrix`): Centroid-labelled demand.
-                Only OD pairs with non-zero demand in at least one field are routed.
-            **nodes** (:obj:`list[tuple[int, int]]`): Explicit routing pairs without demand. Origin and destination
-                node IDs must be present within the compact graph.
-            **max_routes** (:obj:`int`): Maximum size of the generated route set. Must be non-negative. Default of
-                ``0`` for unlimited.
-            **max_depth** (:obj:`int`): Maximum depth BFSLE can explore, or maximum number of iterations for link
-                penalisation. Must be non-negative. Default of ``0`` for unlimited.
-            **max_misses** (:obj:`int`): Maximum number of collective duplicate routes found for a single OD pair.
-                Terminates if exceeded.
-            **seed** (:obj:`int`): Seed used for rng. Must be non-negative. Default of ``0``.
-            **cores** (:obj:`int`): Number of cores to use when parallelising over OD pairs. Must be non-negative.
-                Default of ``0`` for all available.
-            **bfsle** (:obj:`bool`): Whether to use Breadth First Search with Link Removal (BFSLE) over link
-                penalisation. Default ``True``.
-            **penalty** (:obj:`float`): Penalty to use for Link Penalisation and BFSLE with LP.
-            **a_star** (:obj:`bool`): Use A* instead of Dijkstra. Default ``False``.
-            **heuristic** (:obj:`str`): ``euclidean`` (default) uses the constructor's planar coordinates.
-                ``haversine`` uses the constructor's longitude/latitude coordinates in degrees.
-            **heuristic_scale** (:obj:`float` or None): Explicit finite, nonnegative coefficient required for A*.
-                A scale above a consistent bound can give non-shortest paths. Use ``estimate_heuristic_scale``
-                to calculate a conservative value before searching.
-            **where** (:obj:`str`): Optional file path to save results to immediately. Will return None.
-            **to_parquet_kwargs** (:obj:`dict`): Keyword arguments to supply to the underlying ``to_parquet`` call.
+        Parameters
+        ----------
+        demand : AequilibraeMatrix or AequilibraeSparseMatrix
+            Centroid-labelled demand.
+            Only OD pairs with non-zero demand in at least one field are routed.
+        nodes : list[tuple[int, int]]
+            Explicit routing pairs without demand. Origin and destination
+            node IDs must be present within the compact graph.
+        max_routes : int
+            Maximum size of the generated route set. Must be non-negative. Default of
+            ``0`` for unlimited.
+        max_depth : int
+            Maximum depth BFSLE can explore, or maximum number of iterations for link
+            penalisation. Must be non-negative. Default of ``0`` for unlimited.
+        max_misses : int
+            Maximum number of collective duplicate routes found for a single OD pair.
+            Terminates if exceeded.
+        seed : int
+            Seed used for rng. Must be non-negative. Default of ``0``.
+        cores : int
+            Number of cores to use when parallelising over OD pairs. Must be non-negative.
+            Default of ``0`` for all available.
+        bfsle : bool
+            Whether to use Breadth First Search with Link Removal (BFSLE) over link
+            penalisation. Default ``True``.
+        penalty : float
+            Penalty to use for Link Penalisation and BFSLE with LP.
+        a_star : bool
+            Use A* instead of Dijkstra. Default ``False``.
+        heuristic : str
+            ``euclidean`` (default) uses the constructor's planar coordinates.
+            ``haversine`` uses the constructor's longitude/latitude coordinates in degrees.
+        heuristic_scale : float or None
+            Explicit finite, nonnegative coefficient required for A*.
+            A scale above a consistent bound can give non-shortest paths. Use ``estimate_heuristic_scale``
+            to calculate a conservative value before searching.
+        where : str
+            Optional file path to save results to immediately. Will return None.
+        to_parquet_kwargs : dict
+            Keyword arguments to supply to the underlying ``to_parquet`` call.
         """
         cdef long int i
 
@@ -1312,12 +1333,16 @@ cdef class RouteChoiceSet:
 
     def get_results(self, *, rebuild: bool = False):
         """
-        :Arguments:
-            **rebuild** (:obj:`bool`): Rebuild the cached table from stored routes. Defaults to ``False``.
+        Parameters
+        ----------
+        rebuild : bool
+            Rebuild the cached table from stored routes. Defaults to ``False``.
 
-        :Returns:
-            **route sets** (:obj:`pa.DataFrame`): Returns a table of OD pairs to lists of link IDs and directions for
-                each OD pair provided (as columns). Represents paths from ``origin`` to ``destination``.
+        Returns
+        -------
+        route sets : pa.DataFrame
+            Returns a table of OD pairs to lists of link IDs and directions for
+            each OD pair provided (as columns). Represents paths from ``origin`` to ``destination``.
         """
         if self.results is None:
             raise RuntimeError("Route Choice results not computed yet")
@@ -1328,9 +1353,11 @@ cdef class RouteChoiceSet:
 
     def get_link_loading(RouteChoiceSet self, cores: int = 0):
         """
-        :Returns:
-            **link loading results** (:obj:`dict[str, np.array]`): Returns a dict of demand column names to
-                uncompressed link loads.
+        Returns
+        -------
+        link loading results : dict[str, np.array]
+            Returns a dict of demand column names to
+            uncompressed link loads.
         """
         if self.ll_results is None:
             raise RuntimeError("Link loading results not computed yet")
@@ -1339,9 +1366,11 @@ cdef class RouteChoiceSet:
 
     def get_sl_link_loading(RouteChoiceSet self, cores: int = 0):
         """
-        :Returns:
-            **select link loading results** (:obj:`dict[str, dict[str, np.array]]`): Returns a dict of select link set
-                names to a dict of demand column names to uncompressed select link loads.
+        Returns
+        -------
+        select link loading results : dict[str, dict[str, np.array]]
+            Returns a dict of select link set
+            names to a dict of demand column names to uncompressed select link loads.
         """
         if self.ll_results is None:
             raise RuntimeError("Link loading results not computed yet")
@@ -1350,9 +1379,11 @@ cdef class RouteChoiceSet:
 
     def get_sl_od_matrices(RouteChoiceSet self):
         """
-        :Returns:
-            **select link OD matrix results** (:obj:`dict[str, AequilibraeSparseMatrix]`): Returns a dict of
-                select link set names to labelled sparse OD matrices
+        Returns
+        -------
+        select link OD matrix results : dict[str, AequilibraeSparseMatrix]
+            Returns a dict of
+            select link set names to labelled sparse OD matrices
         """
         if self.ll_results is None:
             raise RuntimeError("Link loading results not computed yet")
@@ -1363,8 +1394,10 @@ cdef class RouteChoiceSet:
         """
         Write the path-files to the directory specified
 
-        :Arguments:
-            **where** (:obj:`pathlib.Path`): Directory to save the dataset to.
+        Parameters
+        ----------
+        where : pathlib.Path
+            Directory to save the dataset to.
         """
         if self.results is None:
             raise RuntimeError("Route Choice results not computed yet")

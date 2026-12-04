@@ -10,25 +10,25 @@ logger = logging.getLogger(__name__)
 class Trip(BasicPTElement):
     """Transit trips read from trips.txt
 
-    * trip (:obj:`str`): Trip ID as read from the GTFS feed
-    * route (:obj:`str`): Route ID as read from the GTFS feed
-    * service_id (:obj:`str`): Service ID as read from the GTFS feed
-    * trip_headsign (:obj:`str`): Trip headsign as read from the GTFS feed
-    * trip_short_name (:obj:`str`): Trip short name as read from the GTFS feed
-    * direction_id (:obj:`int`): Direction ID as read from the GTFS feed
-    * block_id (:obj:`int`): Block ID as read from the GTFS feed
-    * bikes_allowed (:obj:`int`): Bikes allowed flag as read from the GTFS feed
-    * wheelchair_accessible (:obj:`int`): Wheelchair accessibility flag as read from the GTFS feed
-    * shape_id (:obj:`str`): Shape ID as read from the GTFS feed
+    * trip (`str`): Trip ID as read from the GTFS feed
+    * route (`str`): Route ID as read from the GTFS feed
+    * service_id (`str`): Service ID as read from the GTFS feed
+    * trip_headsign (`str`): Trip headsign as read from the GTFS feed
+    * trip_short_name (`str`): Trip short name as read from the GTFS feed
+    * direction_id (`int`): Direction ID as read from the GTFS feed
+    * block_id (`int`): Block ID as read from the GTFS feed
+    * bikes_allowed (`int`): Bikes allowed flag as read from the GTFS feed
+    * wheelchair_accessible (`int`): Wheelchair accessibility flag as read from the GTFS feed
+    * shape_id (`str`): Shape ID as read from the GTFS feed
 
-    * trip_id (:obj:`int`): Unique trip_id as it will go into the database
-    * route_id (:obj:`int`): Unique Route ID as will be available in the routes table
-    * pattern_id (:obj:`int`): Unique Pattern ID for this route/stop-pattern as it will go into the database
-    * pattern_hash (:obj:`str`): Pattern ID derived from stops for this route/stop-pattern
-    * arrivals (:obj:`List[int]`): Sequence of arrival at stops for this trip
-    * departures (:obj:`List[int]`): Sequence of departures from stops for this trip
-    * stops (:obj:`List[Stop]`): Sequence of stops for this trip
-    * shape (:obj:`LineString`): Shape for this trip. Directly from shapes.txt or rebuilt from sequence of stops
+    * trip_id (`int`): Unique trip_id as it will go into the database
+    * route_id (`int`): Unique Route ID as will be available in the routes table
+    * pattern_id (`int`): Unique Pattern ID for this route/stop-pattern as it will go into the database
+    * pattern_hash (`str`): Pattern ID derived from stops for this route/stop-pattern
+    * arrivals (`List[int]`): Sequence of arrival at stops for this trip
+    * departures (`List[int]`): Sequence of departures from stops for this trip
+    * stops (`List[Stop]`): Sequence of stops for this trip
+    * shape (`LineString`): Shape for this trip. Directly from shapes.txt or rebuilt from sequence of stops
     """
 
     def __init__(self):

@@ -52,39 +52,41 @@ SF_EDGE_COLS = [
 class TransitGraphBuilder:
     """Graph builder for the transit assignment Spiess & Florian algorithm.
 
-    :Arguments:
-        **public_transport_conn** (:obj:`sqlite3.Connection`): Connection to the
+    Parameters
+    ----------
+    public_transport_conn : sqlite3.Connection
+        Connection to the
         ``public_transport.sqlite`` database.
-
-        **period_id** (:obj:`int`): Period id for the period to be used. Preferred over start
+    period_id : int
+        Period id for the period to be used. Preferred over start
         and end.
-
-        **time_margin** (:obj:`int`): Time margin, extends the start and end times by
+    time_margin : int
+        Time margin, extends the start and end times by
         `time_margin` ([start, end] becomes [start - time_margin, end + time_margin]), in order
         to include more trips when computing mean values. Defaults to ``0``.
-
-        **projected_crs** (:obj:`str`): Projected CRS of the network, intended for more
+    projected_crs : str
+        Projected CRS of the network, intended for more
         accurate distance calculations. Defaults to ``EPSG:3857``, Spherical Mercator.
-
-        **num_threads** (:obj:`int`): Number of threads to be used where possible.
+    num_threads : int
+        Number of threads to be used where possible.
         Defaults to ``-1`` (using all available threads).
-
-        **with_inner_stop_transfers** (:obj:`bool`): Whether to create transfer edges within
+    with_inner_stop_transfers : bool
+        Whether to create transfer edges within
         parent stations. Defaults to ``False``.
-
-        **with_outer_stop_transfers** (:obj:`bool`): Whether to create transfer edges between
+    with_outer_stop_transfers : bool
+        Whether to create transfer edges between
         parent stations. Defaults to ``False``.
-
-        **with_walking_edges** (:obj:`bool`): Whether to create walking edges between distinct
+    with_walking_edges : bool
+        Whether to create walking edges between distinct
         stops of each station. Defaults to ``True``.
-
-        **distance_upper_bound** (:obj:`float`): Upper bound on connector distance. Defaults to
+    distance_upper_bound : float
+        Upper bound on connector distance. Defaults to
         ``np.inf``.
-
-        **blocking_centroid_flows** (:obj:`bool`): Whether to prevent OD connector-through traversal
+    blocking_centroid_flows : bool
+        Whether to prevent OD connector-through traversal
         by splitting OD nodes into origin/destination roles. Defaults to ``True``.
-
-        **max_connectors_per_zone** (:obj:`int`): Maximum connectors per zone. Defaults to ``-1``
+    max_connectors_per_zone : int
+        Maximum connectors per zone. Defaults to ``-1``
         for unlimited.
     """
 
@@ -192,11 +194,13 @@ class TransitGraphBuilder:
     def add_zones(self, zones, from_crs: str | None = None):
         """Add zones as ODs.
 
-        :Arguments:
-            **zones** (:obj:`pd.DataFrame`): DataFrame containing the zoning information.
+        Parameters
+        ----------
+        zones : pd.DataFrame
+            DataFrame containing the zoning information.
             Columns must include `zone_id` and `geometry`.
-
-            **from_crs** (:obj:`str`, optional): The CRS of the `geometry` column of `zones`. If not provided
+        from_crs : str, optional
+            The CRS of the `geometry` column of `zones`. If not provided
             it's assumed that the geometry is already in ``self.projected_crs``. If provided, the
             geometry will be projected to ``self.projected_crs``. Defaults to ``None``.
         """
@@ -311,13 +315,17 @@ class TransitGraphBuilder:
         1   10001006000     2   100.000000
         2   10001006000     3   180.000000
 
-        :Arguments:
-           **time_filter** (:obj:`bool`): If time_filter is True, the mean travel time is computed over the
-           [start, end] time range, otherwise it is computed over all the available data (e.g. a whole day).
-           Defaults to ``True``.
+        Parameters
+        ----------
+        time_filter : bool
+            If time_filter is True, the mean travel time is computed over the
+            [start, end] time range, otherwise it is computed over all the available data (e.g. a whole day).
+            Defaults to ``True``.
 
-        :Returns:
-           **tt** (:obj:`pd.DataFrame`): DataFrame containing the travel item for line segments.
+        Returns
+        -------
+        tt : pd.DataFrame
+            DataFrame containing the travel item for line segments.
         """
 
         if time_filter:
@@ -568,16 +576,16 @@ class TransitGraphBuilder:
         """Graph vertices creation as a dataframe.
 
         Vertices have the following attributes:
-            - node_id (:obj:`int`): Equal to the ``taz_id`` for centroids/origins. Contiguous
+            - node_id (`int`): Equal to the ``taz_id`` for centroids/origins. Contiguous
               after,
-            - node_type (:obj:`str`): Either 'stop', 'boarding', 'alighting', 'od', 'origin',
+            - node_type (`str`): Either 'stop', 'boarding', 'alighting', 'od', 'origin',
               or 'destination',
-            - stop_id (:obj:`str`): Only applies to 'stop', 'boarding' and 'alighting' vertices,
-            - line_id (:obj:`str`): Only applies to 'boarding' and 'alighting' vertices,
-            - line_seg_idx (:obj:`int`): Only applies to 'boarding' and 'alighting' vertices,
-            - taz_id (:obj:`int`): Only applies to 'origin', 'destination', and 'od' nodes,
+            - stop_id (`str`): Only applies to 'stop', 'boarding' and 'alighting' vertices,
+            - line_id (`str`): Only applies to 'boarding' and 'alighting' vertices,
+            - line_seg_idx (`int`): Only applies to 'boarding' and 'alighting' vertices,
+            - taz_id (`int`): Only applies to 'origin', 'destination', and 'od' nodes,
               ``-1`` elsewhere,
-            - geometry (:obj:`str`): Geometry object in WKB (well known binary).
+            - geometry (`str`): Geometry object in WKB (well known binary).
         """
         self._create_line_segments()
         self._create_stop_vertices()
@@ -778,12 +786,14 @@ class TransitGraphBuilder:
         Overlapping regions: Creates edges between all stops that lying within the circle
         centred on each OD whose radius is the distance to the next nearest OD.
 
-        :Arguments:
-           **method** (:obj:`str`): Must either be `overlapping_regions`, or `nearest_neighbour`.
-           Defaults to `overlapping_regions`.
-
-           **allow_missing_connections** (:obj:`bool`): Whether to allow missing connections or not.
-           Defaults to ``True``.
+        Parameters
+        ----------
+        method : str
+            Must either be `overlapping_regions`, or `nearest_neighbour`.
+            Defaults to `overlapping_regions`.
+        allow_missing_connections : bool
+            Whether to allow missing connections or not.
+            Defaults to ``True``.
         """
         if method is None:
             method = self.connector_method
@@ -1152,21 +1162,21 @@ class TransitGraphBuilder:
         """Graph edges creation as a Dataframe.
 
         Edges have the following attributes:
-            - type (:obj:`str`): Either 'on-board', 'boarding', 'alighting', 'dwell',
+            - type (`str`): Either 'on-board', 'boarding', 'alighting', 'dwell',
               'inner_transfer', 'outer_transfer', 'access_connector', "egress_connector" or
               'walking',
-            - line_id (:obj:`str`): Only applies to 'on-board', 'boarding', 'alighting' and
+            - line_id (`str`): Only applies to 'on-board', 'boarding', 'alighting' and
               'dwell' edges,
-            - stop_id (:obj:`str`),
-            - line_seg_idx (:obj:`int`): Only applies to 'on-board', 'boarding' and 'alighting'
+            - stop_id (`str`),
+            - line_seg_idx (`int`): Only applies to 'on-board', 'boarding' and 'alighting'
               edges,
-            - b_node (:obj:`int`),
-            - a_node (:obj:`int`),
-            - trav_time (:obj:`float`): Edge travel time,
-            - freq (:obj:`float`),
-            - o_line_id (:obj:`str`),
-            - d_line_id (:obj:`str`),
-            - transfer_id (:obj:`str`)
+            - b_node (`int`),
+            - a_node (`int`),
+            - trav_time (`float`): Edge travel time,
+            - freq (`float`),
+            - o_line_id (`str`),
+            - d_line_id (`str`),
+            - transfer_id (`str`)
         """
         # create the graph edges
         self._create_on_board_edges()
@@ -1257,11 +1267,13 @@ class TransitGraphBuilder:
 
         The "connector project match" method prepares its graph from the project network.
 
-        :Arguments:
-           **method** (:obj:`str`): Must be either `direct` or `connector project match`.
-           If method is `direct`, `graph` argument is ignored.
-
-           **graph** (:obj:`str`): Network mode for the path computation.
+        Parameters
+        ----------
+        method : str
+            Must be either `direct` or `connector project match`.
+            If method is `direct`, `graph` argument is ignored.
+        graph : str
+            Network mode for the path computation.
         """
         if method not in ["direct", "connector project match"]:
             raise ValueError("method must be either 'direct' or 'connector project match'")
@@ -1319,21 +1331,23 @@ class TransitGraphBuilder:
         """Create line string geometry for `connector_rows` that matches the line strings in
         the graph for ``graph_key``.
 
-        :Arguments:
-           **connector_rows** (:obj:`pd.Series`): Boolean series for the rows of ``self.edges``
-           to create line strings for.
-
-           **project** (:obj:`Aequilibrae.project.Project`): Reference to the project to pull
-           the graph from.
-
-           **nodes** (:obj:`pd.DataFrame`): A Dataframe containing the project nodes.
-           Must have columns `geometry`, and an index of `node_id`\'s.
-
-           **links** (:obj:`pd.DataFrame`): A Dataframe containing the project links.
-           Must have columns `geometry`, and an index of `link_id`\'s.
-
-           **graph_key** (:obj:`str`): The network mode to use
-           for path finding.
+        Parameters
+        ----------
+        connector_rows : pd.Series
+            Boolean series for the rows of ``self.edges``
+            to create line strings for.
+        project : Aequilibrae.project.Project
+            Reference to the project to pull
+            the graph from.
+        nodes : pd.DataFrame
+            A Dataframe containing the project nodes.
+            Must have columns `geometry`, and an index of `node_id`\'s.
+        links : pd.DataFrame
+            A Dataframe containing the project links.
+            Must have columns `geometry`, and an index of `link_id`\'s.
+        graph_key : str
+            The network mode to use
+            for path finding.
         """
         # Create kdtree for fast nearest neighbour lookup on the project db nodes
         nodes["geometry"] = nodes["geometry"].apply(
@@ -1405,8 +1419,10 @@ class TransitGraphBuilder:
         """
         Create the additional required entries in the tables.
 
-        :Arguments:
-            **pt_conn** (:obj:`sqlite.Connection`): Optional PT connection to use
+        Parameters
+        ----------
+        pt_conn : sqlite.Connection
+            Optional PT connection to use
         """
         # This graph requires some additional tables and fields in order to store all our
         # information. Currently it mimics what we are storing in the df
@@ -1444,7 +1460,10 @@ class TransitGraphBuilder:
 
         Duplicate node geometries are allowed within the database.
 
-        :param conn: Optional PT connection to use.
+        Parameters
+        ----------
+        conn
+            Optional PT connection to use.
         """
         with conn or self.project.transit_connection as conn:
             if conn.execute("SELECT node_id FROM nodes WHERE period_id=? LIMIT 1;", (self.period_id,)).fetchall():
@@ -1469,12 +1488,13 @@ class TransitGraphBuilder:
         Remove a transit graph's vertices from the public transport database specified by
         it's `period_id`.
 
-        :Arguments:
-            **pt_conn** (:obj:`sqlite3.Connection`): Connection to the
+        Parameters
+        ----------
+        pt_conn : sqlite3.Connection
+            Connection to the
             ``public_transport.sqlite`` database.
-
-            **period_id** (:obj:`int`): ``period_id`` to remove.
-
+        period_id : int
+            ``period_id`` to remove.
         """
         with pt_conn as conn:
             conn.execute("DELETE FROM nodes where period_id=?", (period_id,))
@@ -1486,11 +1506,13 @@ class TransitGraphBuilder:
         If no geometry for the edges is present or `recreate_line_geometry` is ``True``,
         direct lines will be created.
 
-        :Arguments:
-           **recreate_line_geometry** (:obj:`bool`): Whether to recreate the line strings for
-           the edges as direct lines. Defaults to ``False``.
-
-           **pt_conn** (:obj:`sqlite.Connection`): Optional PT connection to use
+        Parameters
+        ----------
+        recreate_line_geometry : bool
+            Whether to recreate the line strings for
+            the edges as direct lines. Defaults to ``False``.
+        pt_conn : sqlite.Connection
+            Optional PT connection to use
         """
         # We need to generate the geometry for each edge, this may take a bit
         assert self.edges is not None
@@ -1518,12 +1540,13 @@ class TransitGraphBuilder:
         Remove a transit graph's edges from the public transport database specified by
         it's `period_id`.
 
-        :Arguments:
-            **pt_conn** (:obj:`sqlite3.Connection`): Connection to the
+        Parameters
+        ----------
+        pt_conn : sqlite3.Connection
+            Connection to the
             ``public_transport.sqlite`` database.
-
-            **period_id** (:obj:`int`): `period_id` to remove.
-
+        period_id : int
+            `period_id` to remove.
         """
         with pt_conn as conn:
             conn.execute("DELETE FROM links WHERE period_id=?", (period_id,))
@@ -1539,11 +1562,12 @@ class TransitGraphBuilder:
         Remove a transit graph configuration from the project database specified by
         it's `period_id`.
 
-        :Arguments:
-            **conn** (:obj:`sqlite3.Connection`): Connection to the ``project.sqlite`` database.
-
-            **period_id** (:obj:`int`): `period_id` key for the `transit_graph_configs` table.
-
+        Parameters
+        ----------
+        conn : sqlite3.Connection
+            Connection to the ``project.sqlite`` database.
+        period_id : int
+            `period_id` key for the `transit_graph_configs` table.
         """
         with conn as conn:
             sql = "DELETE FROM transit_graph_configs WHERE period_id = ?"
@@ -1556,8 +1580,12 @@ class TransitGraphBuilder:
     ):
         """Save the current graph to the public transport database.
 
-        :param pt_conn: Optional PT connection to use.
-        :param project_conn: Optional project connection to use.
+        Parameters
+        ----------
+        pt_conn
+            Optional PT connection to use.
+        project_conn
+            Optional project connection to use.
         """
         self.create_additional_db_fields(conn=pt_conn)
         self.save_vertices(conn=pt_conn)
@@ -1622,10 +1650,12 @@ class TransitGraphBuilder:
 
         All arguments are forwarded to the constructor.
 
-        :Arguments:
-           **project** (:obj:`Project`): AequilbraE project to use.
-
-           **period_id** (:obj:`int`): Period ID to use.
+        Parameters
+        ----------
+        project : Project
+            AequilbraE project to use.
+        period_id : int
+            Period ID to use.
         """
         with project.db_connection as project_conn:
             config = project_conn.execute(

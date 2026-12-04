@@ -10,20 +10,23 @@ class Periods(NonSpatialProjectTable):
     """
     Object to manipulate the periods table in the database.
 
-    .. code-block:: python
+    Examples
+    --------
+    ```python
+    >>> project = create_example(project_path, "coquimbo")
 
-        >>> project = create_example(project_path, "coquimbo")
+    >>> periods = project.tables.periods
 
-        >>> periods = project.tables.periods
+    # We can get a single period as an immutable record
+    >>> period = periods.get(1)
 
-        # We can get a single period as an immutable record
-        >>> period = periods.get(1)
+    # Or create a new one
+    >>> periods.new_period(2, 21600, 32400, "morning peak")
+    2
 
-        # Or create a new one
-        >>> periods.new_period(2, 21600, 32400, "morning peak")
-        2
+    >>> project.close()
 
-        >>> project.close()
+    ```
     """
 
     name = "periods"
@@ -34,14 +37,16 @@ class Periods(NonSpatialProjectTable):
     def new_period(self, period_id: int, start: int, end: int, description: str | None = None) -> int:
         """Creates a new period with a given ID
 
-        :Arguments:
-            **period_id** (:obj:`int`): Id of the period to be created
-
-            **start** (:obj:`int`): Start time of the period to be created
-
-            **end** (:obj:`int`): End time of the period to be created
-
-            **description** (:obj:`str`): Optional human readable description of the time period e.g. '1pm - 5pm'
+        Parameters
+        ----------
+        period_id : int
+            Id of the period to be created
+        start : int
+            Start time of the period to be created
+        end : int
+            End time of the period to be created
+        description : str
+            Optional human readable description of the time period e.g. '1pm - 5pm'
         """
         return self.insert(
             period_id=period_id,
@@ -53,10 +58,12 @@ class Periods(NonSpatialProjectTable):
     def renumber(self, period_id: int, new_id: int) -> None:
         """Renumbers a period in the network
 
-        :Arguments:
-            **period_id** (:obj:`int`): Current period_id
-
-            **new_id** (:obj:`int`): New period_id
+        Parameters
+        ----------
+        period_id : int
+            Current period_id
+        new_id : int
+            New period_id
         """
         new_id = int(new_id)
 

@@ -9,26 +9,29 @@ class Modes(NonSpatialProjectTable):
     """
     Object to manipulate the modes table in the database.
 
-    .. code-block:: python
+    Examples
+    --------
+    ```python
+    >>> project = create_example(project_path)
 
-        >>> project = create_example(project_path)
+    >>> modes = project.tables.modes
 
-        >>> modes = project.tables.modes
+    # We can get a mode as an immutable record
+    >>> car_mode = modes.get('c')
 
-        # We can get a mode as an immutable record
-        >>> car_mode = modes.get('c')
+    # or by name
+    >>> car_mode = modes.get_by_name('car')
 
-        # or by name
-        >>> car_mode = modes.get_by_name('car')
+    # and write changes explicitly
+    >>> modes.update('c', description='personal autos only', alpha=0.95)
 
-        # and write changes explicitly
-        >>> modes.update('c', description='personal autos only', alpha=0.95)
+    # Adding a new mode to the model is an insert
+    >>> modes.insert(mode_id='k', mode_name='flying_car')
+    'k'
 
-        # Adding a new mode to the model is an insert
-        >>> modes.insert(mode_id='k', mode_name='flying_car')
-        'k'
+    >>> project.close()
 
-        >>> project.close()
+    ```
     """
 
     name = "modes"
@@ -42,11 +45,15 @@ class Modes(NonSpatialProjectTable):
     def get_by_name(self, mode_name: str) -> Any:
         """Get a mode record by its descriptive name.
 
-        :Arguments:
-            **mode_name** (:obj:`str`): Descriptive mode name.
+        Parameters
+        ----------
+        mode_name : str
+            Descriptive mode name.
 
-        :Returns:
-            **mode** (:obj:`Any`): Generated frozen record for the mode.
+        Returns
+        -------
+        mode : Any
+            Generated frozen record for the mode.
         """
         self._refresh_record_type()
         row = self._connection._connection.execute(self._select_by_name_sql, [mode_name]).fetchone()
@@ -58,11 +65,15 @@ class Modes(NonSpatialProjectTable):
         """
         Get a list of IDs that are not used in the provided list.
 
-        :Arguments: **full_list** (:obj:`list[str]`, *Optional*): Full list of IDs, defaults to
-        ``string.ascii_letters```
+        Parameters
+        ----------
+        full_list : list[str], optional
+            Full list of IDs, defaults to ``string.ascii_letters``
 
-        :Returns:
-            **unused** (:obj:`list[str]`): Sub set of IDs that are not used.
+        Returns
+        -------
+        unused : list[str]
+            Sub set of IDs that are not used.
         """
 
         if full_list is None:

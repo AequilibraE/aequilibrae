@@ -19,16 +19,51 @@ class PathResults:
     obtain physical link IDs and directions, expanding any contracted chains.
     ``path_nodes`` and ``milepost`` describe the retained graph nodes on the path.
 
-    .. code-block:: python
+    Parameters
+    ----------
+    graph : Graph
+        Prepared graph with a cost field.
+    origin : int
+        External ID of the path origin.
+    destination : int
+        External ID of the initial destination.
+    early_exit : bool
+        Stop after finalising the destination.
+    a_star : bool
+        Whether to use A* for this search.
+    heuristic : str or None
+        ``euclidean`` (default) or ``haversine``.
+    heap : str or None
+        Priority queue implementation to use.
+    coordinates : pandas.DataFrame, optional
+        Planar ``x`` and ``y`` columns for Euclidean A*,
+        or ``lon`` and ``lat`` columns in degrees for Haversine A*, indexed by external node ID.
+        Required for either A* heuristic. Coordinates are not retained by the graph.
+    heuristic_scale : float or None
+        Explicit nonnegative, finite coefficient required for
+        A*. Converts coordinate distance into cost units. A value above a consistent bound can give non-shortest
+        paths. Use ``estimate_heuristic_scale`` to calculate a conservative coefficient.
 
-        >>> from aequilibrae.routing import PathResults
-        >>> project = create_example(project_path)
-        >>> graph = project.road.build_graph(
-        ...     'c', 'distance', skimming=['distance', 'free_flow_time']
-        ... )
-        >>> res = PathResults(graph, 1, 17)
-        >>> res.update_trace(9)
-        >>> project.close()
+    Raises
+    ------
+    KeyError
+        If an external node ID is not in the graph.
+    ValueError
+        If required A* coordinates or the explicit scale are invalid.
+
+    Examples
+    --------
+    ```python
+    >>> from aequilibrae.routing import PathResults
+    >>> project = create_example(project_path)
+    >>> graph = project.road.build_graph(
+    ...     'c', 'distance', skimming=['distance', 'free_flow_time']
+    ... )
+    >>> res = PathResults(graph, 1, 17)
+    >>> res.update_trace(9)
+    >>> project.close()
+
+    ```
     """
 
     def __init__(
@@ -46,33 +81,6 @@ class PathResults:
     ) -> None:
         """
         Prepare graph data and compute the initial path.
-
-        :Arguments:
-            **graph** (:obj:`Graph`): Prepared graph with a cost field.
-
-            **origin** (:obj:`int`): External ID of the path origin.
-
-            **destination** (:obj:`int`): External ID of the initial destination.
-
-            **early_exit** (:obj:`bool`): Stop after finalising the destination.
-
-            **a_star** (:obj:`bool`): Whether to use A* for this search.
-
-            **heuristic** (:obj:`str` or None): ``euclidean`` (default) or ``haversine``.
-
-            **heap** (:obj:`str` or None): Priority queue implementation to use.
-
-            **coordinates** (:obj:`pandas.DataFrame`, optional): Planar ``x`` and ``y`` columns for Euclidean A*,
-                or ``lon`` and ``lat`` columns in degrees for Haversine A*, indexed by external node ID.
-                Required for either A* heuristic. Coordinates are not retained by the graph.
-
-            **heuristic_scale** (:obj:`float` or None): Explicit nonnegative, finite coefficient required for
-                A*. Converts coordinate distance into cost units. A value above a consistent bound can give non-shortest
-                paths. Use ``estimate_heuristic_scale`` to calculate a conservative coefficient.
-
-        :Raises:
-            **KeyError**: If an external node ID is not in the graph.
-            **ValueError**: If required A* coordinates or the explicit scale are invalid.
         """
         self._check_search_options(a_star, heuristic, heap, heuristic_scale)
         self._heap = "4ary"
@@ -109,19 +117,25 @@ class PathResults:
         """
         Prepare graph data for path and skim computation.
 
-        :Arguments:
-            **graph** (:obj:`Graph`): Prepared graph with a cost field. Fixed topology, mappings and skim fields are
-                shared.
+        Parameters
+        ----------
+        graph : Graph
+            Prepared graph with a cost field. Fixed topology, mappings and skim fields are
+            shared.
+        coordinates : pandas.DataFrame, optional
+            ``x`` and ``y`` columns for Euclidean A*, or ``lon``
+            and ``lat`` columns in degrees for Haversine A*, indexed by external node ID. Copied for later searches.
 
-            **coordinates** (:obj:`pandas.DataFrame`, optional): ``x`` and ``y`` columns for Euclidean A*, or ``lon``
-                and ``lat`` columns in degrees for Haversine A*, indexed by external node ID. Copied for later searches.
+        Returns
+        -------
+        None
+            The existing result buffers are replaced and cleared before the next search.
 
-        :Returns:
-            ``None``. The existing result buffers are replaced and cleared before the next search.
-
-        :Raises:
-            **ValueError**: If the graph does not have context-compatible IDs or a required node/link mapping is
-                invalid.
+        Raises
+        ------
+        ValueError
+            If the graph does not have context-compatible IDs or a required node/link mapping is
+            invalid.
         """
         if not isinstance(graph, Graph):
             raise TypeError("graph must be a Graph built by Network.build_graph()")
@@ -166,31 +180,38 @@ class PathResults:
 
         With ``early_exit``, stop when the destination is finalised. Other missing terminals may still be reachable.
         ``update_trace`` will search again if needed. For A*, a scale above a consistent bound can give non-shortest
-        paths.  Use :func:`aequilibrae.routing.estimate_heuristic_scale` to calculate a conservative coefficient before
+        paths.  Use [](`~aequilibrae.routing.estimate_heuristic_scale`) to calculate a conservative coefficient before
         searching.
 
-        :Arguments:
-            **origin** (:obj:`int`): External ID of the search origin.
+        Parameters
+        ----------
+        origin : int
+            External ID of the search origin.
+        destination : int
+            External ID of the traced destination.
+        early_exit : bool
+            Stop after finalising the destination.
+        a_star : bool
+            Whether to use A* for this search.
+        heuristic : str or None
+            ``euclidean`` or ``haversine``.  None uses the selection from
+            `set_heuristic`.
+        heap : str or None
+            Priority queue implementation to use.
+        heuristic_scale : float or None
+            Finite, nonnegative coefficient required for A*.
 
-            **destination** (:obj:`int`): External ID of the traced destination.
+        Returns
+        -------
+        None
+            The search arrays, skims and traced path are updated in place.
 
-            **early_exit** (:obj:`bool`): Stop after finalising the destination.
-
-            **a_star** (:obj:`bool`): Whether to use A* for this search.
-
-            **heuristic** (:obj:`str` or None): ``euclidean`` or ``haversine``.  None uses the selection from
-                :meth:`set_heuristic`.
-
-            **heap** (:obj:`str` or None): Priority queue implementation to use.
-
-            **heuristic_scale** (:obj:`float` or None): Finite, nonnegative coefficient required for A*.
-
-        :Returns:
-            ``None``. The search arrays, skims and traced path are updated in place.
-
-        :Raises:
-            **KeyError**: If an external node ID is not in the prepared graph.
-            **ValueError**: If required A* coordinates or the explicit scale are invalid.
+        Raises
+        ------
+        KeyError
+            If an external node ID is not in the prepared graph.
+        ValueError
+            If required A* coordinates or the explicit scale are invalid.
         """
         self._check_search_options(a_star, heuristic, heap, heuristic_scale)
         selected_heap = self._heap if heap is None else heap
@@ -254,15 +275,22 @@ class PathResults:
         A partial early-exit search is rerun when it has not finalised the requested destination, retaining its
         algorithm, heuristic, scale and heap.  A full search reuses its finalised state tree.
 
-        :Arguments:
-            **destination** (:obj:`int`): External ID of the new destination.
+        Parameters
+        ----------
+        destination : int
+            External ID of the new destination.
 
-        :Returns:
-            ``None``. ``path``, ``path_nodes`` and ``milepost`` are replaced for the requested destination.
+        Returns
+        -------
+        None
+            ``path``, ``path_nodes`` and ``milepost`` are replaced for the requested destination.
 
-        :Raises:
-            **RuntimeError**: If no search has been performed.
-            **KeyError**: If the destination is not in the prepared graph.
+        Raises
+        ------
+        RuntimeError
+            If no search has been performed.
+        KeyError
+            If the destination is not in the prepared graph.
         """
         index = self._mapping.graph_node(destination)
         results = self.search_results
@@ -308,7 +336,9 @@ class PathResults:
 
         Compact graph links are expanded in traversal order.
 
-        :Returns:
+        Returns
+        -------
+        tuple[np.ndarray, np.ndarray] or None
             A tuple of ``(link_ids, directions)`` arrays, with directions +1 or
             -1.  Returns ``None`` when no path is available, and two empty
             arrays for a path from a node to itself.
@@ -326,9 +356,11 @@ class PathResults:
         """
         Clear search results, paths, labels and skims in place.
 
-        :Returns:
-            ``None``. Allocated result buffers and their read-only views remain
-            valid, but contain their reset sentinel or infinity values.
+        Returns
+        -------
+        None
+            Allocated result buffers and their read-only views remain valid, but contain their reset sentinel
+            or infinity values.
         """
         self.search_results.reset()
         if self.skims is not None:
@@ -345,11 +377,15 @@ class PathResults:
     def set_heap(self, heap: str) -> None:
         """Select the priority queue implementation used for path computation.
 
-        :Arguments:
-            **heap** (:obj:`str`): Name returned by :meth:`get_heaps`.
+        Parameters
+        ----------
+        heap : str
+            Name returned by `get_heaps`.
 
-        :Returns:
-            ``None``. The selected heap is used by subsequent searches.
+        Returns
+        -------
+        None
+            The selected heap is used by subsequent searches.
         """
         if heap not in available_heaps():
             raise ValueError(f"heap must be one of {available_heaps()}")
@@ -358,19 +394,25 @@ class PathResults:
     def get_heaps(self) -> list[str]:
         """Return the available priority queue implementation names.
 
-        :Returns:
-            :obj:`list[str]`: Names accepted by :meth:`set_heap`.
+        Returns
+        -------
+        list[str]
+            Names accepted by `set_heap`.
         """
         return available_heaps()
 
     def set_heuristic(self, heuristic: str) -> None:
         """Select the heuristic used by A* path computation.
 
-        :Arguments:
-            **heuristic** (:obj:`str`): Name returned by :meth:`get_heuristics`.
+        Parameters
+        ----------
+        heuristic : str
+            Name returned by `get_heuristics`.
 
-        :Returns:
-            ``None``. The selected heuristic is used by subsequent A* searches.
+        Returns
+        -------
+        None
+            The selected heuristic is used by subsequent A* searches.
         """
         if heuristic not in HEURISTICS:
             raise ValueError(f"heuristic must be one of {list(HEURISTICS)}")
@@ -379,8 +421,10 @@ class PathResults:
     def get_heuristics(self) -> list[str]:
         """Return the available A* heuristic names.
 
-        :Returns:
-            :obj:`list[str]`: Names accepted by :meth:`set_heuristic`.
+        Returns
+        -------
+        list[str]
+            Names accepted by `set_heuristic`.
         """
         return list(HEURISTICS)
 

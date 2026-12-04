@@ -7,14 +7,14 @@ logger = logging.getLogger(__name__)
 class FareRule:
     """Transit Fare
 
-    * fare_id (:obj:`int`): Fare Id to which this rule applies
-    * fare (:obj:`str`): Name of the fare rule
-    * route (:obj:`str`): Route ID as in GTFS to which this fare rule applies
-    * route_id (:obj:`int`): Route ID as in network model to which this fare rule applies
-    * origin (:obj:`text`): Transit fare zone ID for origin
-    * destination (:obj:`text`): Transit fare zone ID for destination
-    * contains (:obj:`str`): As in GTFS
-    * agency_id (:obj:`int`): Agency ID as in the network model"""
+    * fare_id (`int`): Fare Id to which this rule applies
+    * fare (`str`): Name of the fare rule
+    * route (`str`): Route ID as in GTFS to which this fare rule applies
+    * route_id (`int`): Route ID as in network model to which this fare rule applies
+    * origin (`text`): Transit fare zone ID for origin
+    * destination (`text`): Transit fare zone ID for destination
+    * contains (`str`): As in GTFS
+    * agency_id (`int`): Agency ID as in the network model"""
 
     def __init__(self):
         self.fare = ""

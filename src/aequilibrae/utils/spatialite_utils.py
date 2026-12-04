@@ -114,6 +114,15 @@ def is_spatialite(conn):
 
 
 def set_known_spatialite_folder(spatialite_folder: os.PathLike | str):
+    """Tell AequilibraE where the SpatiaLite binaries are.
+
+    Adds the folder to ``PATH`` and, if it is not already set, points ``PROJ_LIB`` to it.
+
+    Parameters
+    ----------
+    spatialite_folder : str or os.PathLike
+        Folder holding the SpatiaLite binaries.
+    """
     directory = str(spatialite_folder)
     if directory not in os.environ["PATH"]:
         os.environ["PATH"] = directory + os.pathsep + os.environ["PATH"]
@@ -122,6 +131,12 @@ def set_known_spatialite_folder(spatialite_folder: os.PathLike | str):
 
 
 def ensure_spatialite_binaries() -> None:
+    """Make the SpatiaLite binaries available on Windows.
+
+    Downloads them into the folder in the ``AEQ_SPATIALITE_DIR`` environment variable (the system
+    temporary folder if it is not set) when they are missing, and registers that folder.
+    Does nothing on other platforms.
+    """
     if is_not_windows():
         return
 

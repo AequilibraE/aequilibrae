@@ -18,8 +18,10 @@ class DelaunayAnalysis:
     def __init__(self, project):
         """Start a Delaunay analysis
 
-        :Arguments:
-            **project** (:obj:`Project`): The Project to connect to
+        Parameters
+        ----------
+        project : Project
+            The Project to connect to
         """
 
         self.project = project
@@ -28,13 +30,14 @@ class DelaunayAnalysis:
     def create_network(self, source="zones", overwrite=False):
         """Creates a delaunay network based on the existing model
 
-        :Arguments:
-            **source** (:obj:`str`, *Optional*): Source of the centroids/zones. Either ``zones``
+        Parameters
+        ----------
+        source : str, optional
+            Source of the centroids/zones. Either ``zones``
             or ``network``. Default ``zones``
-
-            **overwrite path** (:obj:`bool`, *Optional*): Whether to should overwrite an
+        overwrite path : bool, optional
+            Whether to should overwrite an
             existing Delaunay Network. Default ``False``
-
         """
 
         if source not in ["zones", "network"]:

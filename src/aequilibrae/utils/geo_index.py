@@ -34,9 +34,12 @@ class GeoIndex:
     ) -> None:
         """Inserts a valid shapely geometry in the index
 
-        :Arguments:
-            **feature_id** (:obj:`int`): ID of the geometry being inserted
-            **geo** (:obj:`Shapely.geometry`): Any valid shapely geometry
+        Parameters
+        ----------
+        feature_id : int
+            ID of the geometry being inserted
+        geo : Shapely.geometry
+            Any valid shapely geometry
         """
         self.built = True
         if inside_qgis:
@@ -54,13 +57,17 @@ class GeoIndex:
     def nearest(self, geo: Union[Point, Polygon, LineString, MultiPoint, MultiPolygon], num_results) -> List[int]:
         """Finds nearest neighbor for a given geometry
 
-        :Arguments:
-            **geo** (:obj:`Shapely geometry`): Any valid shapely geometry
+        Parameters
+        ----------
+        geo : Shapely geometry
+            Any valid shapely geometry
+        num_results : int
+            A positive integer for the number of neighbors to return
 
-            **num_results** (:obj:`int`): A positive integer for the number of neighbors to return
-
-        :Returns:
-            **neighbors** (:obj:`List[int]`): List of IDs of the closest neighbors in the index
+        Returns
+        -------
+        neighbors : List[int]
+            List of IDs of the closest neighbors in the index
         """
         if inside_qgis:
             g = QgsGeometry()
