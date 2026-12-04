@@ -72,6 +72,7 @@ docs = [
   "jupytext",
   "nbclient",
   "ipykernel",
+  "ipywidgets",  # progress bars inside the example notebooks
   "matplotlib",
   "folium",
   "mapclassify",
