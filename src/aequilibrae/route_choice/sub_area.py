@@ -16,6 +16,35 @@ logger = logging.getLogger(__name__)
 
 
 class SubAreaAnalysis:
+    """
+    Construct a sub-area matrix from a provided sub-area GeoDataFrame using route choice.
+
+    This class aims to provide a semi-automated method for constructing the sub-area matrix.
+    The user should provide a graph, demand matrix, and a GeoDataFrame whose geometry
+    union represents the desired sub-area. Perform a route choice assignment, then call the
+    ``post_process`` method to obtain a sub-area matrix.
+
+    Check how to run sub-area analysis [here](../examples/route_choice/subarea_analysis.ipynb).
+
+    Parameters
+    ----------
+    graph : Graph
+        Graph object.
+    subarea : gpd.GeoDataFrame
+        A GeoPandas GeoDataFrame whose geometry union
+        represents the sub-area.
+    demand : Union[AequilibraeMatrix, AequilibraeSparseMatrix]
+        The demand matrix to
+        provide to the route choice assignment.
+    project
+        Required project supplying the source network links and nodes and owning route choice results.
+
+    Raises
+    ------
+    ValueError
+        If no project is supplied.
+    """
+
     def __init__(
         self,
         graph: Graph,
@@ -23,34 +52,6 @@ class SubAreaAnalysis:
         demand: Union[AequilibraeMatrix, AequilibraeSparseMatrix],
         project=None,
     ):
-        """
-        Construct a sub-area matrix from a provided sub-area GeoDataFrame using route choice.
-
-        This class aims to provide a semi-automated method for constructing the sub-area matrix.
-        The user should provide a graph, demand matrix, and a GeoDataFrame whose geometry
-        union represents the desired sub-area. Perform a route choice assignment, then call the
-        ``post_process`` method to obtain a sub-area matrix.
-
-        Check how to run sub-area analysis [here](../examples/route_choice/subarea_analysis.ipynb).
-
-        Parameters
-        ----------
-        project
-            Required project supplying the source network links and nodes and owning route choice results.
-        graph : Graph
-            Graph object.
-        subarea : gpd.GeoDataFrame
-            A GeoPandas GeoDataFrame whose geometry union
-            represents the sub-area.
-        demand : Union[AequilibraeMatrix, AequilibraeSparseMatrix]
-            The demand matrix to
-            provide to the route choice assignment.
-
-        Raises
-        ------
-        ValueError
-            If no project is supplied.
-        """
         if project is None:
             raise ValueError("An explicit project is required")
         if not isinstance(graph, Graph):

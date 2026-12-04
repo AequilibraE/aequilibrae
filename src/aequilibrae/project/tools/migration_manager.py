@@ -142,8 +142,8 @@ class Migration:
 
 
 class MigrationManager:
-    r"""
-    Small utility class to manage, validate, and apply a set of ``Migration``\s.
+    """
+    Small utility class to manage, validate, and apply a set of ``Migration`` objects.
 
     Parameters
     ----------

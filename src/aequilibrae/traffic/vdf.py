@@ -49,9 +49,35 @@ DEFAULT_PRESET_SPECS = {
 
 
 class VDF:
-    """Volume-Delay function that describes the total travel time across a link for a based on its
-    free flow travel time and capacity for a given volume of traffic. Supports multiplicative and
-    additive delays, and returns the absolute congested time rather than a delay or factor***
+    """Volume-Delay function (VDF).
+
+    Describes the total travel time across a link for a based on its free flow travel time and
+    capacity for a given volume of traffic. Supports multiplicative and additive delays, and
+    returns the absolute congested time rather than a delay or factor.
+
+    Parameters
+    ----------
+    name : str
+        the name of this VDF.
+    function : Callable | str
+        the function computing travel time given
+        volume, capacity and free flow travel time, as well as the parameters in spec.
+        Can be passed directly as a callable, or as a string expression to be interpreted by
+        NumExpr.
+    spec : dict
+        mapping of parameter names to values used by function (and
+        derivative, if applicable) when computing travel time.
+    derivative : Callable | str, optional
+        the derivative of function with
+        respect to volume. Can be passed directly as a callable, or as a string expression
+        that will be converted into a callable via NumExpr. Defaults to None, in which case
+        the derivative is instead approximated with a finite difference method.
+
+    Raises
+    ------
+    ValueError
+        if function or derivative is passed as a string that cannot be
+        converted into a callable.
 
     Examples
     --------
@@ -70,30 +96,6 @@ class VDF:
     ):
         """Creates a Volume Delay Function (VDF) that describes the total travel time across a
         link for a based on its free flow travel time and capacity for a given volume of traffic.
-
-        Parameters
-        ----------
-        name : str
-            the name of this VDF.
-        function : Callable | str
-            the function computing travel time given
-            volume, capacity and free flow travel time, as well as the parameters in spec.
-            Can be passed directly as a callable, or as a string expression to be interpreted by
-            NumExpr.
-        spec : dict
-            mapping of parameter names to values used by function (and
-            derivative, if applicable) when computing travel time.
-        derivative : Callable | str, optional
-            the derivative of function with
-            respect to volume. Can be passed directly as a callable, or as a string expression
-            that will be converted into a callable via NumExpr. Defaults to None, in which case
-            the derivative is instead approximated with a finite difference method.
-
-        Raises
-        ------
-        ValueError
-            if function or derivative is passed as a string that cannot be
-            converted into a callable.
         """
         if isinstance(function, str):
             function: Callable = self.convert_str_function_into_function(function)
@@ -411,10 +413,15 @@ def load_from_parameters(
 
 # Built-in VDF objects are shared so callers can import the one they need directly.
 bpr = VDF("bpr", _bpr, DEFAULT_PRESET_SPECS["bpr"], _delta_bpr)
+"""Bureau of Public Roads (BPR) volume-delay function."""
 bpr2 = VDF("bpr2", _bpr2, DEFAULT_PRESET_SPECS["bpr2"], _delta_bpr2)
+"""Modified BPR volume-delay function with an enhanced over-capacity penalty."""
 conical = VDF("conical", _conical, DEFAULT_PRESET_SPECS["conical"], _delta_conical)
+"""Conical volume-delay function (Spiess, 1990)."""
 inrets = VDF("inrets", _inrets, DEFAULT_PRESET_SPECS["inrets"], _delta_inrets)
+"""INRETS volume-delay function, for urban arterials."""
 akcelik = VDF("akcelik", _akcelik, DEFAULT_PRESET_SPECS["akcelik"], _delta_akcelik)
+"""Akcelik volume-delay function, for signalised intersections."""
 
 __all__ = ["akcelik", "bpr", "bpr2", "builtin_vdfs", "conical", "inrets"]
 _BUILTIN_VDFS = {
@@ -427,4 +434,11 @@ _BUILTIN_VDFS = {
 
 
 def builtin_vdfs() -> dict[str, VDF]:
+    """Return a copy of the mapping from names to the built-in VDFs.
+
+    Returns
+    -------
+    dict[str, VDF]
+        The `bpr`, `bpr2`, `conical`, `inrets` and `akcelik` VDFs by name.
+    """
     return _BUILTIN_VDFS.copy()

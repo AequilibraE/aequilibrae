@@ -17,6 +17,15 @@ logger = logging.getLogger(__name__)
 
 class NetworkSkimming(WorkerThread):
     """
+    Compute skim matrices between the centroids of a graph.
+
+    Parameters
+    ----------
+    graph : Graph
+        Prepared graph with the cost and skimming fields.
+    project : Project, optional
+        Project that owns the results.
+
     Examples
     --------
     ```python

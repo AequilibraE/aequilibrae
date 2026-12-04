@@ -43,7 +43,7 @@ class TrafficAssignment(AssignmentBase):
     Classes share the network reporting mapping, but build their own graph mappings.
     Each class owns its costs, demand, skims, and output buffers.
 
-    For a comprehensive example on use, see the Use examples page.
+    For a comprehensive example on use, see the [examples](../examples/index.qmd).
 
     Examples
     --------

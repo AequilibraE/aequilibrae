@@ -12,6 +12,8 @@ logger = logging.getLogger(__name__)
 
 
 class TransitAssignment(AssignmentBase):
+    """Transit assignment with optimal strategies (hyperpaths)."""
+
     all_algorithms = ["optimal-strategies", "os"]
 
     def __init__(self, *args, project=None, **kwargs):

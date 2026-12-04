@@ -43,5 +43,12 @@ def create_example(path: os.PathLike | str, from_model="sioux_falls") -> Project
 
 
 def list_examples() -> List[str]:
+    """List the example models that [](`~aequilibrae.examples.create_example`) can copy.
+
+    Returns
+    -------
+    list[str]
+        Names of the example models.
+    """
     pth = Path(__file__).parent.parent / "reference_files"
     return [str(x.stem) for x in pth.glob("*.zip")]

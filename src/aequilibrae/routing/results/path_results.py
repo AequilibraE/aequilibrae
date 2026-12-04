@@ -19,6 +19,38 @@ class PathResults:
     obtain physical link IDs and directions, expanding any contracted chains.
     ``path_nodes`` and ``milepost`` describe the retained graph nodes on the path.
 
+    Parameters
+    ----------
+    graph : Graph
+        Prepared graph with a cost field.
+    origin : int
+        External ID of the path origin.
+    destination : int
+        External ID of the initial destination.
+    early_exit : bool
+        Stop after finalising the destination.
+    a_star : bool
+        Whether to use A* for this search.
+    heuristic : str or None
+        ``euclidean`` (default) or ``haversine``.
+    heap : str or None
+        Priority queue implementation to use.
+    coordinates : pandas.DataFrame, optional
+        Planar ``x`` and ``y`` columns for Euclidean A*,
+        or ``lon`` and ``lat`` columns in degrees for Haversine A*, indexed by external node ID.
+        Required for either A* heuristic. Coordinates are not retained by the graph.
+    heuristic_scale : float or None
+        Explicit nonnegative, finite coefficient required for
+        A*. Converts coordinate distance into cost units. A value above a consistent bound can give non-shortest
+        paths. Use ``estimate_heuristic_scale`` to calculate a conservative coefficient.
+
+    Raises
+    ------
+    KeyError
+        If an external node ID is not in the graph.
+    ValueError
+        If required A* coordinates or the explicit scale are invalid.
+
     Examples
     --------
     ```python
@@ -49,38 +81,6 @@ class PathResults:
     ) -> None:
         """
         Prepare graph data and compute the initial path.
-
-        Parameters
-        ----------
-        graph : Graph
-            Prepared graph with a cost field.
-        origin : int
-            External ID of the path origin.
-        destination : int
-            External ID of the initial destination.
-        early_exit : bool
-            Stop after finalising the destination.
-        a_star : bool
-            Whether to use A* for this search.
-        heuristic : str or None
-            ``euclidean`` (default) or ``haversine``.
-        heap : str or None
-            Priority queue implementation to use.
-        coordinates : pandas.DataFrame, optional
-            Planar ``x`` and ``y`` columns for Euclidean A*,
-            or ``lon`` and ``lat`` columns in degrees for Haversine A*, indexed by external node ID.
-            Required for either A* heuristic. Coordinates are not retained by the graph.
-        heuristic_scale : float or None
-            Explicit nonnegative, finite coefficient required for
-            A*. Converts coordinate distance into cost units. A value above a consistent bound can give non-shortest
-            paths. Use ``estimate_heuristic_scale`` to calculate a conservative coefficient.
-
-        Raises
-        ------
-        KeyError
-            If an external node ID is not in the graph.
-        ValueError
-            If required A* coordinates or the explicit scale are invalid.
         """
         self._check_search_options(a_star, heuristic, heap, heuristic_scale)
         self._heap = "4ary"

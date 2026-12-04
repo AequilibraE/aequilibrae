@@ -33,6 +33,16 @@ logger = logging.getLogger(__name__)
 class Project:
     """AequilibraE project class
 
+    Parameters
+    ----------
+    project_path
+        Full path to the project data folder.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the project database does not exist.
+
     Examples
     --------
     Create Project
@@ -56,18 +66,7 @@ class Project:
     """
 
     def __init__(self, project_path: os.PathLike | str) -> None:
-        """Load a ready-to-use project from disk.
-
-        Parameters
-        ----------
-        project_path
-            Full path to the project data folder.
-
-        Raises
-        ------
-        FileNotFoundError
-            If the project database does not exist.
-        """
+        """Load a ready-to-use project from disk."""
         base_path = Path(project_path)
         file_name = base_path / "project_database.sqlite"
 

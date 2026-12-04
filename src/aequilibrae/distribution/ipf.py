@@ -14,6 +14,33 @@ from aequilibrae.utils.core_setter import resolve_cores
 class Ipf:
     """Iterative proportional fitting procedure
 
+    Parameters
+    ----------
+    project
+        Optional project supplying default parameters and owning saved results. If omitted,
+        library defaults are used and `save_to_project` requires an explicit project.
+    matrix : AequilibraeMatrix
+        Seed Matrix
+    vectors : pd.DataFrame
+        Dataframe with the vectors to be used for the IPF
+    row_field : str
+        Field name that contains the data for the row totals
+    column_field : str
+        Field name that contains the data for the column totals
+    parameters : str, optional
+        Convergence parameters. Defaults to those in the parameter file
+    nan_as_zero : bool, optional
+        If Nan values should be treated as zero. Defaults to ``True``
+
+    Attributes
+    ----------
+    output : AequilibraeMatrix
+        Result Matrix
+    report : list
+        Iteration and convergence report
+    error : str
+        Error description
+
     Examples
     --------
     ```python
@@ -52,33 +79,6 @@ class Ipf:
     def __init__(self, project=None, **kwargs):
         """
         Instantiates the IPF problem
-
-        Parameters
-        ----------
-        project
-            Optional project supplying default parameters and owning saved results. If omitted,
-            library defaults are used and `save_to_project` requires an explicit project.
-        matrix : AequilibraeMatrix
-            Seed Matrix
-        vectors : pd.DataFrame
-            Dataframe with the vectors to be used for the IPF
-        row_field : str
-            Field name that contains the data for the row totals
-        column_field : str
-            Field name that contains the data for the column totals
-        parameters : str, optional
-            Convergence parameters. Defaults to those in the parameter file
-        nan_as_zero : bool, optional
-            If Nan values should be treated as zero. Defaults to ``True``
-
-        Attributes
-        ----------
-        output : AequilibraeMatrix
-            Result Matrix
-        report : list
-            Iteration and convergence report
-        error : str
-            Error description
         """
         self.project = project
         self.cpus = 0

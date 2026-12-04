@@ -23,6 +23,36 @@ class GravityApplication:
 
     Vectors are a pandas DataFrame.
 
+    Parameters
+    ----------
+    model : SyntheticGravityModel
+        Synthetic gravity model to apply
+    impedance : AequilibraeMatrix
+        Impedance matrix to be used
+    vectors : pd.DataFrame
+        Dataframe with data for row and column totals
+    row_field : str
+        Field name that contains the data for the row totals
+    column_field : str
+        Field name that contains the data for the column totals
+    project : Project, optional
+        The Project supplying parameters and result ownership.
+    core_name : str, optional
+        Name for the output matrix core. Defaults to "gravity"
+    parameters : str, optional
+        Convergence parameters. Defaults to those in the parameter file
+    nan_as_zero : bool, optional
+        If NaN values should be treated as zero. Defaults to ``True``
+
+    Attributes
+    ----------
+    output : AequilibraeMatrix
+        Result Matrix
+    report : list
+        Iteration and convergence report
+    error : str
+        Error description
+
     Examples
     --------
     ```python
@@ -82,36 +112,6 @@ class GravityApplication:
     def __init__(self, project=None, **kwargs):
         """
         Instantiates the IPF problem
-
-        Parameters
-        ----------
-        model : SyntheticGravityModel
-            Synthetic gravity model to apply
-        impedance : AequilibraeMatrix
-            Impedance matrix to be used
-        vectors : pd.DataFrame
-            Dataframe with data for row and column totals
-        row_field : str
-            Field name that contains the data for the row totals
-        column_field : str
-            Field name that contains the data for the column totals
-        project : Project, optional
-            The Project supplying parameters and result ownership.
-        core_name : str, optional
-            Name for the output matrix core. Defaults to "gravity"
-        parameters : str, optional
-            Convergence parameters. Defaults to those in the parameter file
-        nan_as_zero : bool, optional
-            If NaN values should be treated as zero. Defaults to ``True``
-
-        Attributes
-        ----------
-        output : AequilibraeMatrix
-            Result Matrix
-        report : list
-            Iteration and convergence report
-        error : str
-            Error description
         """
 
         self.project = project

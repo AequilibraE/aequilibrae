@@ -21,6 +21,17 @@ logger = logging.getLogger(__name__)
 
 
 class NetworkSimplifier(WorkerThread):
+    """
+    Simplify a project's network by merging links.
+
+    The project database is altered in place, so make a backup before simplifying.
+
+    Parameters
+    ----------
+    project : Project
+        Project whose network is simplified. Required.
+    """
+
     signal = SIGNAL(object)
 
     def __init__(self, project: Optional["Project"] = None) -> None:

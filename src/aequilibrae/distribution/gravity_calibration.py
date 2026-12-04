@@ -21,6 +21,31 @@ class GravityCalibration:
 
     Available deterrence function forms are: 'EXPO', 'POWER' or 'GAMMA'.
 
+    Parameters
+    ----------
+    matrix : AequilibraeMatrix
+        Seed/base trip matrix
+    impedance : AequilibraeMatrix
+        Impedance matrix to be used
+    function : str
+        Function name to be calibrated. "EXPO" or "POWER"
+    project : Project, optional
+        The Project to connect to.
+        Defaults to no project ownership
+    parameters : str, optional
+        Convergence parameters. Defaults to those in the parameter file
+    nan_as_zero : bool, optional
+        If Nan values should be treated as zero. Defaults to ``True``
+
+    Attributes
+    ----------
+    model : SyntheticGravityModel
+        Calibrated model
+    report : list
+        Iteration and convergence report
+    error : str
+        Error description
+
     Examples
     --------
     ```python
@@ -53,31 +78,6 @@ class GravityCalibration:
     def __init__(self, project=None, **kwargs):
         """
         Instantiates the Gravity calibration problem
-
-        Parameters
-        ----------
-        matrix : AequilibraeMatrix
-            Seed/base trip matrix
-        impedance : AequilibraeMatrix
-            Impedance matrix to be used
-        function : str
-            Function name to be calibrated. "EXPO" or "POWER"
-        project : Project, optional
-            The Project to connect to.
-            Defaults to no project ownership
-        parameters : str, optional
-            Convergence parameters. Defaults to those in the parameter file
-        nan_as_zero : bool, optional
-            If Nan values should be treated as zero. Defaults to ``True``
-
-        Attributes
-        ----------
-        model : SyntheticGravityModel
-            Calibrated model
-        report : list
-            Iteration and convergence report
-        error : str
-            Error description
         """
 
         self.project = project

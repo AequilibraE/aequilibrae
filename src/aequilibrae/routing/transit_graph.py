@@ -1158,6 +1158,8 @@ class _GraphBase(ABC):  # noqa: B024
 
 
 class TransitGraph(_GraphBase):
+    """Transit graph used for hyperpath route computation and transit assignment."""
+
     def __init__(
         self,
         network: pd.DataFrame,

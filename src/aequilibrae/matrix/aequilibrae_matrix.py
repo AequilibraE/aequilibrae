@@ -825,6 +825,16 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
     Matrix and index names must be non-empty strings, not paths. They cannot be
     ``"."`` or ``".."``, or contain a slash, backslash or null character.
 
+    Parameters
+    ----------
+    index : array-like
+        One-dimensional sequence of unique integer
+        zone IDs from ``0`` to ``2**64 - 1`` in row and column
+        order.
+    index_name : str, optional
+        Name of the zone
+        mapping. Defaults to ``"main_index"``.
+
     Examples
     --------
     ```python
@@ -850,16 +860,6 @@ class AequilibraeMatrix(_Matrix[np.ndarray]):
     ) -> None:
         """
         Create an empty in-memory collection with a shared zone index.
-
-        Parameters
-        ----------
-        index : array-like
-            One-dimensional sequence of unique integer
-            zone IDs from ``0`` to ``2**64 - 1`` in row and column
-            order.
-        index_name : str, optional
-            Name of the zone
-            mapping. Defaults to ``"main_index"``.
         """
         self._matrices: dict[str, np.ndarray] = {}
         self._metadata: dict[str, Any] = {}
@@ -1149,6 +1149,15 @@ class AequilibraeSparseMatrix(_Matrix[SparseArray]):
 
     Matrix and index names follow the same rules as [](`~aequilibrae.matrix.AequilibraeMatrix`).
 
+    Parameters
+    ----------
+    index : array-like
+        Unique integer zone IDs from ``0`` to
+        ``2**64 - 1`` in row and column order.
+    index_name : str, optional
+        Name of the zone mapping.
+        Defaults to ``"main_index"``.
+
     Examples
     --------
     ```python
@@ -1166,15 +1175,6 @@ class AequilibraeSparseMatrix(_Matrix[SparseArray]):
     def __init__(self, index: ArrayLike, index_name: str = "main_index") -> None:
         """
         Create an empty sparse collection with a shared zone index.
-
-        Parameters
-        ----------
-        index : array-like
-            Unique integer zone IDs from ``0`` to
-            ``2**64 - 1`` in row and column order.
-        index_name : str, optional
-            Name of the zone mapping.
-            Defaults to ``"main_index"``.
         """
         self._matrices: dict[str, SparseArray] = {}
         self._metadata: dict[str, Any] = {}
@@ -1342,6 +1342,31 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
     calculations. Keep the store open while using it. Using a ``with`` block
     is recommended. Delete a matrix before changing its storage type.
 
+    Parameters
+    ----------
+    path : str or os.PathLike
+        OMX file to open or
+        create.
+    index : array-like, optional
+        One-dimensional sequence of
+        unique integer zone IDs from ``0`` to ``2**64 - 1`` in row and
+        column order. Its length must match the size of any existing
+        matrices. You must use a writable mode when providing an
+        index. If omitted, the mapping named by ``index_name`` is read
+        without changing it.
+    index_name : str, optional
+        Zone mapping to read or
+        write. Defaults to ``"main_index"``.  Must be a non-empty name,
+        not a path.
+    mode : str, optional
+        ``"r"`` for read-only access,
+        ``"r+"`` to update an existing file, ``"x"`` or ``"w-"`` to
+        create a new file, ``"w"`` to replace or create a file, or
+        ``"a"`` to update or create a file. Defaults to ``"r"``.
+    kwargs
+        Additional keyword arguments passed to
+        ``openmatrix.open_file``.
+
     Examples
     --------
     ```python
@@ -1373,31 +1398,6 @@ class MatrixStore(_Matrix[np.ndarray | SparseArray]):
     ) -> None:
         """
         Open or create an OMX-backed matrix collection.
-
-        Parameters
-        ----------
-        path : str or os.PathLike
-            OMX file to open or
-            create.
-        index : array-like, optional
-            One-dimensional sequence of
-            unique integer zone IDs from ``0`` to ``2**64 - 1`` in row and
-            column order. Its length must match the size of any existing
-            matrices. You must use a writable mode when providing an
-            index. If omitted, the mapping named by ``index_name`` is read
-            without changing it.
-        index_name : str, optional
-            Zone mapping to read or
-            write. Defaults to ``"main_index"``.  Must be a non-empty name,
-            not a path.
-        mode : str, optional
-            ``"r"`` for read-only access,
-            ``"r+"`` to update an existing file, ``"x"`` or ``"w-"`` to
-            create a new file, ``"w"`` to replace or create a file, or
-            ``"a"`` to update or create a file. Defaults to ``"r"``.
-        kwargs
-            Additional keyword arguments passed to
-            ``openmatrix.open_file``.
         """
         _validate_name(index_name, "index")
         if mode == "r" and index is not None:

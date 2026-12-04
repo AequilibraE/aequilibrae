@@ -22,6 +22,8 @@ logger = logging.getLogger(__name__)
 
 
 class RouteChoice:
+    """Route choice set generation and assignment of demand to the generated choice sets."""
+
     all_algorithms = ["bfsle", "lp", "link-penalisation", "link-penalization"]
 
     default_parameters = {
