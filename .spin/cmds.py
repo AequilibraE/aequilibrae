@@ -10,7 +10,9 @@ from spin import util
 from spin.cmds import meson
 
 
-@util.extend_command(meson.test, doc="Run the doctests in the package and the documentation pages.", remove_args=("tests",))
+@util.extend_command(
+    meson.test, doc="Run the doctests in the package and the documentation pages.", remove_args=("tests",)
+)
 def doctest(*, parent_callback, pytest_args, **kwargs):
     """Use the same doctest targets and exclusions as the documentation workflow."""
     args = (
