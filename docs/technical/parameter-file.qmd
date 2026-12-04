@@ -1,0 +1,129 @@
+---
+title: "Parameters YAML file"
+description: "The parameters file holds the default values for procedures, imports and system settings."
+---
+
+The parameter file holds the parameters information for a certain portion of the software.
+
+## Run {#parameters_run}
+
+The run section of the parameter file defines the default keyword arguments for the callable objects in the
+[run module](run-module.qmd). Each subsection names a callable symbol within the `run/__init__.py` module, if the
+symbol does not exist a `RuntimeError` will be raised when `project.run` is accessed. The arguments are applied via
+`functools.partial` and replace the objects within the module.
+
+![Run example](images/parameters_run_example.png){fig-alt="Run example" fig-align="center" width="80%"}
+
+This can be used to define model entry points or functions that should be stored adjacent to the model itself.
+
+## Assignment {#parameters_assignment}
+
+The assignment section of the parameter file is the smallest one, and it contains only the convergence criteria for
+assignment in terms of the maximum number of iterations and target Relative Gap.
+
+![Assignment example](images/parameters_assignment_example.png){fig-alt="Assignment example" fig-align="center" width="80%"}
+
+Although these parameters are required to exist in the parameters file, one can override them during the assignment,
+as detailed in [convergence criteria](assignment-procedure.qmd#convergence-criteria).
+
+## Distribution {#parameters_distribution}
+
+The distribution section of the parameter file is also fairly short, as it contains only the parameters for number of
+maximum iterations, convergence level and maximum trip length to be applied in Iterative Proportional Fitting and
+synthetic gravity models, as shown below.
+
+![Distribution example](images/parameters_distribution_example.png){fig-alt="Distribution example" fig-align="center" width="80%"}
+
+## Network {#parameters_network}
+
+There are four groups of parameters under the network section: *links*, *nodes*, *OSM*, and *GMNS*. The first are
+basically responsible for the design of the network to be created in case a new project/network is to bre created from
+scratch, and for now each one of these groups contains only a single group of parameters called *fields*.
+
+### Link fields
+
+The section for link fields are divided into *one-way* fields and *two-way* fields, where the two-way fields will be
+created by appending *_ab* and *_ba* to the end of each field's name.
+
+There are 5 fields which cannot be changed, as they are mandatory fields for an AequilibraE network, and they are
+**link_id**, **a_node**, **b_node**, **direction**, **distance** and **modes**. The field **geometry** is also
+default, but it is not listed in the parameter file due to its distinct nature.
+
+The list of fields required in the network are enumerated as an array under either *one-way* or *two-way* in the
+parameter file, and each field is a dictionary/hash that has the field's name as the only key and under which there is
+a field for *description* and a field for *data type*. The data types available are those that exist within the
+[SQLite specification](https://www.sqlite.org/datatype3.html). We recommend limiting yourself to the use of
+**integer**, **numeric** and **varchar**.
+
+![Link example](images/parameters_links_example.png){fig-alt="Link example" fig-align="center" width="80%"}
+
+::: {.callout-note}
+The OSM/Overture importers (`project.tables.importer.osm()` and `project.tables.importer.overture()`) do not use the
+link-field parameter specification to decide which tags to read. They parse OSM/Overture tags internally and store any
+attribute that does not map to a real table column in the `other_attributes` JSON column. Directional handling is also
+built in: `maxspeed` is applied to both directions, while a total `lanes` count for a two-way link is split across
+directions (the remainder of an odd count going to the AB direction). See
+[importing from OpenStreetMap](network-import.qmd#importing_from_osm) for details.
+:::
+
+### Node fields
+
+The specification for node fields is similar to the one for link fields, with the key difference that it does not make
+sense to have fields for one or two directions.
+
+### GMNS
+
+The **GMNS** group of parameters has four specifications: **critical_dist**, **link**, **node**, and
+**use_definition**.
+
+![GMNS parameter group](images/parameter_yaml_files_gmns.png){fig-alt="GMNS parameter group" fig-align="center"}
+
+**critical_dist** is a numeric threshold for the distance.
+
+Under the keys **links**, **nodes**, and **use_definition** there are the fields *equivalency* and *fields*. They
+represent the equivalency between GMNS and AequilibraE data fields and data types for each field.
+
+## System {#parameters_system}
+
+The system section of the parameters file holds information on the number of threads used in multi-threaded
+processes, logging and temp folders and whether we should be saving information to a log file at all, as exemplified
+below.
+
+![System example](images/parameters_system_example.png){fig-alt="System example" fig-align="center" width="80%"}
+
+The number of CPUs have a special behaviour defined, as follows:
+
+* **cpus<0** : The system will use the total number logical processors **MINUS** the absolute value of **cpus**
+
+* **cpus=0** : The system will use the total number logical processors available
+
+* **cpus>0** : The system will use exactly **cpus** for computation, limited to the total number logical processors
+  available
+
+A few of these parameters, however, are targeted at its QGIS plugin, which is the case of the *driving side* and
+*default_directory* parameters.
+
+## Open Street Maps {#parameters_osm}
+
+The OSM section of the parameter file configures the Overpass download used by `project.tables.importer.osm()`. It is
+relevant only when one plans to download a substantial amount of data from an Overpass API, in which case it is
+recommended to deploy a local Overpass server and point `overpass_endpoint` at it.
+
+The available settings are:
+
+* `max_query_area_size`: largest Overpass query part in square metres (default 100,000,000, or 100 km²). Larger and
+  disconnected boundaries are split without changing their requested coverage;
+* `overpass_endpoint`: base URL of the Overpass API to query;
+* `nominatim_endpoint`: base URL of the Nominatim server used to resolve `place_name` lookups;
+* `accept_language`: language tag requested for tag values such as names;
+* `timeout`: how long (in seconds) to wait for an Overpass response before giving up;
+* `overpass_rate_limit`: whether osmnx should respect the server's rate-limit status (default `true`). Set to `false`
+  for a self-hosted Overpass server: those report an unlimited rate limit in a format that makes osmnx wait forever
+  for a slot that is already free.
+
+Endpoint, language, timeout and rate-limit values are applied through `osmnx.settings` at import time. AequilibraE
+subdivides large query areas before passing them to `osmnx` and merges the resulting graphs before import.
+
+::: {.ae-related title="See also"}
+- [](`aequilibrae.project.Parameters`)
+:::
