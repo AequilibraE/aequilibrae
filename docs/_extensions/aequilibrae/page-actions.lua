@@ -4,7 +4,7 @@
 local function text(value) return value and pandoc.utils.stringify(value) or "" end
 
 local function escape(s)
-  return (s:gsub("[^%w%-_.~]", function(c) return string.format("%%%02X", c:byte()) end))
+  return (s:gsub("[^0-9A-Za-z%-_.~]", function(c) return string.format("%%%02X", c:byte()) end))
 end
 
 function Pandoc(doc)
@@ -13,6 +13,10 @@ function Pandoc(doc)
 
   local root = (quarto.project.directory or ""):gsub("\\", "/")
   local path = quarto.doc.input_file:gsub("\\", "/"):sub(#root + 2)
+  -- An example notebook is generated from the plot_<name>.py script next to it
+  local script = quarto.doc.input_file:gsub("([^/\\]+)%.ipynb$", "plot_%1.py")
+  local f = io.open(script)
+  if f then f:close(); path = path:gsub("([^/]+)%.ipynb$", "plot_%1.py") end
   local repo = "https://github.com/" .. text(src.repo)
   local dir = text(src.root)
   if dir ~= "" then path = dir .. "/" .. path end

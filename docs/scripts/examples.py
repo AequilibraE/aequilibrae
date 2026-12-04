@@ -5,10 +5,11 @@ Usage, from the repository root (with AequilibraE importable):
     python docs/scripts/examples.py [--jobs N] [PATH ...]
 
 PATH is an example script or a folder of them under docs/python/examples (default: all of them).
-Each plot_<name>.py becomes <name>.ipynb and <name>.png next to it. Quarto renders the executed notebooks as they are.
+Each plot_<name>.py becomes <name>.ipynb and <name>.jpg next to it. Quarto renders the executed notebooks as they are.
 (A notebook cannot share its file name with a script: Quarto would take it for an intermediate file and skip it.)
 
-Thumbnail: the figure number N given by a `# thumbnail: N` comment in the script (1 is the first image output),
+Thumbnail: docs/python/images/examples/<name>.jpg when it exists (for examples whose output is a map or a table),
+else the figure number N given by a `# thumbnail: N` comment in the script (1 is the first image output),
 else the first image output, else the default icon of the example's module.
 """
 
@@ -29,6 +30,7 @@ from PIL import Image
 
 DOCS = Path(__file__).resolve().parent.parent
 EXAMPLES = DOCS / "python" / "examples"
+CURATED = DOCS / "python" / "images" / "examples"
 CELL_TIMEOUT = 1200  # seconds; the slowest cells download and process whole transit feeds
 
 ICONS = {
@@ -80,12 +82,17 @@ def thumbnail(nb, script: Path):
         if o.get("output_type") in ("display_data", "execute_result") and "image/png" in o.get("data", {})
     ]
     marked = [m.group(1) for c in nb.cells if c.cell_type == "code" for m in re.finditer(r"^# thumbnail: (\d+)", c.source, re.M)]
-    if not images:
+    curated = CURATED / notebook_path(script).with_suffix(".jpg").name
+    if curated.exists():
+        img = Image.open(curated)
+    elif images:
+        data = images[min(int(marked[0]) if marked else 1, len(images)) - 1]
+        img = Image.open(io.BytesIO(base64.b64decode(data))).convert("RGBA")
+        img = Image.alpha_composite(Image.new("RGBA", img.size, "white"), img)
+    else:
         return False
-    data = images[min(int(marked[0]) if marked else 1, len(images)) - 1]
-    img = Image.open(io.BytesIO(base64.b64decode(data)))
     img.thumbnail((800, 800))
-    img.save(notebook_path(script).with_suffix(".png"))
+    img.convert("RGB").save(notebook_path(script).with_suffix(".jpg"), quality=85)
     return True
 
 
@@ -109,9 +116,9 @@ def run(script: Path):
         message = re.sub(r"\x1b\[[0-9;]*m", "", str(e))
         return script.name, time.time() - start, (message.strip().splitlines() or [repr(e)])[-1]
     category = re.search(r"categories: \[(.*)\]", nb.cells[0].source).group(1)
-    png = ipynb.with_suffix(".png")
-    png.unlink(missing_ok=True)
-    image = png.name if thumbnail(nb, script) else f"../../../assets/icons/{ICONS[category]}.svg"
+    jpg = ipynb.with_suffix(".jpg")
+    jpg.unlink(missing_ok=True)
+    image = jpg.name if thumbnail(nb, script) else f"../../../assets/icons/{ICONS[category]}.svg"
     front_matter_add(nb, image=image, resources=[script.name, ipynb.name])
     nbformat.write(nb, ipynb)
     return script.name, time.time() - start, None
