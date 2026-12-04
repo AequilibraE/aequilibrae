@@ -81,7 +81,8 @@ def thumbnail(nb, script: Path):
         for o in c.outputs
         if o.get("output_type") in ("display_data", "execute_result") and "image/png" in o.get("data", {})
     ]
-    marked = [m.group(1) for c in nb.cells if c.cell_type == "code" for m in re.finditer(r"^# thumbnail: (\d+)", c.source, re.M)]
+    code = [c.source for c in nb.cells if c.cell_type == "code"]
+    marked = [m.group(1) for source in code for m in re.finditer(r"^# thumbnail: (\d+)", source, re.M)]
     curated = CURATED / notebook_path(script).with_suffix(".jpg").name
     if curated.exists():
         img = Image.open(curated)
@@ -104,9 +105,15 @@ def run(script: Path):
     nb = convert(script)
     ipynb = notebook_path(script)
     try:
-        NotebookClient(
-            nb, timeout=CELL_TIMEOUT, kernel_name="python3", resources={"metadata": {"path": str(script.parent)}}
-        ).execute()
+        resources = {"metadata": {"path": str(script.parent)}}
+        for attempt in range(2):
+            try:
+                NotebookClient(nb, timeout=CELL_TIMEOUT, kernel_name="python3", resources=resources).execute()
+                break
+            except RuntimeError as e:
+                # Kernels started in parallel can race for a port, and that kernel never starts: start one more
+                if attempt or "Kernel didn't respond" not in str(e):
+                    raise
         # A failing display (for example a map that cannot be serialised) is an error output, not an exception
         errors = [o for c in nb.cells if c.cell_type == "code" for o in c.outputs if o.output_type == "error"]
         if errors:
