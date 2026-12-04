@@ -1,0 +1,85 @@
+---
+title: Documentation
+description: How AequilibraE's documentation is organised, written, built and previewed.
+---
+
+In the following sections, we briefly present how the documentation is organised and some useful writing tips.
+
+## Where the documentation lives
+
+The documentation sits in the `docs/` folder of the repository, in two parts:
+
+* `docs/technical/`: the methods and the data model, shared by the Python package and the QGIS plugin;
+* `docs/python/`: installation, migration guides, examples, API reference and development.
+
+`docs/_quarto.yml` renders both parts on their own, as a check. The
+[AequilibraE/website](https://github.com/AequilibraE/website) repository copies both folders into
+aequilibrae.com, together with the QGIS plugin documentation, and renders them as one site.
+
+## Writing pages
+
+Pages are written in Quarto Markdown (`.qmd`), with a title and, where it helps search, a one-line description in the
+front matter. The title is the h1 of the page, so the headings in the body start at `##`.
+
+Pages link to each other with relative paths to the `.qmd` file, adding `#section-id` to reach a section:
+
+```markdown
+See the [traffic assignment procedure](../technical/assignment-procedure.qmd).
+```
+
+Links to the API reference use interlinks, with the public import path of the object:
+
+```markdown
+[](`~aequilibrae.traffic.TrafficAssignment`)
+```
+
+Everything a page uses, such as images, must live inside `docs/technical/` or `docs/python/` (or be generated into
+them), as these are the only two folders the website copies.
+
+## Docstrings
+
+Docstrings follow the [NumPy docstring format](https://numpydoc.readthedocs.io/en/latest/format.html) and are rendered
+into the API reference by [quartodoc](https://machow.github.io/quartodoc/), which is run from the `docs/` folder:
+
+```bash
+cd docs
+quartodoc build
+```
+
+Some of the docstrings are tested, so the in-line examples we display to the user are also correct and up to date. To
+make the code clean, we can use pytest fixtures and
+[doctest directives](https://docs.python.org/3/library/doctest.html). The same applies to the `>>>` examples in
+`.qmd` pages, which are run with `spin doctest`. Unlike docstrings in Python files, which are independent from each
+other, the examples in a same page correspond to one very large code block, so make sure to open/close projects when
+needed.
+
+## Writing examples
+
+The examples are Python scripts in the percent format (`# %%` cells) stored in `docs/python/examples/<module>/`, with
+the narrative in Markdown cells (`# %% [markdown]`). At build time they are converted to notebooks and executed:
+
+```bash
+python docs/scripts/examples.py
+```
+
+The same script writes the thumbnails of the examples gallery. When writing an example, we usually add a link to it in
+the docstring or in the technical page of the module, so the user can be easily redirected to the example.
+
+## Data model pages
+
+The pages describing the data model are generated from the project database specification by:
+
+```bash
+python docs/scripts/data_model.py
+```
+
+## Previewing the documentation
+
+Run the generators above and then preview the documentation:
+
+```bash
+quarto preview docs
+```
+
+The CI renders `docs/` on every pull request, and the website builds a preview of each pull request at
+`/dev/aequilibrae-<PR>/`.
