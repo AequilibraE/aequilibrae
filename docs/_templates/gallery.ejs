@@ -1,5 +1,5 @@
 <%
-const order = ["Project", "Network", "Path computation", "Traffic assignment", "Distribution", "Public transport", "Route choice"];
+const order = ["Project", "Run module", "Network", "Path computation", "Traffic assignment", "Distribution", "Public transport", "Route choice", "Other applications"];
 const found = [...new Set(items.flatMap((i) => i.categories || []))];
 const modules = [...order.filter((m) => found.includes(m)), ...found.filter((m) => !order.includes(m)).sort()];
 %>
