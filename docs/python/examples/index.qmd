@@ -1,0 +1,20 @@
+---
+title: "Examples"
+description: "Worked examples for each AequilibraE module. Filter by module or search by title and text."
+page-layout: full
+language:
+  listing-page-filter: "Filter examples"
+listing:
+  - id: examples
+    contents:
+      - "**/*.ipynb"
+    template: ../../_templates/gallery.ejs
+    fields: [title, description, image, categories]
+    sort: title
+    filter-ui: true
+    sort-ui: false
+    page-size: 100
+---
+
+::: {#examples}
+:::
