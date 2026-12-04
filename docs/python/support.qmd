@@ -1,0 +1,47 @@
+---
+title: Support and sponsors
+description: How to get paid or free support for AequilibraE, and who sponsors its development.
+---
+
+## Support
+
+AequilibraE is developed by a small but dedicated team of professionals with limited funding.
+
+### Paid support
+
+Paid support for AequilibraE is offered by Outer Loop Consulting, an Australia-based consulting company,
+with support available in English, Portuguese, German & Spanish.
+
+All support is offered in prepaid packages of a minimum of 10h of consulting by phone, e-mail or Microsoft Teams
+at a fixed rate of USD 150/h.
+
+To acquire a paid support package for AequilibraE, please e-mail aequilibrae@outerloop.io
+
+### Free support
+
+There are two mechanisms to obtain free support that also allow you to check whether your question was
+already asked in the past. As of December/2023, the first option sees the most use:
+
+1. Joining the [AequilibraE Google Group](https://groups.google.com/forum/#!forum/aequilibrae)
+   and sending your question there.
+2. Posting your question to [GIS StackOverflow](https://gis.stackexchange.com/) using the `#aequilibrae` tag;
+
+Please note that all questions and answers in both forums are public.
+
+## Sponsors {#sponsors}
+
+Sponsoring AequilibraE's maintenance and new features is the best way to guarantee that the bugs you need
+fixed and the features your projects require are incorporated quickly into the software. Please contact
+aequilibrae@outerloop.io for sponsoring opportunities.
+
+| Maintenance sponsors | |
+|------|------------------------------------------------------------------------------------|
+| 2024 | [ADEME](https://www.ademe.fr) |
+| 2023 | [Outer Loop Consulting](https://www.outerloop.io) - [La Fabrique des Mobilités](https://lafabriquedesmobilites.fr/) - [EGIS France](https://www.egis.fr/) |
+| 2022 | [Outer Loop Consulting](https://www.outerloop.io) |
+| 2021 | [Outer Loop Consulting](https://www.outerloop.io) |
+| 2016 | [Instituto de Pesquisa Econômica Aplicada](https://www.ipea.gov.br) |
+
+| Feature sponsors | |
+|------|------------------------------------------------------------------------------------|
+| 2023 | GTFS import - [La Fabrique des Mobilités](https://lafabriquedesmobilites.fr/)<br>Transit assignment - [EGIS France](https://www.egis.fr/)<br>Select Link Analysis - [Outer Loop Consulting](https://www.outerloop.io) |
