@@ -1,0 +1,27 @@
+---
+title: "Static traffic assignment"
+description: "Mechanics and motivation behind the static traffic assignment procedures in AequilibraE."
+---
+
+Performing traffic assignment or computing paths through a network is always a little different in
+each platform, and in AequilibraE is no exception, but we strive to make the static traffic assignment
+process as simple as possible so that seasoned modelers can easily migrate their models and workflows
+to the platform.
+
+Although modeling with AequilibraE should feel somewhat familiar to seasoned modelers, especially
+those used to programming, the mechanics of traffic assignment in AequilibraE might be foreign to
+part of our audience, so this section of the documentation covers the mechanics
+behind some of these procedures, along with a brief look at their motivation.
+
+In practice, the [assignment procedure](assignment-procedure.qmd) page shows how to set up and run an
+assignment with [](`~aequilibrae.traffic.TrafficAssignment`), and the other pages in this section cover the
+[algorithms](assignment-algorithms.qmd), the [volume-delay functions](volume-delay-functions.qmd) and the
+[validation](assignment-validation.qmd) of the results.
+
+::: {.ae-related title="Examples"}
+- [Traffic assignment with turn penalty and prohibition](../python/examples/traffic_assignment/assignment_turn_restrictions.ipynb)
+- [Traffic assignment without an AequilibraE model](../python/examples/traffic_assignment/assignment_without_model.ipynb)
+- [Forecasting](../python/examples/traffic_assignment/forecasting.ipynb)
+- [Forecasting with custom VDFs](../python/examples/traffic_assignment/forecasting_custom_vdfs.ipynb)
+- [Assigning sparse matrices](../python/examples/traffic_assignment/sparse_matrix_assignment.ipynb)
+:::
