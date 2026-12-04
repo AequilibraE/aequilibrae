@@ -66,17 +66,18 @@ def table_section(conn, folder, table):
     description = "\n".join(line[3:].strip() for line in sql if line.startswith("--@"))
     code = re.sub(r"\n{3,}", "\n\n", "\n".join(line.rstrip() for line in sql if not line.lstrip().startswith("--"))).strip()
 
-    rows = []
+    rows, has_pk = [], False
     for _, name, dtype, notnull, default, pk in conn.execute(f"pragma table_info({table})").fetchall():
         key = " (PK)" if pk else ""
+        has_pk = has_pk or bool(pk)
         default = f"`{default}`" if default is not None else ""
         rows.append(f"| `{name}`{key} | {dtype} | {'NO' if notnull else 'YES'} | {default} |")
 
     return (
         f"## {table} {{#{table}}}\n\n{description}\n\n"
         "| Field | Type | NULL allowed | Default value |\n|:--|:--|:--|:--|\n" + "\n".join(rows) + "\n\n"
-        "PK: primary key.\n\n"
-        f'::: {{.callout-note collapse="true" title="SQL"}}\n```sql\n{code}\n```\n:::\n\n'
+        + ("PK: primary key.\n\n" if has_pk else "")
+        + f'::: {{.callout-note collapse="true" title="SQL"}}\n```sql\n{code}\n```\n:::\n\n'
     )
 
 
