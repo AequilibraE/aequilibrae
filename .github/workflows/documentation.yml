@@ -1,158 +1,80 @@
 name: Documentation
 
 on:
- push:
-   branches:
-     - develop
- pull_request:
- release:
-     types: [published]
+  push:
+    branches:
+      - develop
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  release:
+    types: [published]
+  workflow_dispatch:
 
 jobs:
   build:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: true
-    strategy:
-      max-parallel: 1
-    env:
-      HAS_SECRETS: ${{ secrets.AWS_SECRET_ACCESS_KEY != '' }}
     steps:
-    - uses: actions/checkout@v7
-    - name: Set up Python 3.11
-      uses: astral-sh/setup-uv@v10.0.1
-      with:
-        python-version: '3.11'
-  
-    - name: Install
-      run: |
-        sudo apt-get update
-        sudo apt install -y libsqlite3-mod-spatialite libspatialite-dev pandoc latexmk texlive-xetex fonts-freefont-otf xindy
-        uv venv --python 3.11 --python-preference only-managed
-        # Editable rebuilds need build tools that remain in this environment.
-        uv pip install -r pyproject.toml --extra create --group dev
-        echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v7
 
-    - name: Check history of versions
-      run: |
-          spin python docs/table_documentation.py
-          spin python docs/create_docs_data.py
-          spin python docs/website/check_documentation_versions.py
+      - name: Set up Python 3.11
+        uses: astral-sh/setup-uv@v10.0.1
+        with:
+          python-version: '3.11'
 
-    - name: Test docstrings
-      run: spin doctest
+      - name: Install
+        run: |
+          sudo apt-get update
+          sudo apt install -y libsqlite3-mod-spatialite libspatialite-dev
+          uv venv --python 3.11 --python-preference only-managed
+          # Editable rebuilds need build tools that remain in this environment.
+          uv pip install -r pyproject.toml --extra create --group dev
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
 
-    - name: Prepare links for DEV
-      if: ${{ (github.event_name == 'pull_request') && (env.HAS_SECRETS == 'true') }}
-      run: |
-        python -c "from docs.replace_regex import replace_regex; replace_regex(f'dev/{${{ github.event.number }}}')"
+      - name: Test docstrings and documentation examples
+        run: spin doctest
 
-    - name: Prepare links for DEVELOP
-      if: ${{ (github.ref == 'refs/heads/develop') && (github.event_name == 'push')}}
-      run: |
-        python -c "from docs.replace_regex import replace_regex; replace_regex('develop')"
+      - name: Generate the data model, examples and API reference
+        run: |
+          spin python docs/scripts/data_model.py
+          spin python docs/scripts/examples.py
+          cd docs && quartodoc build
 
-    - name: Build documentation
-      run: |
-        export PYTHONPATH="$(spin run 'echo $PYTHONPATH')"
-        jupyter nbconvert --to rst docs/source/distribution_procedures/IPF_benchmark.ipynb
-        sphinx-build -b latex docs/source docs/source/_static/latex -D plot_gallery=False
-        cd docs/source/_static/latex
-        LATEXMKOPTS="-xelatex" make all-pdf
-        cd ../../../..
-        cp large_icon.png docs/source/_static/large_icon.png
-        sphinx-build -M html docs/source docs/build
-        python -m zipfile -c aequilibrae.zip docs/build/html
-        cp aequilibrae.zip docs/build/html/aequilibrae.zip
+      - name: Set up Quarto
+        uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: release
 
-    - name: Upload python to DEV on S3
-      if: ${{ (github.event_name == 'pull_request') && (env.HAS_SECRETS == 'true') }}
-      uses: jakejarvis/s3-sync-action@master
-      with:
-        args: --acl public-read --follow-symlinks --delete --exclude 'home.html'
-      env:
-        AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        AWS_REGION: 'us-east-1'   # optional: defaults to us-east-1
-        SOURCE_DIR: 'docs/build/html/'      # optional: defaults to entire repository
-        DEST_DIR: 'dev/${{ github.event.number }}/python/'      # optional: defaults to entire repository
+      - name: Render documentation
+        run: quarto render docs
 
-    - name: Upload home page to DEV on S3
-      if: ${{ (github.event_name == 'pull_request') && (env.HAS_SECRETS == 'true') }}
-      uses: jakejarvis/s3-sync-action@master
-      with:
-        args: --acl public-read --follow-symlinks --exclude '*' --include 'home.html' --include '_images/sponsor*' --include '_images/banner*' --include '_static/*' --include 'search*' --include 'genindex.html' --include '_sphinx_design_static/*'
-      env:
-        AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        AWS_REGION: 'us-east-1'   # optional: defaults to us-east-1
-        SOURCE_DIR: 'docs/build/html/'
-        DEST_DIR: 'dev/${{ github.event.number }}/'      # optional: defaults to entire repository
+      # The AequilibraE website (AequilibraE/website) builds and publishes these docs:
+      # /develop/ on a push to develop, /latest/ and /v/<version>/ on a release, /dev/aequilibrae-<PR>/ for a PR.
+      # Fork and Dependabot PRs have no access to the token and are skipped.
+      - name: Rebuild the website
+        if: >-
+          github.event_name != 'workflow_dispatch' && github.actor != 'dependabot[bot]' &&
+          !github.event.pull_request.head.repo.fork
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+          repository: AequilibraE/website
+          event-type: ${{ github.event_name == 'push' && 'product-develop' || github.event_name == 'release' && 'product-release' || 'product-preview' }}
+          client-payload: '{"repo": "aequilibrae", "ref": "${{ github.event.pull_request.head.sha || github.event.release.tag_name }}", "pr": "${{ github.event.number }}"}'
 
-    - name: Upload python to DEVELOP on S3
-      if: ${{ (github.ref == 'refs/heads/develop') && (github.event_name == 'push') && (env.HAS_SECRETS == 'true') }}
-      uses: jakejarvis/s3-sync-action@master
-      with:
-        args: --acl public-read --follow-symlinks --delete --exclude 'home.html'
-      env:
-        AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        AWS_REGION: 'us-east-1'   # optional: defaults to us-east-1
-        SOURCE_DIR: 'docs/build/html/'      # optional: defaults to entire repository
-        DEST_DIR: 'develop/python/'      # optional: defaults to entire repository
-
-    - name: Upload home page to DEVELOP on S3
-      if: ${{ (github.ref == 'refs/heads/develop') && (github.event_name == 'push') && (env.HAS_SECRETS == 'true') }}
-      uses: jakejarvis/s3-sync-action@master
-      with:
-        args: --acl public-read --follow-symlinks --exclude '*' --include 'home.html' --include '_images/sponsor*' --include '_images/banner*' --include '_static/*' --include 'search*' --include 'genindex.html' --include '_sphinx_design_static/*'
-      env:
-        AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        AWS_REGION: 'us-east-1'   # optional: defaults to us-east-1
-        SOURCE_DIR: 'docs/build/html/'
-        DEST_DIR: 'develop/'      # optional: defaults to entire repository
-
-    - name: Upload python to LATEST on S3
-      if: ${{ github.event_name == 'release' && env.HAS_SECRETS == 'true' }}
-      uses: jakejarvis/s3-sync-action@master
-      with:
-        args: --acl public-read --follow-symlinks --delete --exclude 'home.html'
-      env:
-        AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        AWS_REGION: 'us-east-1'   # optional: defaults to us-east-1
-        SOURCE_DIR: 'docs/build/html/'      # optional: defaults to entire repository
-        DEST_DIR: 'latest/python/'      # optional: defaults to entire repository
-
-    - name: Upload home page to LATEST on S3
-      if: ${{ github.event_name == 'release' && env.HAS_SECRETS == 'true' }}
-      uses: jakejarvis/s3-sync-action@master
-      with:
-        args: --acl public-read --follow-symlinks --exclude '*' --include 'home.html' --include '_images/sponsor*' --include '_images/banner*' --include '_static/*' --include 'search*' --include 'genindex.html' --include '_sphinx_design_static/*'
-      env:
-        AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        AWS_REGION: 'us-east-1'   # optional: defaults to us-east-1
-        SOURCE_DIR: 'docs/build/html/'
-        DEST_DIR: 'latest/'      # optional: defaults to entire repository
-
-    - name: Upload documentation to history folder
-      if: ${{ (github.event_name == 'release') && (env.HAS_SECRETS == 'true') }}
-      uses: jakejarvis/s3-sync-action@master
-      with:
-        args: --acl public-read --follow-symlinks --exclude '*.py'
-      env:
-        AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        AWS_REGION: 'us-east-1'   # optional: defaults to us-east-1
-        SOURCE_DIR: 'docs/build/html/'      # optional: defaults to entire repository
-        DEST_DIR: 'docs/python/${{ github.event.release.tag_name }}/'      # optional: defaults to entire repository
+  # Removes the PR's website preview
+  website-preview-cleanup:
+    if: >-
+      github.event.action == 'closed' && github.actor != 'dependabot[bot]' &&
+      !github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    steps:
+      - uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+          repository: AequilibraE/website
+          event-type: product-preview-closed
+          client-payload: '{"repo": "aequilibrae", "pr": "${{ github.event.number }}"}'
