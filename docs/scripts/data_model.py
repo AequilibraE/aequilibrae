@@ -64,7 +64,7 @@ related to the public transport graph building and assignment processes.
 def table_section(conn, folder, table):
     sql = (SPEC / folder / "tables" / f"{table}.sql").read_text().splitlines()
     description = "\n".join(line[3:].strip() for line in sql if line.startswith("--@"))
-    code = re.sub(r"\n{3,}", "\n\n", "\n".join(line.rstrip() for line in sql if "--" not in line)).strip()
+    code = re.sub(r"\n{3,}", "\n\n", "\n".join(line.rstrip() for line in sql if not line.lstrip().startswith("--"))).strip()
 
     rows = []
     for _, name, dtype, notnull, default, pk in conn.execute(f"pragma table_info({table})").fetchall():
@@ -94,5 +94,3 @@ with TemporaryDirectory() as tmp:
         (OUT / f"{folder}.qmd").write_text(text.rstrip() + "\n", encoding="utf-8")
         conn.close()
     project.close()
-
-(OUT / ".gitignore").write_text("network.qmd\nresults.qmd\ntransit.qmd\n")

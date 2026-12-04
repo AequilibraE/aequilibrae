@@ -44,7 +44,7 @@ $$RelGap = \frac{\sum_{a}V_{a}^{*}*C_{a} - \sum_{a}V_{a}^{AoN}*C_{a}}{\sum_{a}V_
 
 The algorithm's two stop criteria currently used are the maximum number of iterations and the
 target Relative Gap, as specified above. These two parameters are described in detail in the
-[assignment](parameter-file.qmd#assignment) section, in the [parameter file](parameter-file.qmd) page.
+[assignment](parameter-file.qmd#parameters_assignment) section, in the [parameter file](parameter-file.qmd) page.
 
 ## Available algorithms
 
