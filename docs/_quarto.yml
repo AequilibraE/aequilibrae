@@ -1,0 +1,148 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+    - index.qmd
+    - "technical/**/*.qmd"
+    - "technical/**/*.ipynb"
+    - "python/**/*.qmd"
+    - "python/**/*.ipynb"
+  resources:
+    - assets/**
+
+website:
+  title: "AequilibraE"
+  repo-url: https://github.com/AequilibraE/aequilibrae
+  page-navigation: true
+  bread-crumbs: true
+  search:
+    location: navbar
+    type: overlay
+  navbar:
+    title: "AequilibraE"
+    left:
+      - text: "Technical documentation"
+        href: technical/index.qmd
+      - text: "Python"
+        href: python/index.qmd
+    right:
+      - icon: github
+        href: https://github.com/AequilibraE/aequilibrae
+        aria-label: GitHub
+  # The website (AequilibraE/website) takes these two sidebars as they are
+  sidebar:
+    - id: technical
+      title: "Technical documentation"
+      contents:
+        - text: "Overview"
+          href: technical/index.qmd
+        - section: "The AequilibraE project"
+          href: technical/project-structure.qmd
+          contents:
+            - technical/project-database.qmd
+            - technical/data-model/network.qmd
+            - technical/data-model/results.qmd
+            - technical/data-model/transit.qmd
+            - technical/parameter-file.qmd
+            - technical/project-components.qmd
+            - technical/matrices.qmd
+            - technical/database-upgrades.qmd
+            - technical/logging.qmd
+        - technical/run-module.qmd
+        - section: "Networks"
+          href: technical/networks.qmd
+          contents:
+            - technical/network-import.qmd
+            - technical/network-consistency.qmd
+            - technical/turn-restrictions.qmd
+        - section: "Path computation"
+          href: technical/path-computation.qmd
+          contents:
+            - technical/graphs.qmd
+        - section: "Traffic assignment"
+          href: technical/traffic-assignment.qmd
+          contents:
+            - technical/assignment-procedure.qmd
+            - technical/assignment-algorithms.qmd
+            - technical/volume-delay-functions.qmd
+            - technical/assignment-validation.qmd
+        - section: "Trip distribution"
+          href: technical/distribution.qmd
+          contents:
+            - technical/distribution-classes.qmd
+            - technical/ipf-benchmark.ipynb
+        - section: "Public transport"
+          href: technical/public-transport.qmd
+          contents:
+            - technical/transit-graph.qmd
+            - technical/hyperpath-routing.qmd
+            - technical/transit-skimming.qmd
+        - section: "Route choice"
+          href: technical/route-choice.qmd
+          contents:
+            - technical/choice-set-generation.qmd
+            - technical/path-size-logit.qmd
+        - section: "Other applications"
+          href: technical/other-applications.qmd
+          contents:
+            - technical/simwrapper.qmd
+    - id: python
+      title: "Python"
+      contents:
+        - section: "Get started"
+          contents:
+            - text: "Overview"
+              href: python/index.qmd
+            - python/installation.qmd
+            - python/migration-2.qmd
+        - section: "Migration guides"
+          contents:
+            - python/migration/matrices.qmd
+            - python/migration/tables.qmd
+            - python/migration/traffic-assignment.qmd
+            - python/migration/route-choice-transit.qmd
+        - python/examples/index.qmd
+        - python/api/index.qmd
+        - section: "Development"
+          href: python/development/index.qmd
+          contents:
+            - python/development/documentation.qmd
+            - python/development/internals.qmd
+            - python/development/profiling.qmd
+        - section: "About"
+          contents:
+            - python/support.qmd
+            - python/history.qmd
+  page-footer:
+    left: "© 2026 AequilibraE developers · a product of [Outer Loop Consulting](https://www.outerloop.io)"
+    right:
+      - text: "GitHub"
+        href: https://github.com/AequilibraE/aequilibrae
+      - text: "PyPI"
+        href: https://pypi.org/project/aequilibrae/
+
+ae-source:
+  repo: AequilibraE/aequilibrae
+  branch: develop
+  root: docs
+
+filters:
+  - aequilibrae
+
+format:
+  html:
+    theme:
+      light: theme/light.scss
+      dark: theme/dark.scss
+    css:
+      - theme/tokens.css
+      - theme/components.css
+      - theme/gallery.css
+      - theme/docs.css
+    respect-user-color-scheme: true
+    highlight-style:
+      light: theme/highlight-light.theme
+      dark: theme/highlight-dark.theme
+    toc: true
+    code-copy: true
+    link-external-newwindow: true

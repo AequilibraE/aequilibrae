@@ -1,0 +1,10 @@
+---
+title: "AequilibraE documentation"
+search: false
+toc: false
+---
+
+This folder holds the AequilibraE sections of [aequilibrae.com](https://www.aequilibrae.com/latest/), which builds them into one site with the QGIS plugin documentation. Rendering it here checks the pages before they reach the website.
+
+- [Technical documentation](technical/index.qmd): the methods and the data model.
+- [Python](python/index.qmd): installation, examples and the API reference.
