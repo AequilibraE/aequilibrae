@@ -1,0 +1,19 @@
+---
+title: "Technical documentation"
+description: "The methods and data model behind AequilibraE, independent of the interface."
+---
+
+The methods and data model behind AequilibraE, independent of the interface. The Python package and the QGIS plugin
+share the project structure, networks, algorithms and databases described here.
+
+- [The AequilibraE project](project-structure.qmd): the structure of a project, its databases and data model, the
+  parameter file, the project components, matrices and logging.
+- [Run module](run-module.qmd): model entry points and their default arguments, stored with the model.
+- [Networks](networks.qmd): importing and exporting networks, consistency of links and nodes, and turn restrictions.
+- [Path computation](path-computation.qmd): graphs and the computation of paths and skims.
+- [Traffic assignment](traffic-assignment.qmd): the static traffic assignment procedure, its algorithms and
+  volume-delay functions.
+- [Trip distribution](distribution.qmd): iterative proportional fitting and synthetic gravity models.
+- [Public transport](public-transport.qmd): transit graphs, hyperpath routing and skimming.
+- [Route choice](route-choice.qmd): choice set generation and path-size logit.
+- [Other applications](other-applications.qmd): working with AequilibraE results in other tools.
