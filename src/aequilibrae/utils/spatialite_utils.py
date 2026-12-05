@@ -16,7 +16,14 @@ from aequilibrae.utils.db_utils import has_table, safe_connect
 from aequilibrae.utils.qgis_utils import inside_qgis
 
 # Setup adapters so that we can read/write numpy types directly to DB
-for _type, _converter in ((np.int64, int), (np.int32, int), (np.float32, float), (np.float64, float), (object, str)):
+for _type, _converter in (
+    (np.int64, int),
+    (np.int32, int),
+    (np.int8, int),
+    (np.float32, float),
+    (np.float64, float),
+    (object, str),
+):
     register_adapter(_type, _converter)
 
 
