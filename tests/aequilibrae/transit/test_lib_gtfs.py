@@ -70,6 +70,7 @@ def test_map_match(build_gtfs_project, route_system_builder: GTFSRouteSystemBuil
 
     with build_gtfs_project.project.transit_connection as transit_conn:
         assert transit_conn.execute("SELECT * FROM pattern_mapping;").fetchone()[0] > 1
+        assert transit_conn.execute("SELECT DISTINCT typeof(dir) FROM pattern_mapping").fetchall() == [("integer",)]
 
 
 def test_set_agency_identifier(route_system_builder):
