@@ -25,20 +25,23 @@ class Zones(SpatialProjectTable):
     """
     Access to the API resources to manipulate the 'zones' table in the project
 
-    .. code-block:: python
+    Examples
+    --------
+    ```python
+    >>> project = create_example(project_path)
 
-        >>> project = create_example(project_path)
+    >>> zones = project.tables.zones
 
-        >>> zones = project.tables.zones
+    >>> zone_downtown = zones.get(1)
+    >>> zones.update(1, population=637, employment=10039)
 
-        >>> zone_downtown = zones.get(1)
-        >>> zones.update(1, population=637, employment=10039)
+    # We can also add one more field to the table
+    >>> fields = zones.fields
+    >>> fields.add('parking_spots', 'Total licensed parking spots', 'INTEGER')
 
-        # We can also add one more field to the table
-        >>> fields = zones.fields
-        >>> fields.add('parking_spots', 'Total licensed parking spots', 'INTEGER')
+    >>> project.close()
 
-        >>> project.close()
+    ```
     """
 
     name = "zones"
@@ -66,8 +69,10 @@ class Zones(SpatialProjectTable):
     def coverage(self) -> Polygon:
         """Returns a single polygon for the entire zoning coverage
 
-        :Returns:
-            **model coverage** (:obj:`Polygon`): Shapely (Multi)polygon of the zoning system.
+        Returns
+        -------
+        model coverage : Polygon
+            Shapely (Multi)polygon of the zoning system.
         """
         dt = self._connection._connection.execute('SELECT ST_AsBinary("geometry") FROM zones').fetchall()
         polygons = [shapely.wkb.loads(x[0]) for x in dt]
@@ -76,13 +81,15 @@ class Zones(SpatialProjectTable):
     def add_centroid(self, zone_id: int, point: Point | None = None, robust: bool = True) -> None:
         """Adds a centroid to the network file for the given zone
 
-        :Arguments:
-            **zone_id** (:obj:`int`): ID of the zone the centroid belongs to
-
-            **point** (:obj:`Point`, *Optional*): Shapely Point corresponding to the desired centroid position.
+        Parameters
+        ----------
+        zone_id : int
+            ID of the zone the centroid belongs to
+        point : Point, optional
+            Shapely Point corresponding to the desired centroid position.
             If None, uses the geometric centre of the zone
-
-            **robust** (:obj:`Bool`, *Optional*): Moves the centroid location around to avoid node conflict.
+        robust : Bool, optional
+            Moves the centroid location around to avoid node conflict.
             Defaults to ``True``.
         """
 
@@ -117,8 +124,10 @@ class Zones(SpatialProjectTable):
         """Adds automatic centroids to the network file. It adds centroids to all zones that do not have one
         Centroid is added to the geographic centroid of the zone.
 
-        :Arguments:
-            **robust** (:obj:`bool`, *Optional*): Moves the centroid location around to avoid node conflict.
+        Parameters
+        ----------
+        robust : bool, optional
+            Moves the centroid location around to avoid node conflict.
             Defaults to ``True``.
         """
         i = 0
@@ -156,18 +165,20 @@ class Zones(SpatialProjectTable):
 
         CENTROIDS THAT ARE CURRENTLY CONNECTED ARE SKIPPED ALTOGETHER
 
-        :Arguments:
-            **mode_id** (:obj:`str`): Mode ID we are trying to connect
-
-            **link_types** (:obj:`str`, *Optional*): String with all the link type IDs that can be considered.
-                eg: yCdR. Defaults to ALL link types
-
-            **connectors** (:obj:`int`, *Optional*): Number of connectors to add. Defaults to 1
-
-            **limit_to_zone** (:obj:`bool`): Limits the search for nodes inside the zone. Defaults to ``True``.
-
-            **bulk** (:obj:`bool`, *Optional*): Whether to use the bulk connector method or not. This is method is
-                considerably faster for connecting a large amount of centroids but has a high runtime overhead.
+        Parameters
+        ----------
+        mode_id : str
+            Mode ID we are trying to connect
+        link_types : str, optional
+            String with all the link type IDs that can be considered.
+            eg: yCdR. Defaults to ALL link types
+        connectors : int, optional
+            Number of connectors to add. Defaults to 1
+        limit_to_zone : bool
+            Limits the search for nodes inside the zone. Defaults to ``True``.
+        bulk : bool, optional
+            Whether to use the bulk connector method or not. This is method is
+            considerably faster for connecting a large amount of centroids but has a high runtime overhead.
         """
 
         nodes = Nodes(self._connection)
@@ -228,10 +239,12 @@ class Zones(SpatialProjectTable):
     def disconnect_mode(self, mode_id: str, zone_id: int | None = None) -> None:
         """Removes centroid connectors for the desired mode from the network file
 
-        :Arguments:
-            **mode_id** (:obj:`str`): Mode ID we are trying to disconnect
-
-            **zone_id** (:obj:`int`, *Optional*): Zone to disconnect. Disconnects all zones if not provided
+        Parameters
+        ----------
+        mode_id : str
+            Mode ID we are trying to disconnect
+        zone_id : int, optional
+            Zone to disconnect. Disconnects all zones if not provided
         """
 
         with self._connection.transaction() as conn:
@@ -256,11 +269,15 @@ class Zones(SpatialProjectTable):
         If the geometry is not fully enclosed by any zone, the zone closest to
         the geometry is returned
 
-        :Arguments:
-            **geometry** (:obj:`Point` or :obj:`LineString`): A Shapely geometry object
+        Parameters
+        ----------
+        geometry : Point or LineString
+            A Shapely geometry object
 
-        :Returns:
-            **zone_id** (:obj:`int`): ID of the zone applicable to the point provided
+        Returns
+        -------
+        zone_id : int
+            ID of the zone applicable to the point provided
         """
 
         if self.__geo_index is None:

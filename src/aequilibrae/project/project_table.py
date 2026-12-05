@@ -110,7 +110,7 @@ class ProjectTable(ABC):
     Subclasses declare the table name, key, and generated-record name. During
     construction, ``record_type`` is created as a frozen dataclass matching the
     SQLite schema, including user-added fields. Children must inherit from
-    either :class:`NonSpatialProjectTable` or :class:`SpatialProjectTable`.
+    either `NonSpatialProjectTable` or `SpatialProjectTable`.
 
     Bulk operations create a new transaction. Single inserts or updates use a
     no-op transaction if one is already open, otherwise they create one.
@@ -126,8 +126,10 @@ class ProjectTable(ABC):
     def __init__(self, connection: NestedTransactionManager) -> None:
         """Configure the table and pre-format its SQL statements.
 
-        :Arguments:
-            **connection** (:obj:`NestedTransactionManager`): Manager owning the
+        Parameters
+        ----------
+        connection : NestedTransactionManager
+            Manager owning the
             persistent connection used by this table.
         """
         if not isinstance(connection, NestedTransactionManager):
@@ -205,15 +207,18 @@ class ProjectTable(ABC):
     def get(self, key: Any, column: str | None = None, default: Any = MISSING) -> Any:
         """Return one record identified by ``key``.
 
-        :Arguments:
-            **key** (:obj:`Any`): Value of the table's identifying column.
+        Parameters
+        ----------
+        key : Any
+            Value of the table's identifying column.
+        column
+        default : Any
+            Return value if no record matches the key.
 
-            **column**
-
-            **default** (:obj:`Any`): Return value if no record matches the key.
-
-        :Returns:
-            **record** (:obj:`Any`): Record for the row.
+        Returns
+        -------
+        record : Any
+            Record for the row.
         """
         if column is None:
             self._refresh_record_type()
@@ -252,12 +257,16 @@ class ProjectTable(ABC):
     def insert(self, **values: Any) -> Any:
         """Insert one record and return its explicit or generated key.
 
-        :Arguments:
-            **values** (:obj:`Any`): Column values for the new record. Omitted
+        Parameters
+        ----------
+        values : Any
+            Column values for the new record. Omitted
             columns are left to SQLite defaults.
 
-        :Returns:
-            **key** (:obj:`Any`): Explicit or generated record key.
+        Returns
+        -------
+        key : Any
+            Explicit or generated record key.
         """
         with self._connection as conn:
             row = self._prepare_insert(values)
@@ -274,10 +283,12 @@ class ProjectTable(ABC):
     def update(self, key: Any = MISSING, **values: Any) -> None:
         """Update the supplied fields of one record.
 
-        :Arguments:
-            **key** (:obj:`Any`): Key of the record to update.
-
-            **values** (:obj:`Any`): Column values to write.
+        Parameters
+        ----------
+        key : Any
+            Key of the record to update.
+        values : Any
+            Column values to write.
         """
         if key is MISSING and (key := values.get(self.key, MISSING)) is MISSING:
             raise ValueError(f"table key ({self.key}) argument not provided")
@@ -295,8 +306,10 @@ class ProjectTable(ABC):
     def delete(self, key: Any = MISSING, **kw_key) -> None:
         """Delete one record identified by ``key``.
 
-        :Arguments:
-            **key** (:obj:`Any`): Key of the record to delete.
+        Parameters
+        ----------
+        key : Any
+            Key of the record to delete.
         """
         if (len(kw_key) > 1) or (key is not MISSING and len(kw_key)):
             raise ValueError(f"too many arguments provided for key ({self.key}), only one is accepted")
@@ -316,11 +329,15 @@ class ProjectTable(ABC):
 
         If the key column is not provided, sequential keys starting from self._next() key is used.
 
-        :Arguments:
-            **frame** (:obj:`pandas.DataFrame`): Key and value columns to write.
+        Parameters
+        ----------
+        frame : pandas.DataFrame
+            Key and value columns to write.
 
-        :Returns:
-            **inserted rows keys** (:obj:`list[Any]`): The keys of the insert rows, explicit or generated.
+        Returns
+        -------
+        inserted rows keys : list[Any]
+            The keys of the insert rows, explicit or generated.
         """
         generate_key = self.key not in frame.columns
         if generate_key and not self.has_numeric_key:
@@ -348,13 +365,17 @@ class ProjectTable(ABC):
 
         Keys which do not match existing entries will raise a ValueError unless ``allow_missing`` is True.
 
-        :Arguments:
-            **frame** (:obj:`pandas.DataFrame`): Key and value columns to write.
+        Parameters
+        ----------
+        frame : pandas.DataFrame
+            Key and value columns to write.
+        allow_missing : bool, optional
+            Allow missing keys.
 
-            **allow_missing** (:obj:`bool`, *Optional*): Allow missing keys.
-
-        :Returns:
-            **updated rows** (:obj:`int`): Number of submitted rows.
+        Returns
+        -------
+        updated rows : int
+            Number of submitted rows.
         """
         if not allow_missing:
             missing_rows = self.find_missing(frame[self.key].to_list(), fetch_limit=10 + 1)
@@ -379,13 +400,17 @@ class ProjectTable(ABC):
 
         Keys which do not match existing entries will raise a ValueError unless ``allow_missing`` is True.
 
-        :Arguments:
-            **frame** (:obj:`list[Any]`): Keys to delete.
+        Parameters
+        ----------
+        frame : list[Any]
+            Keys to delete.
+        allow_missing : bool, optional
+            Allow missing keys.
 
-            **allow_missing** (:obj:`bool`, *Optional*): Allow missing keys.
-
-        :Returns:
-            **deleted rows** (:obj:`int`): Number of submitted rows.
+        Returns
+        -------
+        deleted rows : int
+            Number of submitted rows.
         """
 
         if not allow_missing:
@@ -448,13 +473,17 @@ class ProjectTable(ABC):
         """
         Find which keys are not used. Returns a subset of unused keys.
 
-        :Arguments:
-            **keys** (:obj:`list[Any]`): Keys to check usage of.
+        Parameters
+        ----------
+        keys : list[Any]
+            Keys to check usage of.
+        fetch_limit : int, optional
+            Limit returned keys to this number. Defaults to all.
 
-            **fetch_limit** (:obj:`int`, *Optional*): Limit returned keys to this number. Defaults to all.
-
-        :Returns:
-            **missing keys** (:obj:`list[Any]`): Return a subset of the input **keys** which are not used.
+        Returns
+        -------
+        missing keys : list[Any]
+            Return a subset of the input **keys** which are not used.
         """
         if not keys:
             return []

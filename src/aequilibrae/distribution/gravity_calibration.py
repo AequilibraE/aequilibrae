@@ -21,57 +21,63 @@ class GravityCalibration:
 
     Available deterrence function forms are: 'EXPO', 'POWER' or 'GAMMA'.
 
-    .. code-block:: python
+    Parameters
+    ----------
+    matrix : AequilibraeMatrix
+        Seed/base trip matrix
+    impedance : AequilibraeMatrix
+        Impedance matrix to be used
+    function : str
+        Function name to be calibrated. "EXPO" or "POWER"
+    project : Project, optional
+        The Project to connect to.
+        Defaults to no project ownership
+    parameters : str, optional
+        Convergence parameters. Defaults to those in the parameter file
+    nan_as_zero : bool, optional
+        If Nan values should be treated as zero. Defaults to ``True``
 
-        >>> from aequilibrae.distribution import GravityCalibration
+    Attributes
+    ----------
+    model : SyntheticGravityModel
+        Calibrated model
+    report : list
+        Iteration and convergence report
+    error : str
+        Error description
 
-        >>> project = create_example(project_path)
+    Examples
+    --------
+    ```python
+    >>> from aequilibrae.distribution import GravityCalibration
 
-        # We load the demand matrix
-        >>> demand = project.matrices.get_matrix("demand.omx", subset=["matrix"])
+    >>> project = create_example(project_path)
 
-        # We load the skim matrix
-        >>> skim = project.matrices.get_matrix("skims.omx", subset=["time_final"])
+    # We load the demand matrix
+    >>> demand = project.matrices.get_matrix("demand.omx", subset=["matrix"])
 
-        >>> args = {"matrix": demand,
-        ...         "impedance": skim,
-        ...         "row_field": "productions",
-        ...         "function": 'expo',
-        ...         "nan_as_zero": True}
-        >>> gravity = GravityCalibration(**args)
+    # We load the skim matrix
+    >>> skim = project.matrices.get_matrix("skims.omx", subset=["time_final"])
 
-        # Solve and save outputs
-        >>> gravity.calibrate()
-        >>> gravity.model.save(project_path / 'dist_expo_model.mod')
+    >>> args = {"matrix": demand,
+    ...         "impedance": skim,
+    ...         "row_field": "productions",
+    ...         "function": 'expo',
+    ...         "nan_as_zero": True}
+    >>> gravity = GravityCalibration(**args)
 
-        >>> project.close()
+    # Solve and save outputs
+    >>> gravity.calibrate()
+    >>> gravity.model.save(project_path / 'dist_expo_model.mod')
+
+    >>> project.close()
+
+    ```
     """
 
     def __init__(self, project=None, **kwargs):
         """
         Instantiates the Gravity calibration problem
-
-        :Arguments:
-            **matrix** (:obj:`AequilibraeMatrix`): Seed/base trip matrix
-
-            **impedance** (:obj:`AequilibraeMatrix`): Impedance matrix to be used
-
-            **function** (:obj:`str`): Function name to be calibrated. "EXPO" or "POWER"
-
-            **project** (:obj:`Project`, *Optional*): The Project to connect to.
-            Defaults to no project ownership
-
-            **parameters** (:obj:`str`, *Optional*): Convergence parameters. Defaults to those in the parameter file
-
-            **nan_as_zero** (:obj:`bool`, *Optional*): If Nan values should be treated as zero. Defaults to ``True``
-
-        :Results:
-            **model** (:obj:`SyntheticGravityModel`): Calibrated model
-
-            **report** (:obj:`list`): Iteration and convergence report
-
-            **error** (:obj:`str`): Error description
-
         """
 
         self.project = project

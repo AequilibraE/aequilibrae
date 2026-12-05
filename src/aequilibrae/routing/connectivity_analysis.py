@@ -35,15 +35,23 @@ def disconnected_analysis(
     network; ties retain the first component. With no active links, the first
     retained node is the singleton main component.
 
-    :Arguments:
-        **anodes** (:obj:`np.ndarray`): Array of link tail node indices in graph order.
-        **bnodes** (:obj:`np.ndarray`): Array of link head node indices in graph order.
-        **all_nodes** (:obj:`np.ndarray`): Array of all retained node IDs in graph order.
-        **block_centroid_flows** (:obj:`bool`): Whether to block flows through centroids.
-        **centroids** (:obj:`np.ndarray`): Array of centroid node IDs.
+    Parameters
+    ----------
+    anodes : np.ndarray
+        Array of link tail node indices in graph order.
+    bnodes : np.ndarray
+        Array of link head node indices in graph order.
+    all_nodes : np.ndarray
+        Array of all retained node IDs in graph order.
+    block_centroid_flows : bool
+        Whether to block flows through centroids.
+    centroids : np.ndarray
+        Array of centroid node IDs.
 
-    :Returns:
-        :obj:`np.ndarray`: Array of disconnected node IDs.
+    Returns
+    -------
+    np.ndarray
+        Array of disconnected node IDs.
     """
     if block_centroid_flows:
         if not len(all_nodes):

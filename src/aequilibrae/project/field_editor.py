@@ -38,21 +38,24 @@ class FieldEditor:
     to the user, but it should be accessed directly from within the module
     corresponding to the data table one wants to edit. Example:
 
-    .. code-block:: python
-
-        >>> project = create_example(project_path)
-
-        # To edit the fields of the link_types table
-        >>> lt_fields = project.tables.link_types.fields
-
-        # To edit the fields of the modes table
-        >>> m_fields = project.tables.modes.fields
-
-        >>> project.close()
-
     Field descriptions are kept in the table *attributes_documentation*. Use
-    :meth:`get_description` and :meth:`set_description` to read and edit them.
+    `get_description` and `set_description` to read and edit them.
     Field names are case-insensitive.
+
+    Examples
+    --------
+    ```python
+    >>> project = create_example(project_path)
+
+    # To edit the fields of the link_types table
+    >>> lt_fields = project.tables.link_types.fields
+
+    # To edit the fields of the modes table
+    >>> m_fields = project.tables.modes.fields
+
+    >>> project.close()
+
+    ```
     """
 
     __slots__ = ("_table",)
@@ -64,18 +67,24 @@ class FieldEditor:
         """
         Adds new field to the data table
 
-        :param field_name: Field to be added to the table. Must be a valid
-            SQLite field name.
-        :param description: Description of the field to be inserted in the
-            metadata.
-        :param data_type: Valid SQLite data type. Default: "NUMERIC".
-        :param directional: On the links table, add both ``_ab`` and ``_ba``
-            columns for the given base name.
-
         Both directions share a description. When adding the second direction
-        separately, use :meth:`set_description` to change an existing
+        separately, use `set_description` to change an existing
         description.  A directional link column must have a name before its
         ``_ab`` or ``_ba`` suffix.
+
+        Parameters
+        ----------
+        field_name
+            Field to be added to the table. Must be a valid
+            SQLite field name.
+        description
+            Description of the field to be inserted in the
+            metadata.
+        data_type
+            Valid SQLite data type. Default: "NUMERIC".
+        directional
+            On the links table, add both ``_ab`` and ``_ba``
+            columns for the given base name.
         """
         self.add_many([(field_name, description, data_type, directional)])
 
@@ -83,9 +92,12 @@ class FieldEditor:
         """
         Add fields to the data table in one transaction, in the order supplied.
 
-        :param fields: Tuples of ``(field_name, description[, data_type[,
+        Parameters
+        ----------
+        fields
+            Tuples of ``(field_name, description[, data_type[,
             directional]])``.  Omitted values use the defaults from
-            :meth:`add`.
+            `add`.
         """
         if not fields:
             return
@@ -132,9 +144,17 @@ class FieldEditor:
         """
         Return the stored description, or ``"not provided"`` if it has not been documented.
 
-        :param field_name: Column name, or ``name_*`` for a directional link
+        Parameters
+        ----------
+        field_name
+            Column name, or ``name_*`` for a directional link
             field.  Use the base name when there is no unsuffixed column of
-            that name.  :raises ValueError: If the field does not exist.
+            that name.
+
+        Raises
+        ------
+        ValueError
+            If the field does not exist.
         """
         keys = self._description_keys(field_name, self._columns_by_name())
         existing = self._find_description(self._table._connection._connection, keys)
@@ -144,11 +164,18 @@ class FieldEditor:
         """
         Write the description of an existing field immediately.
 
-        :param field_name: Column name or directional link field, as in
-            :meth:`get_description`.
-        :param description: New description for the field.
+        Parameters
+        ----------
+        field_name
+            Column name or directional link field, as in
+            `get_description`.
+        description
+            New description for the field.
 
-        :raises ValueError: If the field does not exist.
+        Raises
+        ------
+        ValueError
+            If the field does not exist.
         """
         self.set_descriptions([(field_name, description)])
 
@@ -156,10 +183,16 @@ class FieldEditor:
         """
         Write descriptions of existing fields in one transaction, in the order supplied.
 
-        :param descriptions: Tuples of ``(field_name, description)``. Field
-            names use the same rules as :meth:`get_description`.
+        Parameters
+        ----------
+        descriptions
+            Tuples of ``(field_name, description)``. Field
+            names use the same rules as `get_description`.
 
-        :raises ValueError: If a field does not exist.
+        Raises
+        ------
+        ValueError
+            If a field does not exist.
         """
         if not descriptions:
             return

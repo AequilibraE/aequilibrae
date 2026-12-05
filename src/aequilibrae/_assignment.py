@@ -47,8 +47,10 @@ class AssignmentBase(ABC):
         """
         Returns all algorithms available for use
 
-        :Returns:
-            :obj:`list`: Available algorithm names
+        Returns
+        -------
+        list
+            Available algorithm names
         """
         return self.all_algorithms
 
@@ -73,8 +75,10 @@ class AssignmentBase(ABC):
     def report(self) -> pd.DataFrame:
         """Returns the assignment convergence report
 
-        :Returns:
-           **DataFrame** (:obj:`pd.DataFrame`): Convergence report
+        Returns
+        -------
+        DataFrame : pd.DataFrame
+            Convergence report
         """
         if self.assignment is None:
             raise RuntimeError("Run the assignment before requesting its report")

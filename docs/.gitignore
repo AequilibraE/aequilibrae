@@ -1,0 +1,6 @@
+/_site/
+/.quarto/
+**/*.quarto_ipynb
+
+# quartodoc inventory read by the interlinks filter
+/objects.json

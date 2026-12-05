@@ -1,0 +1,20 @@
+---
+title: Python
+description: How to install and use the AequilibraE Python package.
+---
+
+How to install and use the AequilibraE Python package: working with projects and networks, computing paths, assigning
+traffic and demand, and extending a model with your own code.
+
+The methods behind each module, and the structure of an AequilibraE project, are described in the
+[technical documentation](../technical/index.qmd). This section holds what you need to put them to work:
+
+- [Installation](installation.qmd)
+- [Migrating to AequilibraE 2.0](migration-2.qmd), with the guides for the
+  [matrix](migration/matrices.qmd), [table](migration/tables.qmd),
+  [traffic assignment](migration/traffic-assignment.qmd) and
+  [route choice and transit](migration/route-choice-transit.qmd) APIs
+- [Examples gallery](examples/index.qmd)
+- [API reference](api/index.qmd)
+- [Development](development/index.qmd), including the [documentation](development/documentation.qmd) guide
+- [Support](support.qmd) and the [history](history.qmd) of AequilibraE

@@ -16,18 +16,25 @@ def split_links_at_stops(
     tolerance. New nodes are created at split points with IDs continuing from the maximum of the
     existing `a_node` and `b_node` values.
 
-    Args:
-        stops: GeoDataFrame of points
-        links: GeoDataFrame of linestrings. Must contain "a_node" and "b_node" columns.
-        tolerance: Search radius.
+    Parameters
+    ----------
+    stops
+        GeoDataFrame of points
+    links
+        GeoDataFrame of linestrings. Must contain "a_node" and "b_node" columns.
+    tolerance
+        Search radius.
 
-    Returns:
-        tuple[GeoDataFrame]: A tuple containing two GeoDataFrames:
-            - broken_links: The provided links where some have been split at stop locations.
-              Contains updated "a_node", "b_node", and "geometry". Original link attributes are
-              preserved (duplicated for splits).
-            - new_nodes: Point geometries representing the new nodes created at split locations,
-              with IDs starting from `start_node_id`.
+    Returns
+    -------
+    tuple[GeoDataFrame, GeoDataFrame]
+        A tuple containing two GeoDataFrames:
+
+        - broken_links: The provided links where some have been split at stop locations.
+          Contains updated "a_node", "b_node", and "geometry". Original link attributes are
+          preserved (duplicated for splits).
+        - new_nodes: Point geometries representing the new nodes created at split locations,
+          with IDs starting from `start_node_id`.
     """
 
     start_node_id = max(links.a_node.max(), links.b_node.max(), stops.stop_id.max()) + 1

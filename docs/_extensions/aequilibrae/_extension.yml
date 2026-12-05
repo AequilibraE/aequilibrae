@@ -1,0 +1,11 @@
+title: AequilibraE components
+author: Outer Loop Consulting
+version: 1.0.0
+quarto-required: ">=1.4.0"
+contributes:
+  shortcodes:
+    - ae.lua
+  filters:
+    - cards.lua
+    - related.lua
+    - page-actions.lua

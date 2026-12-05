@@ -9,15 +9,18 @@ from aequilibrae.project.project import Project
 def create_example(path: os.PathLike | str, from_model="sioux_falls") -> Project:
     """Copies an example model to a new project project and returns the project handle
 
-    :Arguments:
-        **path** (:obj:`str`): Path where to create a new model. must be a non-existing folder/directory.
-
-        **from_model** (:obj:`str`, *Optional*): Example to create from *sioux_falls*, *nauru* or *coquimbo*.
+    Parameters
+    ----------
+    path : str
+        Path where to create a new model. must be a non-existing folder/directory.
+    from_model : str, optional
+        Example to create from *sioux_falls*, *nauru* or *coquimbo*.
         Defaults to *sioux_falls*
 
-    :Returns:
-        **project** (:obj:`Project`): Aequilibrae Project handle (open)
-
+    Returns
+    -------
+    project : Project
+        Aequilibrae Project handle (open)
     """
     pth = Path(path)
     if pth.is_dir() and pth.exists():
@@ -40,5 +43,12 @@ def create_example(path: os.PathLike | str, from_model="sioux_falls") -> Project
 
 
 def list_examples() -> List[str]:
+    """List the example models that [](`~aequilibrae.examples.create_example`) can copy.
+
+    Returns
+    -------
+    list[str]
+        Names of the example models.
+    """
     pth = Path(__file__).parent.parent / "reference_files"
     return [str(x.stem) for x in pth.glob("*.zip")]

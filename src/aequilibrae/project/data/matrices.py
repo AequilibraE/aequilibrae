@@ -18,8 +18,10 @@ class Matrices:
     def __init__(self, matrices_path: str | Path) -> None:
         """Create the matrix table manager.
 
-        :Arguments:
-            **matrices_path** (:obj:`str` or :obj:`Path`): Directory containing
+        Parameters
+        ----------
+        matrices_path : str or Path
+            Directory containing
             matrix files.
         """
         self.folder: Path = Path(matrices_path)
@@ -93,36 +95,43 @@ class Matrices:
         Load a matrix file, optionally selecting an in-memory subset.
 
         Without ``subset``, the matrix is opened as a
-        :class:`~aequilibrae.matrix.MatrixStore` for generic OMX access.  When
+        [](`~aequilibrae.matrix.MatrixStore`) for generic OMX access.  When
         ``subset`` is provided, the selected matrices are copied into an
-        in-memory :class:`~aequilibrae.matrix.AequilibraeMatrix`, ready for
+        in-memory [](`~aequilibrae.matrix.AequilibraeMatrix`), ready for
         computation. Subset entries can be matrix names or matrix metadata
         queries, as described by
-        :meth:`~aequilibrae.matrix.AequilibraeMatrix.subset`.
+        [](`~aequilibrae.matrix.AequilibraeMatrix.subset`).
 
         If ``index_name`` is omitted, the only index in the OMX file is used
         when there is exactly one. If there are multiple indices and one is
         named ``main_index``, that index is used. Otherwise, pass
         ``index_name`` explicitly.
 
-        :Arguments:
-            **file_name** (:obj:`str`): The filename of the matrix.
+        Parameters
+        ----------
+        file_name : str
+            The filename of the matrix.
+        subset : Sequence, optional
+            Matrix names or metadata
+            queries to copy into an in-memory matrix. If omitted, returns a
+            [](`~aequilibrae.matrix.MatrixStore`) instead.
+        kwargs : dict[str, Any]
+            Other keyword arguments, passed
+            to ``from_file``.
 
-            **subset** (:obj:`Sequence`, *Optional*): Matrix names or metadata
-                queries to copy into an in-memory matrix. If omitted, returns a
-                :class:`MatrixStore` instead.
+        Returns
+        -------
+        matrix : aequilibrae.matrix.AequilibraeMatrix or aequilibrae.matrix.MatrixStore
+            An in-memory matrix
+            when ``subset`` is supplied, otherwise an OMX matrix store.
 
-            **kwargs** (:obj:`dict[str, Any]`): Other keyword arguments, passed
-                to ``from_file``.
-
-        :Returns:
-            **matrix** (:class:`~aequilibrae.matrix.AequilibraeMatrix` or
-                :class:`~aequilibrae.matrix.MatrixStore`): An in-memory matrix
-                when ``subset`` is supplied, otherwise an OMX matrix store.
-
-        :raises ValueError: If the file is missing, no usable index exists,
+        Raises
+        ------
+        ValueError
+            If the file is missing, no usable index exists,
             or multiple indices are ambiguous.
-        :raises OSError: If the requested OMX file cannot be opened or read.
+        OSError
+            If the requested OMX file cannot be opened or read.
         """
         path = self.folder / file_name
         if not path.is_file():
@@ -151,20 +160,22 @@ class Matrices:
         File system operations cannot be rolled back as part of the database transaction.
         Supplied metadata overrides the exported attributes without changing the source matrix.
 
-        :Arguments:
-            **file_name** (:obj:`str`): OMX file name relative to the project's matrix directory.
-
-            **matrix** (:obj:`AequilibraeMatrix` or :obj:`MatrixStore`): Matrix to export.
-
-            **procedure** (:obj:`str`, *Optional*): Producing procedure name.
-
-            **procedure_id** (:obj:`str`, *Optional*): Producing procedure ID.
-
-            **timestamp** (:obj:`str`, *Optional*): Result timestamp.
-
-            **description** (:obj:`str`, *Optional*): Human-readable description.
-
         Omitted metadata retains the source matrix's corresponding attributes.
+
+        Parameters
+        ----------
+        file_name : str
+            OMX file name relative to the project's matrix directory.
+        matrix : AequilibraeMatrix or MatrixStore
+            Matrix to export.
+        procedure : str, optional
+            Producing procedure name.
+        procedure_id : str, optional
+            Producing procedure ID.
+        timestamp : str, optional
+            Result timestamp.
+        description : str, optional
+            Human-readable description.
         """
         path = self.folder / file_name
         suffix = path.suffix

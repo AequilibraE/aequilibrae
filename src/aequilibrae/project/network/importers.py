@@ -114,18 +114,20 @@ class Importer:
     ) -> None:
         """Create an AequilibraE network from links and nodes in GMNS format.
 
-        :Arguments:
-            **link_file_path** (:obj:`str`): Path to a links csv file in GMNS format
-
-            **node_file_path** (:obj:`str`): Path to a nodes csv file in GMNS format
-
-            **use_group_path** (:obj:`str`, *Optional*): Path to a csv table containing groupings of uses.
+        Parameters
+        ----------
+        link_file_path : str
+            Path to a links csv file in GMNS format
+        node_file_path : str
+            Path to a nodes csv file in GMNS format
+        use_group_path : str, optional
+            Path to a csv table containing groupings of uses.
             This helps AequilibraE know when a GMNS use is actually a group of other GMNS uses
-
-            **geometry_path** (:obj:`str`, *Optional*): Path to a csv file containing geometry information
+        geometry_path : str, optional
+            Path to a csv file containing geometry information
             for a line object, if not specified in the link table
-
-            **srid** (:obj:`int`, *Optional*): Spatial Reference ID in which the GMNS geometries were created
+        srid : int, optional
+            Spatial Reference ID in which the GMNS geometries were created
         """
         from aequilibrae.project.network.gmns_builder import GMNSBuilder
 

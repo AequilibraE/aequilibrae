@@ -1,0 +1,84 @@
+/*-- scss:defaults --*/
+
+// Brand tokens, light (theme/tokens.css)
+$surface: #F4F3EF;
+$surface-raised: #FFFFFF;
+$surface-sunken: #EAE9E4;
+$line: #DDDDD8;
+$line-strong: #7E8287;
+$ink: #16191D;
+$ink-muted: #4E5257;
+$graphite: #16191D;
+$graphite-90: #2C2F32;
+$on-graphite: #F4F3EF;
+$cobalt: #2F5FE8;
+$cobalt-ink: #2A58DE;
+$cobalt-ink-hover: #1B3A9C;
+$cobalt-bright: #7C9BF5;
+$cobalt-soft: #E3E9FB;
+$success: #2A7042;
+$success-soft: #E3F0E6;
+$warning: #8A5A00;
+$warning-soft: #FAEFD6;
+$danger: #B3261E;
+
+// Bootstrap mapping
+$body-bg: $surface;
+$body-color: $ink;
+$body-secondary-color: $ink-muted;
+$text-muted: $ink-muted;
+$headings-color: $ink;
+$link-color: $cobalt-ink;
+$link-hover-color: $cobalt-ink-hover;
+$border-color: $line;
+$primary: $graphite;
+$secondary: $ink-muted;
+$info: $cobalt-ink;
+$light: $surface-sunken;
+$dark: $graphite;
+
+$code-bg: $surface-sunken;
+$code-color: $ink;
+$btn-code-copy-color: $cobalt-ink;
+$btn-code-copy-color-active: $cobalt-ink-hover;
+
+$input-bg: $surface-raised;
+$input-color: $ink;
+$input-border-color: $line-strong;
+$input-focus-border-color: $cobalt;
+$input-placeholder-color: $ink-muted;
+$dropdown-bg: $surface-raised;
+$dropdown-border-color: $line;
+$dropdown-link-color: $ink;
+$dropdown-link-hover-bg: $surface-sunken;
+$popover-bg: $surface-raised;
+
+$navbar-bg: $surface-raised;
+$navbar-fg: $ink-muted;
+$navbar-hl: $cobalt-ink;
+$navbar-brand: $ink;
+$navbar-brand-hl: $ink;
+
+$sidebar-bg: $surface;
+$sidebar-fg: $ink-muted;
+$sidebar-hl: $cobalt-ink;
+$toc-color: $ink-muted;
+$toc-active-border: $cobalt-ink;
+$toc-inactive-border: $line;
+$footer-bg: $graphite;
+$footer-fg: $on-graphite;
+
+$table-border-color: $line;
+$table-group-separator-color: $line-strong;
+
+$callout-color-note: $cobalt-ink;
+$callout-color-tip: $success;
+$callout-color-warning: $warning;
+$callout-color-caution: $danger;
+$callout-color-important: $ink;
+
+@import "defaults";
+
+/*-- scss:rules --*/
+
+@import "rules";

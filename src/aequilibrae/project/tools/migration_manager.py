@@ -53,11 +53,15 @@ class Migration:
 
         If the ``migrations`` table is not present all migrations are considered ``MISSING``.
 
-        :Arguments:
-            **conn** (:obj:`sqlite3.Connection`): SQLite database connection.
+        Parameters
+        ----------
+        conn : sqlite3.Connection
+            SQLite database connection.
 
-        :Returns:
-            **status** (:obj:`MigrationStatus`): Migration status enum.
+        Returns
+        -------
+        status : MigrationStatus
+            Migration status enum.
         """
         res = conn.execute("SELECT status FROM migrations WHERE id=?", (self.id,)).fetchone()
         return MigrationStatus.MISSING if res is None else MigrationStatus[res[0]]
@@ -69,10 +73,12 @@ class Migration:
         If the migration is not present in the table it will be inserted. If it is present and the new status is an
         'upgrade' or ``force=True``, then it will be updated. Otherwise no change will be made.
 
-        :Arguments:
-            **conn** (:obj:`sqlite3.Connection`): SQLite database connection.
-
-            **status** (:obj:`MigrationStatus`): Migration status enum.
+        Parameters
+        ----------
+        conn : sqlite3.Connection
+            SQLite database connection.
+        status : MigrationStatus
+            Migration status enum.
         """
         res = conn.execute("SELECT status FROM migrations WHERE id=?", (self.id,)).fetchone()
         if res is None:
@@ -97,8 +103,10 @@ class Migration:
         Marking a migration as 'seen' will add it to the ``migrations`` table as ``MISSING`` if it is not already
         present. If it is present no change is made.
 
-        :Arguments:
-            **conn** (:obj:`sqlite3.Connection`): SQLite database connection.
+        Parameters
+        ----------
+        conn : sqlite3.Connection
+            SQLite database connection.
         """
         self.mark_as(conn, MigrationStatus.MISSING, force=False)
 
@@ -108,10 +116,12 @@ class Migration:
 
         Successful application will mark the migration as ``APPLIED``.
 
-        :Arguments:
-            **conn** (:obj:`sqlite3.Connection`): Main SQLite database connection. Used for the migrations table.
-
-            **connections** (:obj:`dict[str, Optional[sqlite3.Connection]]`): Named SQLite connections. Passed as
+        Parameters
+        ----------
+        conn : sqlite3.Connection
+            Main SQLite database connection. Used for the migrations table.
+        connections : dict[str, Optional[sqlite3.Connection]]
+            Named SQLite connections. Passed as
             keyword arguments to the migration's ``migrate`` function.
         """
         self._apply_python(connections)
@@ -132,14 +142,16 @@ class Migration:
 
 
 class MigrationManager:
-    r"""
-    Small utility class to manage, validate, and apply a set of ``Migration``\s.
+    """
+    Small utility class to manage, validate, and apply a set of ``Migration`` objects.
 
-    :Arguments:
-        **migration_file** (:obj:`pathlib.Path`): A path to a Python file which defines a global ``migrations``
+    Parameters
+    ----------
+    migration_file : pathlib.Path
+        A path to a Python file which defines a global ``migrations``
         variable as a list of ``pathlib.Path`` objects.
-
-        **database** (:obj:`str`, optional): Name of the closure connection that owns the ``migrations`` table.
+    database : str, optional
+        Name of the closure connection that owns the ``migrations`` table.
         Defaults to ``'transit'`` when the migration file lives under a transit directory and ``'project'`` otherwise.
     """
 
@@ -212,11 +224,15 @@ class MigrationManager:
 
         If the ``migrations`` table is not present all migrations are considered ``MISSING``.
 
-        :Arguments:
-            **closure** (:obj:`ConnectionClosure`): The scenario's connection closure.
+        Parameters
+        ----------
+        closure : ConnectionClosure
+            The scenario's connection closure.
 
-        :Returns:
-            **status** (:obj:`dict[int, MigrationStatus]`): Migration status enums by their ID.
+        Returns
+        -------
+        status : dict[int, MigrationStatus]
+            Migration status enums by their ID.
         """
         with closure.transaction():
             conn = self._database_connection(closure)
@@ -231,8 +247,10 @@ class MigrationManager:
         Marking a migration as 'seen' will add it to the ``migrations`` table as ``MISSING`` if it is not already
         present. If it is present no change is made.
 
-        :Arguments:
-            **closure** (:obj:`ConnectionClosure`): The scenario's connection closure.
+        Parameters
+        ----------
+        closure : ConnectionClosure
+            The scenario's connection closure.
         """
         with closure.transaction():
             conn = self._database_connection(closure)
@@ -264,8 +282,10 @@ class MigrationManager:
         If an out-of-order migration is detected a ``RuntimeError`` will be raised and manual intervention will be
         required.
 
-        :Arguments:
-            **closure** (:obj:`ConnectionClosure`): The scenario's connection closure.
+        Parameters
+        ----------
+        closure : ConnectionClosure
+            The scenario's connection closure.
         """
         with closure.transaction():
             conn = self._database_connection(closure)
@@ -279,10 +299,12 @@ class MigrationManager:
 
         Optionally skip some migrations. Take care when skipping migrations.
 
-        :Arguments:
-            **closure** (:obj:`ConnectionClosure`): The scenario's connection closure.
-
-            **skip** (:obj:`set[int]`): Set of migration IDs to skip.
+        Parameters
+        ----------
+        closure : ConnectionClosure
+            The scenario's connection closure.
+        skip : set[int]
+            Set of migration IDs to skip.
         """
         if skip is None:
             skip = set()

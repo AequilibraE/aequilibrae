@@ -36,20 +36,21 @@ class GTFSRouteSystemBuilder(WorkerThread):
     ) -> None:
         """Instantiates a transit class for the network
 
-        :Arguments:
-
-            **project** (:obj:`Project`): Supply the project into which this GTFS will be imported
-
-            **agency_identifier** (:obj:`str`): ID for the agency this feed refers to (e.g. 'CTA')
-
-            **file_path** (:obj:`str`): Full path to the GTFS feed
-                (e.g. 'D:/project/my_gtfs_feed.zip')
-
-            **day** (:obj:`str`, *Optional*): Service data contained in this field to be imported
-                (e.g. '2019-10-04')
-
-            **description** (:obj:`str`, *Optional*): Description for this feed
-                (e.g. 'CTA19 fixed by John after coffee')
+        Parameters
+        ----------
+        project : Project
+            Supply the project into which this GTFS will be imported
+        agency_identifier : str
+            ID for the agency this feed refers to (e.g. 'CTA')
+        file_path : str
+            Full path to the GTFS feed
+            (e.g. 'D:/project/my_gtfs_feed.zip')
+        day : str, optional
+            Service data contained in this field to be imported
+            (e.g. '2019-10-04')
+        description : str, optional
+            Description for this feed
+            (e.g. 'CTA19 fixed by John after coffee')
         """
         WorkerThread.__init__(self, None)
 
@@ -91,8 +92,10 @@ class GTFSRouteSystemBuilder(WorkerThread):
     def set_capacities(self, capacities: dict):
         """Sets default capacities for modes/vehicles.
 
-        :Arguments:
-            **capacities** (:obj:`dict`): Dictionary with GTFS types as keys, each with a list
+        Parameters
+        ----------
+        capacities : dict
+            Dictionary with GTFS types as keys, each with a list
             of 3 items for values for capacities: seated and total i.e. -> "{0: [150, 300],...}"
         """
         self.gtfs_data._set_capacities(capacities)
@@ -100,8 +103,10 @@ class GTFSRouteSystemBuilder(WorkerThread):
     def set_pces(self, pces: dict):
         """Sets default passenger car equivalent (PCE) factor for each GTFS mode.
 
-        :Arguments:
-            **pces** (:obj:`dict`): Dictionary with GTFS types as keys and the corresponding PCE
+        Parameters
+        ----------
+        pces : dict
+            Dictionary with GTFS types as keys and the corresponding PCE
             value i.e. -> "{0: 2.0,...}"
         """
         self.gtfs_data._set_pces(pces)
@@ -109,8 +114,10 @@ class GTFSRouteSystemBuilder(WorkerThread):
     def set_maximum_speeds(self, max_speeds: pd.DataFrame):
         """Sets the maximum speeds to be enforced at segments.
 
-        :Arguments:
-            **max_speeds** (:obj:`pd.DataFrame`): Requires 4 fields: mode, min_distance, max_distance, speed.
+        Parameters
+        ----------
+        max_speeds : pd.DataFrame
+            Requires 4 fields: mode, min_distance, max_distance, speed.
             Distances are in metres and speeds in metres per second.
             Modes not covered in the data will not be touched and distance brackets not covered will receive
             the maximum speed, with a warning
@@ -123,18 +130,22 @@ class GTFSRouteSystemBuilder(WorkerThread):
     def dates_available(self) -> list:
         """Returns a list of all dates available for this feed.
 
-        :Returns:
-            **feed dates** (:obj:`list`): list of all dates available for this feed
+        Returns
+        -------
+        feed dates : list
+            list of all dates available for this feed
         """
         return deepcopy(self.gtfs_data.feed_dates)
 
     def set_allow_map_match(self, allow=True):
         """Changes behavior for finding transit-link shapes. Defaults to ``True``.
 
-        :Arguments:
-              **allow** (:obj:`bool` *Optional*): If ``True``, allows uses map-matching in search of precise
-              transit_link shapes. If ``False``, sets transit_link shapes equal to straight lines between
-              stops. In the presence of GTFS raw shapes it has no effect.
+        Parameters
+        ----------
+        allow : bool, optional
+            If ``True``, allows uses map-matching in search of precise
+            transit_link shapes. If ``False``, sets transit_link shapes equal to straight lines between
+            stops. In the presence of GTFS raw shapes it has no effect.
         """
 
         self.__do_execute_map_matching = allow
@@ -145,10 +156,12 @@ class GTFSRouteSystemBuilder(WorkerThread):
         Defaults to map-matching Bus routes (type 3) only, including extended bus types such as 700.
 
         For a reference of route types, see the inputs for
-        `route_type here <https://gtfs.org/documentation/schedule/reference/#routestxt>`_.
+        [route_type here](https://gtfs.org/documentation/schedule/reference/#routestxt).
 
-        :Arguments:
-            **route_types** (:obj:`List[int]` or :obj:`Tuple[int]`): Default is ``(3,)``, for bus only
+        Parameters
+        ----------
+        route_types : List[int] or Tuple[int]
+            Default is ``(3,)``, for bus only
         """
         if not isinstance(route_types, list) and not isinstance(route_types, tuple):
             raise TypeError("Route_types must be list or tuple")
@@ -174,16 +187,20 @@ class GTFSRouteSystemBuilder(WorkerThread):
     def set_agency_identifier(self, agency_id: str) -> None:
         """Adds agency ID to this GTFS for use on import.
 
-        :Arguments:
-            **agency_id** (:obj:`str`): ID for the agency this feed refers to (e.g. 'CTA')
+        Parameters
+        ----------
+        agency_id : str
+            ID for the agency this feed refers to (e.g. 'CTA')
         """
         self.gtfs_data.agency.agency = agency_id
 
     def set_feed(self, feed_path: str) -> None:
         """Sets GTFS feed source to be used.
 
-        :Arguments:
-            **file_path** (:obj:`str`): Full path to the GTFS feed (e.g. 'D:/project/my_gtfs_feed.zip')
+        Parameters
+        ----------
+        file_path : str
+            Full path to the GTFS feed (e.g. 'D:/project/my_gtfs_feed.zip')
         """
         self.gtfs_data.set_feed_path(feed_path)
         self.gtfs_data.agency.feed_date = self.gtfs_data.feed_date
@@ -191,9 +208,11 @@ class GTFSRouteSystemBuilder(WorkerThread):
     def set_description(self, description: str) -> None:
         """Adds description to be added to the imported layers metadata
 
-        :Arguments:
-            **description** (:obj:`str`): Description for this feed
-                (e.g. 'CTA2019 fixed by John Doe after strong coffee')
+        Parameters
+        ----------
+        description : str
+            Description for this feed
+            (e.g. 'CTA2019 fixed by John Doe after strong coffee')
         """
         self.description = description
 
@@ -204,8 +223,10 @@ class GTFSRouteSystemBuilder(WorkerThread):
     def load_date(self, service_date: str) -> None:
         """Loads the transit services available for *service_date*
 
-        :Arguments:
-            **service_date** (:obj:`str`): Service data contained in this field to be imported (e.g. '2019-10-04')
+        Parameters
+        ----------
+        service_date : str
+            Service data contained in this field to be imported (e.g. '2019-10-04')
         """
         if self.srid is None:
             raise ValueError("We cannot load data without an SRID")
@@ -437,8 +458,10 @@ class GTFSRouteSystemBuilder(WorkerThread):
     def builds_map_matchers(self):
         """Build the graph for links for a certain mode while splitting the closest links at stops' projection
 
-        :Arguments:
-            **mode_id** (:obj:`int`): Mode ID for which we will build the graph for
+        Parameters
+        ----------
+        mode_id : int
+            Mode ID for which we will build the graph for
         """
 
         all_link_gdf = self.project.tables.links.data

@@ -1,0 +1,42 @@
+---
+title: Support and sponsors
+description: How to get paid or free support for AequilibraE, and who sponsors its development.
+---
+
+## Support
+
+AequilibraE was created by [Pedro Camargo](https://www.linkedin.com/in/pedrocamargo/), and is maintained by
+[Outer Loop Consulting](https://www.outerloop.io/aequilibrae/) under Pedro's leadership.
+
+### Paid support
+
+To know more about expert professional support and other commercial services for AequilibraE users,
+please visit [Outer Loop Consulting](https://www.outerloop.io/aequilibrae/) or contact
+
+### Free support
+
+To obtain free community support, you can join the [AequilibraE Google Group](https://groups.google.com/forum/#!forum/aequilibrae)
+and send your question there.
+
+Please note that all questions and answers in this forum are public
+
+## Sponsors {#sponsors}
+
+Sponsoring AequilibraE's maintenance and new features is the best way to guarantee that the bugs you need
+fixed and the features your projects require are incorporated quickly into the software. Please contact
+aequilibrae@outerloop.io for sponsoring opportunities.
+
+| Maintenance sponsors | |
+|------|------------------------------------------------------------------------------------|
+| 2027 | [Outer Loop Consulting](https://www.outerloop.io) |
+| 2026 | [Outer Loop Consulting](https://www.outerloop.io) |
+| 2025 | [Outer Loop Consulting](https://www.outerloop.io) |
+| 2024 | [Outer Loop Consulting](https://www.outerloop.io) - [ADEME](https://www.ademe.fr) |
+| 2023 | [Outer Loop Consulting](https://www.outerloop.io) - [La Fabrique des Mobilités](https://lafabriquedesmobilites.fr/) - [EGIS France](https://www.egis.fr/) |
+| 2022 | [Outer Loop Consulting](https://www.outerloop.io) |
+| 2021 | [Outer Loop Consulting](https://www.outerloop.io) |
+| 2016 | [Instituto de Pesquisa Econômica Aplicada](https://www.ipea.gov.br) |
+
+| Feature sponsors | |
+|------|------------------------------------------------------------------------------------|
+| 2023 | GTFS import - [La Fabrique des Mobilités](https://lafabriquedesmobilites.fr/)<br>Transit assignment - [EGIS France](https://www.egis.fr/)<br>Select Link Analysis - [Outer Loop Consulting](https://www.outerloop.io) |

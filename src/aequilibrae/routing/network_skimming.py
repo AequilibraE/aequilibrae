@@ -17,28 +17,39 @@ logger = logging.getLogger(__name__)
 
 class NetworkSkimming(WorkerThread):
     """
+    Compute skim matrices between the centroids of a graph.
 
-    .. code-block:: python
+    Parameters
+    ----------
+    graph : Graph
+        Prepared graph with the cost and skimming fields.
+    project : Project, optional
+        Project that owns the results.
 
-        >>> from aequilibrae.routing import NetworkSkimming
+    Examples
+    --------
+    ```python
+    >>> from aequilibrae.routing import NetworkSkimming
 
-        >>> project = create_example(project_path)
-        >>> graph = project.road.build_graph('c', 'distance', skimming=['distance'], compact=True)
+    >>> project = create_example(project_path)
+    >>> graph = project.road.build_graph('c', 'distance', skimming=['distance'], compact=True)
 
-        >>> skm = NetworkSkimming(graph)
-        >>> skm.execute()
+    >>> skm = NetworkSkimming(graph)
+    >>> skm.execute()
 
-        # The skim report (if any error generated) is available here
-        >>> skm.report
-        []
+    # The skim report (if any error generated) is available here
+    >>> skm.report
+    []
 
-        # To access the in-memory skim matrix
-        >>> matrix = skm.results.skims
+    # To access the in-memory skim matrix
+    >>> matrix = skm.results.skims
 
-        # Or you can save the results to disk
-        >>> matrix.save_as_omx(project_path / 'skimming_result.omx')
+    # Or you can save the results to disk
+    >>> matrix.save_as_omx(project_path / 'skimming_result.omx')
 
-        >>> project.close()
+    >>> project.close()
+
+    ```
     """
 
     signal = SIGNAL(object)
@@ -123,7 +134,9 @@ class NetworkSkimming(WorkerThread):
         Resulting number of cores will be adjusted to a minimum of zero or the maximum available in the system if the
         inputs result in values outside those limits
 
-        :Arguments:
-            **cores** (:obj:`int`): Number of cores to be used in computation
+        Parameters
+        ----------
+        cores : int
+            Number of cores to be used in computation
         """
         self.cores = clamp_cores(cores)

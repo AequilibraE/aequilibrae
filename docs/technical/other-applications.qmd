@@ -1,0 +1,14 @@
+---
+title: "Other applications"
+description: "AequilibraE applications that do not match a specific subject."
+---
+
+In this section, we bring some of AequilibraE's applications that do not match a specific
+subject.
+
+- [SimWrapper](simwrapper.qmd)
+
+::: {.ae-related title="Examples"}
+- [Create a zone system based on hex bins](../python/examples/other_applications/create_zoning.ipynb)
+- [Creating Delaunay lines](../python/examples/other_applications/delaunay_lines.ipynb)
+:::

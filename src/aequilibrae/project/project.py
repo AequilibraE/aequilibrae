@@ -33,28 +33,40 @@ logger = logging.getLogger(__name__)
 class Project:
     """AequilibraE project class
 
-    .. code-block:: python
-        :caption: Create Project
+    Parameters
+    ----------
+    project_path
+        Full path to the project data folder.
 
-        >>> new_project = Project.create(project_path)
+    Raises
+    ------
+    FileNotFoundError
+        If the project database does not exist.
 
-        # Safely closes the project
-        >>> new_project.close()
+    Examples
+    --------
+    Create Project
 
-    .. code-block:: python
-        :caption: Open Project
+    ```python
+    >>> new_project = Project.create(project_path)
 
-        >>> existing_project = Project(project_path)
+    # Safely closes the project
+    >>> new_project.close()
 
-        >>> existing_project.close()
+    ```
+
+    Open Project
+
+    ```python
+    >>> existing_project = Project(project_path)
+
+    >>> existing_project.close()
+
+    ```
     """
 
     def __init__(self, project_path: os.PathLike | str) -> None:
-        """Load a ready-to-use project from disk.
-
-        :param project_path: Full path to the project data folder.
-        :raises FileNotFoundError: If the project database does not exist.
-        """
+        """Load a ready-to-use project from disk."""
         base_path = Path(project_path)
         file_name = base_path / "project_database.sqlite"
 
@@ -162,9 +174,20 @@ class Project:
     def create(cls, project_path: os.PathLike | str) -> "Project":
         """Create a ready-to-use project.
 
-        :param project_path: Full path to a new project data folder.
-        :returns: The open project, usable as a context manager.
-        :raises FileExistsError: If the destination already exists.
+        Parameters
+        ----------
+        project_path
+            Full path to a new project data folder.
+
+        Returns
+        -------
+        Project
+            The open project, usable as a context manager.
+
+        Raises
+        ------
+        FileExistsError
+            If the destination already exists.
         """
         self = object.__new__(cls)
         base_path = Path(project_path)
@@ -240,13 +263,17 @@ class Project:
         If skipping a specific migration is required, use the ``aequilibrae.project.tools.MigrationManager`` object
         directly. Consult it's documentation page for details. Take care when skipping migrations.
 
-        :Arguments:
-            **ignore_project** (:obj:`bool`, optional): Ignore the project database. No direct migrations will be
-                  applied. Defaults to False.
-            **ignore_transit** (:obj:`bool`, optional): Ignore the transit database. No direct migrations will be
-                  applied. Defaults to False.
-            **ignore_results** (:obj:`bool`, optional): Ignore the results database. No direct migrations will be
-                  applied. Defaults to False.
+        Parameters
+        ----------
+        ignore_project : bool, optional
+            Ignore the project database. No direct migrations will be
+            applied. Defaults to False.
+        ignore_transit : bool, optional
+            Ignore the transit database. No direct migrations will be
+            applied. Defaults to False.
+        ignore_results : bool, optional
+            Ignore the results database. No direct migrations will be
+            applied. Defaults to False.
         """
 
         logger.info("Starting database upgrades")
@@ -321,8 +348,10 @@ class Project:
         """
         Lists the existing scenarios.
 
-        :Returns:
-            **scenarios** (:obj:`pd.DataFrame`): Pandas DataFrame with existing scenarios
+        Returns
+        -------
+        scenarios : pd.DataFrame
+            Pandas DataFrame with existing scenarios
         """
         with self.db_connection as conn:
             return pd.read_sql("SELECT * FROM scenarios", conn)
@@ -331,9 +360,10 @@ class Project:
         """
         Switch the active scenario.
 
-        :Arguments:
-            **scenario_name** (:obj:`str`): name of the scenario to be activated
-
+        Parameters
+        ----------
+        scenario_name : str
+            name of the scenario to be activated
         """
         with commit_and_close(self.root_scenario.path_to_file, spatial=False) as conn:
             if conn.execute("SELECT 1 FROM scenarios where scenario_name=?", (scenario_name,)).fetchone() is None:
@@ -362,10 +392,12 @@ class Project:
         """
         Creates an empty scenario, without any links, nodes, and zones.
 
-        :Arguments:
-            **scenario_name** (:obj:`str`): scenario name
-
-            **description** (:obj:`str`): useful scenario description
+        Parameters
+        ----------
+        scenario_name : str
+            scenario name
+        description : str
+            useful scenario description
         """
         scenario_path = self.root_scenario.base_path / "scenarios" / scenario_name
 
@@ -406,10 +438,12 @@ class Project:
         """
         Clones the active scenario.
 
-        :Arguments:
-            **scenario_name** (:obj:`str`): scenario name
-
-            **description** (:obj:`str`): useful scenario description
+        Parameters
+        ----------
+        scenario_name : str
+            scenario name
+        description : str
+            useful scenario description
         """
         scenario_path = self.root_scenario.base_path / "scenarios" / scenario_name
 

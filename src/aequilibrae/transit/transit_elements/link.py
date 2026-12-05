@@ -10,20 +10,22 @@ from aequilibrae.transit.constants import TRANSIT_LINK_RANGE, Constants
 class Link:
     """Transit link element.
 
-    * transit_link (:obj:`int`): ID of the transit link (updated when inserted in the database)
-    * from_stop (:obj:`str`): Origin of the transit connection
-    * to_stop (:obj:`str`): Destination of the transit connection
-    * pair (:obj:`str`): Identifier of the stop pair as FROM_ID##TO_ID. For identification only
-    * geo (:obj:`LineString`): Geometry of the transit link as direct connection between stops
-    * length (:obj:`float`): Link length measured directly from the geometry object
-    * type (:obj:`int`): Route type (mode) for this transit link
-    * srid (:obj:`int`): srid of our working database
+    * transit_link (`int`): ID of the transit link (updated when inserted in the database)
+    * from_stop (`str`): Origin of the transit connection
+    * to_stop (`str`): Destination of the transit connection
+    * pair (`str`): Identifier of the stop pair as FROM_ID##TO_ID. For identification only
+    * geo (`LineString`): Geometry of the transit link as direct connection between stops
+    * length (`float`): Link length measured directly from the geometry object
+    * type (`int`): Route type (mode) for this transit link
+    * srid (`int`): srid of our working database
     """
 
     def __init__(self, srid) -> None:
         """
-        :Arguments:
-            *srid* (:obj:`int`): srid of our working database
+        Parameters
+        ----------
+        srid : int
+            srid of our working database
         """
 
         self.__dict__["from_stop"] = ""

@@ -14,64 +14,71 @@ from aequilibrae.utils.core_setter import resolve_cores
 class Ipf:
     """Iterative proportional fitting procedure
 
-    .. code-block:: python
+    Parameters
+    ----------
+    project
+        Optional project supplying default parameters and owning saved results. If omitted,
+        library defaults are used and `save_to_project` requires an explicit project.
+    matrix : AequilibraeMatrix
+        Seed Matrix
+    vectors : pd.DataFrame
+        Dataframe with the vectors to be used for the IPF
+    row_field : str
+        Field name that contains the data for the row totals
+    column_field : str
+        Field name that contains the data for the column totals
+    parameters : str, optional
+        Convergence parameters. Defaults to those in the parameter file
+    nan_as_zero : bool, optional
+        If Nan values should be treated as zero. Defaults to ``True``
 
-        >>> from aequilibrae.distribution import Ipf
+    Attributes
+    ----------
+    output : AequilibraeMatrix
+        Result Matrix
+    report : list
+        Iteration and convergence report
+    error : str
+        Error description
 
-        >>> project = create_example(project_path)
+    Examples
+    --------
+    ```python
+    >>> from aequilibrae.distribution import Ipf
 
-        >>> matrix = project.matrices.get_matrix("demand.omx", subset=["matrix"])
+    >>> project = create_example(project_path)
 
-        >>> vectors = pd.DataFrame(
-        ...     {"productions": np.zeros(len(matrix.index)), "attractions": np.zeros(len(matrix.index))},
-        ...     index=matrix.index,
-        ... )
+    >>> matrix = project.matrices.get_matrix("demand.omx", subset=["matrix"])
 
-        >>> core = next(iter(matrix))
-        >>> vectors["productions"] = matrix[core].sum(axis=1)
-        >>> vectors["attractions"] = matrix[core].sum(axis=0)
+    >>> vectors = pd.DataFrame(
+    ...     {"productions": np.zeros(len(matrix.index)), "attractions": np.zeros(len(matrix.index))},
+    ...     index=matrix.index,
+    ... )
 
-        >>> ipf_args = {"matrix": matrix,
-        ...             "vectors": vectors,
-        ...             "row_field": "productions",
-        ...             "column_field": "attractions",
-        ...             "nan_as_zero": False}
+    >>> core = next(iter(matrix))
+    >>> vectors["productions"] = matrix[core].sum(axis=1)
+    >>> vectors["attractions"] = matrix[core].sum(axis=0)
 
-        >>> fratar = Ipf(**ipf_args)
-        >>> fratar.fit()
+    >>> ipf_args = {"matrix": matrix,
+    ...             "vectors": vectors,
+    ...             "row_field": "productions",
+    ...             "column_field": "attractions",
+    ...             "nan_as_zero": False}
 
-        # We can get back to our OMX matrix in the end
-        >>> fratar.output.save_as_omx(Path(my_folder_path) / "to_omx_output.omx")
+    >>> fratar = Ipf(**ipf_args)
+    >>> fratar.fit()
 
-        >>> project.close()
+    # We can get back to our OMX matrix in the end
+    >>> fratar.output.save_as_omx(Path(my_folder_path) / "to_omx_output.omx")
+
+    >>> project.close()
+
+    ```
     """
 
     def __init__(self, project=None, **kwargs):
         """
         Instantiates the IPF problem
-
-        :param project: Optional project supplying default parameters and owning saved results. If omitted,
-            library defaults are used and :meth:`save_to_project` requires an explicit project.
-
-        :Arguments:
-            **matrix** (:obj:`AequilibraeMatrix`): Seed Matrix
-
-            **vectors** (:obj:`pd.DataFrame`): Dataframe with the vectors to be used for the IPF
-
-            **row_field** (:obj:`str`): Field name that contains the data for the row totals
-
-            **column_field** (:obj:`str`): Field name that contains the data for the column totals
-
-            **parameters** (:obj:`str`, *Optional*): Convergence parameters. Defaults to those in the parameter file
-
-            **nan_as_zero** (:obj:`bool`, *Optional*): If Nan values should be treated as zero. Defaults to ``True``
-
-        :Results:
-            **output** (:obj:`AequilibraeMatrix`): Result Matrix
-
-            **report** (:obj:`list`): Iteration and convergence report
-
-            **error** (:obj:`str`): Error description
         """
         self.project = project
         self.cpus = 0
@@ -198,10 +205,12 @@ class Ipf:
     def save_to_project(self, file_name: str, project=None) -> None:
         """Saves the matrix output to the project file
 
-        :Arguments:
-            **file_name** (:obj:`str`): Name for the OMX matrix file
-
-            **project** (:obj:`Project`, *Optional*): Project we want to save the results to.
+        Parameters
+        ----------
+        file_name : str
+            Name for the OMX matrix file
+        project : Project, optional
+            Project we want to save the results to.
             Defaults to the explicitly supplied constructor project
         """
 

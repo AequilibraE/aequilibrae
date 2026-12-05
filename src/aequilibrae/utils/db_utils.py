@@ -122,7 +122,7 @@ class NestedTransactionManager:
         """The SQLite connection owned by this manager.
 
         Table code should normally obtain this connection from
-        :meth:`transaction`; this property is for read-only integrations such
+        `transaction`; this property is for read-only integrations such
         as pandas that cannot consume a transaction context.
         """
         if self.__connection is None:
@@ -433,8 +433,8 @@ def safe_connect(filepath: PathLike[str] | str, missing_ok: bool = False, factor
 class commit_and_close:
     """Legacy standalone connection context manager.
 
-    New project code must use :class:`ConnectionClosure` and a
-    :class:`NestedTransactionManager` instead.
+    New project code must use `ConnectionClosure` and a
+    `NestedTransactionManager` instead.
     """
 
     def __init__(

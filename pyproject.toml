@@ -67,19 +67,15 @@ build = [
 ]
 
 docs = [
-  "enum34",
-  "Sphinx",
-  "pydata-sphinx-theme",
-  "sphinx_autodoc_annotation",
+  "quartodoc",
+  "griffe<2",  # quartodoc 0.11 fails with griffe 2
+  "jupytext",
+  "nbclient",
+  "ipykernel",
+  "ipywidgets",  # progress bars inside the example notebooks
   "matplotlib",
   "folium",
   "mapclassify",
-  "sphinx-gallery",
-  "sphinx-copybutton",
-  "sphinx-design",
-  "sphinx-git",
-  "nbconvert",
-  "sphinx-subfigure"
 ]
 
 tests = [
@@ -105,9 +101,6 @@ dev = [
   "scipy-stubs",
 ]
 
-[tool.uv.extra-build-dependencies]
-sphinx-autodoc-annotation = ["setuptools"]
-
 # CLIs
 [project.scripts]
 aeq = "aequilibrae.project.tools.cli:cli"
@@ -120,7 +113,6 @@ package = "aequilibrae"
 Build = ["spin.cmds.meson.build", "spin.cmds.pip.install", "spin.cmds.build.sdist", "spin.cmds.build.wheel"]
 Checks = ["spin.cmds.meson.test", ".spin/cmds.py:lint", ".spin/cmds.py:doctest"]
 Environments = ["spin.cmds.meson.python", "spin.cmds.meson.ipython", "spin.cmds.meson.shell", "spin.cmds.meson.run"]
-Documentation = ["spin.cmds.meson.docs"]
 Debugging = ["spin.cmds.meson.gdb", "spin.cmds.meson.lldb"]
 Introspection = ["spin.cmds.meta.introspect"]
 

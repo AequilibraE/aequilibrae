@@ -26,8 +26,10 @@ class Results(NonSpatialProjectTable):
     ) -> None:
         """Create the result table.
 
-        :Arguments:
-            **results_connection** (:obj:`NestedTransactionManager`): Manager for
+        Parameters
+        ----------
+        results_connection : NestedTransactionManager
+            Manager for
             result metadata and data tables in the results database.
         """
         super().__init__(results_connection)
@@ -56,35 +58,39 @@ class Results(NonSpatialProjectTable):
         """
         Create one table and its metadata record.
 
-        :Arguments:
-            **table_name** (:obj:`str`): Unique SQLite table name.
-
-            **data** (:obj:`pandas.DataFrame`): Result values to persist.
-
-            **index** (:obj:`bool`, *Optional*): Include the index of the DataFrame in the table, creates a SQLite index
-              if enabled.
-
-            **procedure** (:obj:`str`, *Optional*): Producing procedure name.
-
-            **procedure_id** (:obj:`str`, *Optional*): Producing procedure ID.
-
-            **procedure_report** (:obj:`dict`, *Optional*): JSON-serialisable
+        Parameters
+        ----------
+        table_name : str
+            Unique SQLite table name.
+        data : pandas.DataFrame
+            Result values to persist.
+        index : bool, optional
+            Include the index of the DataFrame in the table, creates a SQLite index
+            if enabled.
+        procedure : str, optional
+            Producing procedure name.
+        procedure_id : str, optional
+            Producing procedure ID.
+        procedure_report : dict, optional
+            JSON-serialisable
             procedure report.
+        timestamp : str, optional
+            Result timestamp.
+        description : str, optional
+            Human-readable description.
+        scenario : str, optional
+            Scenario label.
+        year : str, optional
+            Model-year label.
+        reference_table : str
+            Referenced project table.
+        dtype : dict, optional
+            SQLite type overrides by column.
 
-            **timestamp** (:obj:`str`, *Optional*): Result timestamp.
-
-            **description** (:obj:`str`, *Optional*): Human-readable description.
-
-            **scenario** (:obj:`str`, *Optional*): Scenario label.
-
-            **year** (:obj:`str`, *Optional*): Model-year label.
-
-            **reference_table** (:obj:`str`): Referenced project table.
-
-            **dtype** (:obj:`dict`, *Optional*): SQLite type overrides by column.
-
-        :Returns:
-            **result record** (:obj:`Any`): Generated frozen metadata record.
+        Returns
+        -------
+        result record : Any
+            Generated frozen metadata record.
         """
         if not isinstance(data, pd.DataFrame):
             raise TypeError("data must be a pandas DataFrame")
@@ -139,11 +145,15 @@ class Results(NonSpatialProjectTable):
     def get_results(self, table_name: str) -> pd.DataFrame:
         """Read a result table into a DataFrame.
 
-        :Arguments:
-            **table_name** (:obj:`str`): Registered table name.
+        Parameters
+        ----------
+        table_name : str
+            Registered table name.
 
-        :Returns:
-            **results** (:obj:`pandas.DataFrame`): Stored result values.
+        Returns
+        -------
+        results : pandas.DataFrame
+            Stored result values.
         """
         record = self.get(table_name)
         return pd.read_sql_query(f"SELECT * FROM {escape_identifier(record.table_name)}", self._connection._connection)
@@ -151,8 +161,10 @@ class Results(NonSpatialProjectTable):
     def delete_result(self, table_name: str) -> None:
         """Delete result metadata and its table.
 
-        :Arguments:
-            **table_name** (:obj:`str`): Registered result name to delete.
+        Parameters
+        ----------
+        table_name : str
+            Registered result name to delete.
         """
         table = escape_identifier(table_name)
         tombstone = f"__aeq_deleted_{uuid.uuid4().hex}"

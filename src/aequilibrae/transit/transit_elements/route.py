@@ -9,19 +9,19 @@ from aequilibrae.transit.transit_elements.basic_element import BasicPTElement
 class Route(BasicPTElement):
     """Transit route element to feed into Transit_routes
 
-    * route_id (:obj:`str`): ID of this route, starting with the agency prefix ID
-    * route_short_name (:obj:`str`): Short name as found in the GTFS feed
-    * route_long_name (:obj:`str`): Long name as found in the GTFS feed
-    * route_desc (:obj:`str`): Route description as found in the GTFS feed
-    * route_type (:obj:`int`):  Route type (mode) for this transit link
-    * route_url (:obj:`str`): Route URL as found in the GTFS feed
-    * route_color (:obj:`str`): Route color for mapping as found in the GTFS feed
-    * route_text_color (:obj:`str`): Route color (text) for mapping as found in the GTFS feed
-    * route_sort_order (:obj:`int`): Route rendering order as found in the GTFS feed
-    * agency_id (:obj:`str`): Agency ID
-    * pce (:obj:`float`): Vehicle PCE for this route
-    * seated_capacity (:obj:`float`): Vehicle seated capacity for this route
-    * total_capacity (:obj:`float`): Total vehicle capacity for this route"""
+    * route_id (`str`): ID of this route, starting with the agency prefix ID
+    * route_short_name (`str`): Short name as found in the GTFS feed
+    * route_long_name (`str`): Long name as found in the GTFS feed
+    * route_desc (`str`): Route description as found in the GTFS feed
+    * route_type (`int`):  Route type (mode) for this transit link
+    * route_url (`str`): Route URL as found in the GTFS feed
+    * route_color (`str`): Route color for mapping as found in the GTFS feed
+    * route_text_color (`str`): Route color (text) for mapping as found in the GTFS feed
+    * route_sort_order (`int`): Route rendering order as found in the GTFS feed
+    * agency_id (`str`): Agency ID
+    * pce (`float`): Vehicle PCE for this route
+    * seated_capacity (`float`): Vehicle seated capacity for this route
+    * total_capacity (`float`): Total vehicle capacity for this route"""
 
     def __init__(self, agency_id):
         self.route_id = -1

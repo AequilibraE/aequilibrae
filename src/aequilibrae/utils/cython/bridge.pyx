@@ -28,13 +28,18 @@ cdef class Bridge:
 
     It is designed to be used as a context manager.
 
-    :Arguments:
-        **logger** (:obj:`logging.Logger`, optional): The Python logger instance to which messages will
-            be dispatched. If None, the root logger is used.
+    Parameters
+    ----------
+    logger : logging.Logger, optional
+        The Python logger instance to which messages will
+        be dispatched. If None, the root logger is used.
 
-    :Attributes:
-        **task** (:obj:`threading.Thread`): The background thread handle running the monitoring loop.
-        **bars** (:obj:`list`): A list of active :obj:`Bar` instances being monitored.
+    Attributes
+    ----------
+    task : threading.Thread
+        The background thread handle running the monitoring loop.
+    bars : list
+        A list of active `Bar` instances being monitored.
     """
     def __cinit__(self):
         self.c = new AeqLogClosure()
@@ -75,10 +80,12 @@ cdef class Bridge:
         """
         Creates and registers a new progress bar.
 
-        The arguments passed here are forwarded directly to the :obj:`Bar` constructor.
+        The arguments passed here are forwarded directly to the `Bar` constructor.
 
-        :Returns:
-            **bar** (:obj:`Bar`): The newly created progress bar instance attached to this bridge.
+        Returns
+        -------
+        bar : Bar
+            The newly created progress bar instance attached to this bridge.
         """
         bar = Bar(*args, **kwargs)
 

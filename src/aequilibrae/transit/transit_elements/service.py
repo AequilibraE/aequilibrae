@@ -4,17 +4,17 @@ from aequilibrae.transit.date_tools import create_days_between, day_of_week, for
 class Service:
     """Transit service built with data from calendar.txt and calendar_dates.txt from GTFS
 
-    * service_id (:obj:`str`):
-    * monday (:obj:`int`): Flag if the route runs on mondays (1 for **True**, 0 for **False**)
-    * tuesday (:obj:`int`): Flag if the route runs on tuesdays (1 for **True**, 0 for **False**)
-    * wednesday (:obj:`int`): Flag if the route runs on wednesdays (1 for **True**, 0 for **False**)
-    * thursday (:obj:`int`): Flag if the route runs on thursdays (1 for **True**, 0 for **False**)
-    * friday (:obj:`int`): Flag if the route runs on fridays (1 for **True**, 0 for **False**)
-    * saturday (:obj:`int`): Flag if the route runs on saturdays (1 for **True**, 0 for **False**)
-    * sunday (:obj:`int`): Flag if the route runs on sundays (1 for **True**, 0 for **False**)
-    * start_date (:obj:`str`): Start date for this service
-    * end_date (:obj:`str`): End date for this service
-    * dates (:obj:`List[str]`): List of all dates for which this service is active between its start and end dates
+    * service_id (`str`):
+    * monday (`int`): Flag if the route runs on mondays (1 for **True**, 0 for **False**)
+    * tuesday (`int`): Flag if the route runs on tuesdays (1 for **True**, 0 for **False**)
+    * wednesday (`int`): Flag if the route runs on wednesdays (1 for **True**, 0 for **False**)
+    * thursday (`int`): Flag if the route runs on thursdays (1 for **True**, 0 for **False**)
+    * friday (`int`): Flag if the route runs on fridays (1 for **True**, 0 for **False**)
+    * saturday (`int`): Flag if the route runs on saturdays (1 for **True**, 0 for **False**)
+    * sunday (`int`): Flag if the route runs on sundays (1 for **True**, 0 for **False**)
+    * start_date (`str`): Start date for this service
+    * end_date (`str`): End date for this service
+    * dates (`List[str]`): List of all dates for which this service is active between its start and end dates
     """
 
     def __init__(self) -> None:

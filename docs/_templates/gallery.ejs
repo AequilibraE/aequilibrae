@@ -1,0 +1,25 @@
+<%
+const order = ["Project", "Run module", "Network", "Path computation", "Traffic assignment", "Distribution", "Public transport", "Route choice", "Other applications"];
+const found = [...new Set(items.flatMap((i) => i.categories || []))];
+const modules = [...order.filter((m) => found.includes(m)), ...found.filter((m) => !order.includes(m)).sort()];
+%>
+<div class="ae-gallery__bar">
+<div class="ae-gallery__chips quarto-listing-category" role="group" aria-label="Filter by module">
+<button type="button" class="category ae-chip active" data-category="">All</button>
+<% for (const m of modules) { %>
+<button type="button" class="category ae-chip" data-category="<%- utils.b64encode(m) %>"><%= m %></button>
+<% } %>
+</div>
+</div>
+<div class="list ae-gallery">
+<% for (const item of items) { %>
+<article class="ae-example quarto-post" data-categories="<%- utils.b64encode((item.categories || []).join(",")) %>">
+<img class="ae-example__img thumbnail-image" src="<%- item.image %>" alt="" loading="lazy">
+<div class="ae-example__text">
+<% for (const c of item.categories || []) { %><span class="ae-example__module"><%= c %></span><% } %>
+<h2 class="ae-example__title listing-title no-anchor"><a href="<%- item.path %>"><%= item.title %></a></h2>
+<p class="ae-example__desc listing-description"><%= item.description %></p>
+</div>
+</article>
+<% } %>
+</div>

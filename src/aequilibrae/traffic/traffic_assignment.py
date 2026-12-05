@@ -43,48 +43,72 @@ class TrafficAssignment(AssignmentBase):
     Classes share the network reporting mapping, but build their own graph mappings.
     Each class owns its costs, demand, skims, and output buffers.
 
-    For a comprehensive example on use, see the Use examples page.
+    For a comprehensive example on use, see the [examples](../examples/index.qmd).
 
-    .. code-block:: python
+    Parameters
+    ----------
+    network : Network
+        Built routing network, from ``project.road.build_network()``.
+    classes : list[TrafficClass]
+        Traffic classes to assign. Their names must be unique.
+    time_field : str
+        Network field with the free-flow travel time.
+    capacity_field : str
+        Network field with the link capacity.
+    vdf : VDF
+        Volume-delay function.
+    algorithm : str
+        One of ``all-or-nothing``, ``msa``, ``frank-wolfe`` (or ``fw``), ``cfw`` and ``bfw``.
+    name_mapping : dict, optional
+        Maps VDF parameter names to network fields or constants. Without a mapping, the VDF defaults
+        supply the values.
+    preload : pandas.DataFrame or numpy.ndarray, optional
+        Preloaded flows, on directed links in network mapping order.
+    project : Project, optional
+        Project that owns the results.
 
-        >>> from aequilibrae.traffic import TrafficAssignment, TrafficClass
-        >>> from aequilibrae.traffic.vdf import bpr
-        >>> project = create_example(project_path)
-        >>> network = project.road.build_network()
-        >>> proj_matrices = project.matrices
+    Examples
+    --------
+    ```python
+    >>> from aequilibrae.traffic import TrafficAssignment, TrafficClass
+    >>> from aequilibrae.traffic.vdf import bpr
+    >>> project = create_example(project_path)
+    >>> network = project.road.build_network()
+    >>> proj_matrices = project.matrices
 
-        # We will only assign one user class stored as 'matrix' inside the OMX file
-        >>> demand = proj_matrices.get_matrix("demand.omx", subset=["matrix"])
+    # We will only assign one user class stored as 'matrix' inside the OMX file
+    >>> demand = proj_matrices.get_matrix("demand.omx", subset=["matrix"])
 
-        # Creates the assignment class
-        >>> assigclass = TrafficClass(
-        ...     name="car", mode="c", cost="free_flow_time", demand=demand,
-        ...     skimming=['free_flow_time', 'distance'], graph_options={'block_centroid_flows': False},
-        ... )
-        >>> assig = TrafficAssignment(
-        ...     network=network, project=project, classes=[assigclass], time_field='free_flow_time',
-        ...     capacity_field='capacity', vdf=bpr,
-        ...     name_mapping={"alpha": "b", "beta": "power"}, algorithm='bfw',
-        ... )
-        >>> results_df = assig.execute(max_iterations=10, rgap=0.00001)
+    # Creates the assignment class
+    >>> assigclass = TrafficClass(
+    ...     name="car", mode="c", cost="free_flow_time", demand=demand,
+    ...     skimming=['free_flow_time', 'distance'], graph_options={'block_centroid_flows': False},
+    ... )
+    >>> assig = TrafficAssignment(
+    ...     network=network, project=project, classes=[assigclass], time_field='free_flow_time',
+    ...     capacity_field='capacity', vdf=bpr,
+    ...     name_mapping={"alpha": "b", "beta": "power"}, algorithm='bfw',
+    ... )
+    >>> results_df = assig.execute(max_iterations=10, rgap=0.00001)
 
-        # If you want, it is possible to access the convergence report
-        >>> convergence_report = pd.DataFrame(assig.assignment.convergence_report)
+    # If you want, it is possible to access the convergence report
+    >>> convergence_report = pd.DataFrame(assig.assignment.convergence_report)
 
-        # Assignment results can be viewed as a Pandas DataFrame
-        >>> results_df = assig.results()
+    # Assignment results can be viewed as a Pandas DataFrame
+    >>> results_df = assig.results()
 
-        # Information on the assignment setup can be recovered with
-        >>> info = assig.info()
+    # Information on the assignment setup can be recovered with
+    >>> info = assig.info()
 
-        # Or save it directly to the results database
-        >>> results = assig.save_results(table_name='base_year_assignment')
+    # Or save it directly to the results database
+    >>> results = assig.save_results(table_name='base_year_assignment')
 
-        # skims are here
-        >>> avg_skims = assig.class_results['car'].skims # blended ones
+    # skims are here
+    >>> avg_skims = assig.class_results['car'].skims # blended ones
 
-        >>> project.close()
+    >>> project.close()
 
+    ```
     """
 
     all_algorithms = ["all-or-nothing", "msa", "frank-wolfe", "fw", "cfw", "bfw"]
@@ -110,12 +134,6 @@ class TrafficAssignment(AssignmentBase):
         preload=None,
         project=None,
     ) -> None:
-        """Retain standalone network data, then validate without preparing routing topology.
-
-        ``name_mapping`` maps VDF parameter names to network fields or constants.
-        Without a mapping, VDF defaults supply values.
-        Preload arrays use directed links in network mapping order.
-        """
         if not isinstance(network, Network):
             raise TypeError("network must be a built routing Network; call project.road.build_network() first")
         super().__init__(project=project)
@@ -295,13 +313,15 @@ class TrafficAssignment(AssignmentBase):
         When the algorithm is BFW the convergence report gains ``conjugacy_prev``, ``conjugacy_prev2`` and
         ``hessian_drift`` columns to compare the two variants; see ``LinearApproximation``.
 
-        :Arguments:
-            **cores** (:obj:`int`): Number of CPU cores to use
-
-            **threading_threshold** (:obj:`int`, `Optional`): Minimum number of array elements for elementwise
+        Parameters
+        ----------
+        cores : int
+            Number of CPU cores to use
+        threading_threshold : int, optional
+            Minimum number of array elements for elementwise
             operations to be threaded. Negative values disable threading for those operations.
-
-            **elementwise_cores** (:obj:`int`, `Optional`): Number of CPU cores for elementwise
+        elementwise_cores : int, optional
+            Number of CPU cores for elementwise
             (``parallel_numpy``/VDF) operations. When not provided, it is resolved from the
             ``AEQ_ELEMENTWISE_CPUS`` environment variable or ``parameters.yml``, defaulting to at most
             8 threads
@@ -410,9 +430,12 @@ class TrafficAssignment(AssignmentBase):
         The matrices are always stored internally in the AequilibraE objects to be saved to the
         project if needed. If return_matrices is set to True, the matrices are also returned.
 
-        :Arguments:
-            **skim_fields** (:obj:`Union[None, str]`): Name of the skims to use. If None, uses default only
-            **return_matrices** (:obj:`Bool`): Returns a dictionary with skims. Defaults to False.
+        Parameters
+        ----------
+        skim_fields : Union[None, str]
+            Name of the skims to use. If None, uses default only
+        return_matrices : Bool
+            Returns a dictionary with skims. Defaults to False.
         """
         data = {}
         for assig_class in self._class_states:
@@ -433,12 +456,14 @@ class TrafficAssignment(AssignmentBase):
 
         Method fails if table exists
 
-        :Arguments:
-            **table_name** (:obj:`str`): Name of the table to hold this assignment result
-
-            **keep_zero_flows** (:obj:`bool`): Whether we should keep records for zero flows. Defaults to ``True``
-
-            **project** (:obj:`Project`, *Optional*): Project we want to save the results to.
+        Parameters
+        ----------
+        table_name : str
+            Name of the table to hold this assignment result
+        keep_zero_flows : bool
+            Whether we should keep records for zero flows. Defaults to ``True``
+        project : Project, optional
+            Project we want to save the results to.
             Defaults to the explicitly supplied constructor project
         """
 
@@ -466,8 +491,10 @@ class TrafficAssignment(AssignmentBase):
         Class load columns use demand matrix names without a traffic-class prefix.
         Names must be unique across classes and shared network metrics.
 
-        :Returns:
-            **DataFrame** (:obj:`pd.DataFrame`): Pandas DataFrame with all the assignment results indexed on `link_id`
+        Returns
+        -------
+        DataFrame : pd.DataFrame
+            Pandas DataFrame with all the assignment results indexed on `link_id`
         """
 
         if self.assignment is None:
@@ -516,8 +543,10 @@ class TrafficAssignment(AssignmentBase):
         The classes key is also a dictionary with all the user classes per traffic class and their respective
         matrix totals
 
-        :Returns:
-            **info** (:obj:`dict`): Dictionary with summary information
+        Returns
+        -------
+        info : dict
+            Dictionary with summary information
         """
         return {
             "Algorithm": self.algorithm,
@@ -531,20 +560,24 @@ class TrafficAssignment(AssignmentBase):
     def save_skims(self, matrix_name: str, which_ones="final", format="omx", project=None) -> list[str]:
         """Saves the skims (if any) to the project's matrix folder
 
-        :Arguments:
-            **matrix_name** (:obj:`str`): Base file name for the matrices, suffixed with each traffic class ID
+        Parameters
+        ----------
+        matrix_name : str
+            Base file name for the matrices, suffixed with each traffic class ID
+        which_ones : str, optional
+            'final': Results of the final iteration,
+            'blended': Averaged results for all iterations, 'all': Saves skims for both the final iteration and the
+            blended ones. Default is 'final'
+        format : str, optional
+            File format ('omx'). Default is 'omx'
+        project : Project, optional
+            Project we want to save the results to.
+            Defaults to the explicitly supplied constructor project
 
-            **which_ones** (:obj:`str`, *Optional*): 'final': Results of the final iteration,
-                'blended': Averaged results for all iterations, 'all': Saves skims for both the final iteration and the
-                blended ones. Default is 'final'
-
-            **format** (:obj:`str`, *Optional*): File format ('omx'). Default is 'omx'
-
-            **project** (:obj:`Project`, *Optional*): Project we want to save the results to.
-                Defaults to the explicitly supplied constructor project
-
-        :Returns:
-            **file_names** (:obj:`list`): OMX file names saved for classes with skims to save.
+        Returns
+        -------
+        file_names : list
+            OMX file names saved for classes with skims to save.
         """
         if which_ones not in ("final", "blended", "all"):
             raise ValueError("which_ones must be final, blended or all")
@@ -625,10 +658,12 @@ class TrafficAssignment(AssignmentBase):
         """
         Saves the select link link flows for all classes into the results database.
 
-        :Arguments:
-            **table_name** (:obj:`str`): Name of the table being inserted to. Note the traffic class
-
-            **project** (:obj:`Project`, *Optional*): Project we want to save the results to.
+        Parameters
+        ----------
+        table_name : str
+            Name of the table being inserted to. Note the traffic class
+        project : Project, optional
+            Project we want to save the results to.
             Defaults to the explicitly supplied constructor project
         """
 
@@ -652,10 +687,12 @@ class TrafficAssignment(AssignmentBase):
         Saves the Select Link matrices for each TrafficClass in the current TrafficAssignment class
         into OMX format.
 
-        :Arguments:
-            **name** (:obj:`str`): name of the matrices
-
-            **project** (:obj:`Project`, *Optional*): Project we want to save the results to.
+        Parameters
+        ----------
+        matrix_name : str
+            name of the matrices
+        project : Project, optional
+            Project we want to save the results to.
             Defaults to the explicitly supplied constructor project
         """
         project = self._resolve_project(project)
@@ -695,8 +732,10 @@ class TrafficAssignment(AssignmentBase):
         """
         Saves both the Select Link matrices and flow results at the same time, using the same name.
 
-        :Arguments:
-            **name** (:obj:`str`): name of the matrices
+        Parameters
+        ----------
+        name : str
+            name of the matrices
         """
         self.save_select_link_flows(name)
         self.save_select_link_matrices(name)

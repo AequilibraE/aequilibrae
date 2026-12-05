@@ -10,13 +10,15 @@ from spin import util
 from spin.cmds import meson
 
 
-@util.extend_command(meson.test, doc="Run Python and reStructuredText doctests.", remove_args=("tests",))
+@util.extend_command(
+    meson.test, doc="Run the doctests in the package and the documentation pages.", remove_args=("tests",)
+)
 def doctest(*, parent_callback, pytest_args, **kwargs):
     """Use the same doctest targets and exclusions as the documentation workflow."""
     args = (
         "--import-mode=importlib",
         "--doctest-modules",
-        "--doctest-glob=*.rst",
+        "--doctest-glob=*.qmd",
         "--ignore-glob=*setup_ipf.py",
         "--ignore-glob=*setup_assignment.py",
         "--ignore-glob=*database_specification*",
@@ -29,11 +31,12 @@ def doctest(*, parent_callback, pytest_args, **kwargs):
         "src/aequilibrae/log.py",
         "src/aequilibrae/parameters.py",
         "src/aequilibrae/transit",
-        "docs/source/aequilibrae_project/project_components",
-        "docs/source/path_computation/aequilibrae_graph.rst",
-        "docs/source/network_manipulation/turn_restrictions.rst",
-        "docs/source/traffic_assignment",
-        "docs/source/public_transport",
+        "docs/technical/project-components.qmd",
+        "docs/technical/matrices.qmd",
+        "docs/technical/graphs.qmd",
+        "docs/technical/turn-restrictions.qmd",
+        "docs/technical/assignment-procedure.qmd",
+        "docs/technical/transit-skimming.qmd",
     )
 
     parent_callback(pytest_args=args + tuple(pytest_args), tests=None, **kwargs)

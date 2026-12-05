@@ -8,11 +8,16 @@ from aequilibrae.utils.simwrapper.simwrapper_utils import pretty_round
 class SimwrapperPanel:
     """Base class for all SimWrapper panels.
 
-    Arguments:
-        **type** (:obj:`str`): Panel type
-        **title** (:obj:`str`): Title to show in the dashboard
-        **height** (:obj:`int`, optional): Panel height
-        **width** (:obj:`int`, optional): Panel width
+    Parameters
+    ----------
+    type : str
+        Panel type
+    title : str
+        Title to show in the dashboard
+    height : int, optional
+        Panel height
+    width : int, optional
+        Panel width
     """
 
     def __init__(self, type, title, height=None, width=None):
@@ -61,11 +66,16 @@ class ConvergencePanel(SimwrapperPanel):
 class TilePanel(SimwrapperPanel):
     """Panel used to display tabular summary statistics.
 
-    Arguments:
-        **title** (:obj:`str`): Title
-        **dataset** (:obj:`str` or :obj:`list`): CSV path or inline dataset
-        **height** (:obj:`int`, optional): Panel height
-        **width** (:obj:`int`, optional): Panel width
+    Parameters
+    ----------
+    title : str
+        Title
+    dataset : str or list
+        CSV path or inline dataset
+    height : int, optional
+        Panel height
+    width : int, optional
+        Panel width
     """
 
     def __init__(self, title, dataset, height=None, width=None, colors=None):
@@ -84,12 +94,18 @@ class TilePanel(SimwrapperPanel):
 class TextPanel(SimwrapperPanel):
     """Panel for displaying text content.
 
-    Arguments:
-        **title** (:obj:`str`): Title
-        **data** (:obj:`str`): Text content or file path
-        **is_file** (:obj:`bool`, optional): Whether ``data`` is a file reference
-        **height** (:obj:`int`, optional): Panel height
-        **width** (:obj:`int`, optional): Panel width
+    Parameters
+    ----------
+    title : str
+        Title
+    data : str
+        Text content or file path
+    is_file : bool, optional
+        Whether ``data`` is a file reference
+    height : int, optional
+        Panel height
+    width : int, optional
+        Panel width
     """
 
     def __init__(self, title, data, is_file=False, height=None, width=None):
@@ -110,13 +126,20 @@ class TextPanel(SimwrapperPanel):
 class AequilibraEMapPanel(SimwrapperPanel):
     """Panel for rendering interactive AequilibraE network maps.
 
-    Arguments:
-        **title** (:obj:`str`): Title
-        **database** (:obj:`str`, optional): Project database
-        **height** (:obj:`int`, optional): Panel height
-        **width** (:obj:`int`, optional): Panel width
-        **center** (:obj:`list`, optional): Map center coordinates
-        **zoom** (:obj:`int`, optional): Initial zoom level
+    Parameters
+    ----------
+    title : str
+        Title
+    database : str, optional
+        Project database
+    height : int, optional
+        Panel height
+    width : int, optional
+        Panel width
+    center : list, optional
+        Map center coordinates
+    zoom : int, optional
+        Initial zoom level
     """
 
     def __init__(
@@ -203,32 +226,43 @@ class AequilibraEResultsMapPanel(AequilibraEMapPanel):
     - If a metric or the corresponding table/column is missing the panel falls back to the
       default data range `[0, 1]` (graceful fallback).
 
-    :Arguments:
-        **title** (:obj:`str`): panel title shown in the dashboard
-        **project** (:obj:`Project`, *Optional*): open Project instance used to read metric values
-            and compute percentile ranges; if not provided ranges default to [0, 1]
-        **project_database** (:obj:`str`): main project database filename (default: ``project_database.sqlite``)
-        **results_database** (:obj:`str`): results database filename (default: ``results_database.sqlite``);
-            used only when ``results_table`` is provided
-        **colour_metric** (:obj:`str`, *Optional*): column name used to style line colour. Look-up order:
-            results table (if provided) → project `links` table
-        **width_metric** (:obj:`str`, *Optional*): column name used to style line width (same lookup rules)
-        **results_table** (:obj:`str`, *Optional*): name of the table in the results DB to join to `links`.
-            When omitted, metrics are read from the project `links` table instead.
-        **palette** (:obj:`str`): colour palette for `colour_metric` scaling (default: ``Temps``)
-        **height**, **width**, **center**, **zoom**: visual/layout parameters (see
-            :class:`AequilibraEMapPanel`)
-        **sql_filter** (:obj:`str`, *Optional*): SQL filter expression applied to the ``links`` layer
-
     Notes
         - The panel will register an `extraDatabases` entry named ``results`` only when
           ``results_table`` is specified.
         - Ranges are computed from percentiles (5th/95th) and rounded via
-          :func:`aequilibrae.utils.simwrapper.simwrapper_utils.pretty_round`.
+          `aequilibrae.utils.simwrapper.simwrapper_utils.pretty_round`.
 
     Examples:
         - Read a metric from the project ``links`` table
         - Read a metric from a results table and join it to ``links``
+
+    Parameters
+    ----------
+    title : str
+        panel title shown in the dashboard
+    project : Project, optional
+        open Project instance used to read metric values
+        and compute percentile ranges; if not provided ranges default to [0, 1]
+    project_database : str
+        main project database filename (default: ``project_database.sqlite``)
+    results_database : str
+        results database filename (default: ``results_database.sqlite``);
+        used only when ``results_table`` is provided
+    colour_metric : str, optional
+        column name used to style line colour. Look-up order:
+        results table (if provided) → project `links` table
+    width_metric : str, optional
+        column name used to style line width (same lookup rules)
+    results_table : str, optional
+        name of the table in the results DB to join to `links`.
+        When omitted, metrics are read from the project `links` table instead.
+    palette : str
+        colour palette for `colour_metric` scaling (default: ``Temps``)
+    height, width, center, zoom
+        visual/layout parameters (see
+        `AequilibraEMapPanel`)
+    sql_filter : str, optional
+        SQL filter expression applied to the ``links`` layer
     """
 
     def __init__(
@@ -298,14 +332,21 @@ class AequilibraEResultsMapPanel(AequilibraEMapPanel):
         ``self.results_table`` is set) or directly from the project `links` table
         (when no results table is provided).
 
-        :Arguments:
-            **project**: AequilibraE project with connections
-            **metric** (:obj:`str`): column name to compute range for
-            **lower_pct** (:obj:`int`): lower percentile (default 5)
-            **upper_pct** (:obj:`int`): upper percentile (default 95)
+        Parameters
+        ----------
+        project
+            AequilibraE project with connections
+        metric : str
+            column name to compute range for
+        lower_pct : int
+            lower percentile (default 5)
+        upper_pct : int
+            upper percentile (default 95)
 
-        :Returns:
-            **list**: [lower_bound, upper_bound] rounded to pretty numbers
+        Returns
+        -------
+        list
+            [lower_bound, upper_bound] rounded to pretty numbers
         """
         if not metric or not project:
             return [0, 1]

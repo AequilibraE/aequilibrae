@@ -36,6 +36,21 @@ class Network:
     modes, costs, skim fields and centroid-flow policies, while retaining a
     consistent directed-link order for costs and reported results.
     Modes are single-character mode codes, not mode names.
+
+    Parameters
+    ----------
+    links : pandas.DataFrame
+        Link table with unique integer ``link_id``, ``a_node`` and ``b_node``, and ``direction`` (-1, 0 or 1).
+    modes : str or iterable of str, optional
+        Single-character mode codes to keep. Defaults to all modes.
+    centroids : array_like, optional
+        Node IDs of the demand centroids.
+    turn_restrictions : pandas.DataFrame, optional
+        Turn restriction table.
+    allow_uturns : bool, optional
+        Whether U-turns are allowed. Defaults to False.
+    lonlat : pandas.DataFrame, optional
+        Node coordinates, used by heuristic path searches.
     """
 
     links: pd.DataFrame

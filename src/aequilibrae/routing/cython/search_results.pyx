@@ -64,9 +64,10 @@ cdef class SearchResults:
     def reset(self):
         """Clear labels and search metadata in place.
 
-        :Returns:
-            ``None``. Existing array views remain valid and contain sentinel or
-            infinity values.
+        Returns
+        -------
+        None
+            Existing array views remain valid and contain sentinel or infinity values.
         """
         with nogil:
             self.view().reset()
@@ -150,15 +151,22 @@ cdef class SearchResults:
     def reachable_to(self, destination):
         """Return whether a finalized path is available to a node.
 
-        :Arguments:
-            **destination** (:obj:`int`): Local node index.
+        Parameters
+        ----------
+        destination : int
+            Local node index.
 
-        :Returns:
-            ``bool``: Whether the node has a finalized terminal state.
+        Returns
+        -------
+        bool
+            Whether the node has a finalized terminal state.
 
-        :Raises:
-            **TypeError**: If ``destination`` is not an integer.
-            **ValueError**: If ``destination`` is outside the node range.
+        Raises
+        ------
+        TypeError
+            If ``destination`` is not an integer.
+        ValueError
+            If ``destination`` is outside the node range.
         """
         cdef size_t node = self.validate_destination(destination)
 
@@ -167,11 +175,15 @@ cdef class SearchResults:
     def path_cost_to(self, destination):
         """Return the routing objective for a destination.
 
-        :Arguments:
-            **destination** (:obj:`int`): Local node index.
+        Parameters
+        ----------
+        destination : int
+            Local node index.
 
-        :Returns:
-            ``float``: Finalised routing cost, or infinity when unavailable.
+        Returns
+        -------
+        float
+            Finalised routing cost, or infinity when unavailable.
         """
         cdef size_t node = self.validate_destination(destination)
         cdef size_t terminal = self.terminal_states_buffer[node]
@@ -181,11 +193,15 @@ cdef class SearchResults:
     def path_turn_cost_to(self, destination):
         """Return the accumulated turn-cost component for a destination.
 
-        :Arguments:
-            **destination** (:obj:`int`): Local node index.
+        Parameters
+        ----------
+        destination : int
+            Local node index.
 
-        :Returns:
-            ``float``: Finalised turn cost, or infinity when unavailable.
+        Returns
+        -------
+        float
+            Finalised turn cost, or infinity when unavailable.
         """
         cdef size_t node = self.validate_destination(destination)
         cdef size_t terminal = self.terminal_states_buffer[node]
@@ -199,11 +215,15 @@ cdef class SearchResults:
         states when turn history matters; an intermediate node's cheapest
         terminal state may belong to another arrival history.
 
-        :Arguments:
-            **destination** (:obj:`int`): Local node index.
+        Parameters
+        ----------
+        destination : int
+            Local node index.
 
-        :Returns:
-            :obj:`numpy.ndarray`: A copied ``uintp`` state path. An
+        Returns
+        -------
+        numpy.ndarray
+            A copied ``uintp`` state path. An
             unfinalized destination returns an empty array; an origin path
             contains only the root.
         """
@@ -224,11 +244,15 @@ cdef class SearchResults:
     def path_links_to(self, destination):
         """Return the local directed links for a destination path.
 
-        :Arguments:
-            **destination** (:obj:`int`): Local node index.
+        Parameters
+        ----------
+        destination : int
+            Local node index.
 
-        :Returns:
-            :obj:`numpy.ndarray`: A copied ``uintp`` link path in traversal
+        Returns
+        -------
+        numpy.ndarray
+            A copied ``uintp`` link path in traversal
             order. An unavailable or intrazonal path returns an empty array.
         """
         states = self.path_states_to(destination)

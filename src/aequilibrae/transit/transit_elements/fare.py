@@ -6,15 +6,15 @@ from aequilibrae.transit.constants import AGENCY_MULTIPLIER, Constants
 class Fare:
     """Transit Fare
 
-    * fare_id (:obj:`int`): ID of the fare as in the network model
-    * fare (:obj:`str`): ID of the fare as in GTFS
-    * agency (:obj:`str`): Corresponding agency as inputted during import
-    * agency_id (:obj:`int`): ID of the corresponding agency as in the network model
-    * price (:obj:`int`): As in GTFS
-    * currency (:obj:`str`): As in GTFS
-    * payment_method (:obj:`int`): As in GTFS
-    * transfer (:obj:`int`): As in GTFS
-    * transfer_duration (:obj:`int`): As in GTFS"""
+    * fare_id (`int`): ID of the fare as in the network model
+    * fare (`str`): ID of the fare as in GTFS
+    * agency (`str`): Corresponding agency as inputted during import
+    * agency_id (`int`): ID of the corresponding agency as in the network model
+    * price (`int`): As in GTFS
+    * currency (`str`): As in GTFS
+    * payment_method (`int`): As in GTFS
+    * transfer (`int`): As in GTFS
+    * transfer_duration (`int`): As in GTFS"""
 
     def __init__(self, agency_id: int):
         self.fare = ""

@@ -7,12 +7,17 @@ from pathlib import Path
 def pretty_round(value, direction="up"):
     """Round a value to a 'pretty' number (1, 2, 5 multiples of powers of 10).
 
-    :Arguments:
-        **value** (:obj:`float`): value to round
-        **direction** (:obj:`str`): 'up' to ceil, 'down' to floor
+    Parameters
+    ----------
+    value : float
+        value to round
+    direction : str
+        'up' to ceil, 'down' to floor
 
-    :Returns:
-        **float**: the rounded pretty number
+    Returns
+    -------
+    float
+        the rounded pretty number
     """
     if value == 0:
         return 0

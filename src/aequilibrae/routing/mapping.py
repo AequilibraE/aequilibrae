@@ -62,13 +62,6 @@ def _snapshot(instance, **arrays):
 @dataclass(frozen=True, eq=False)
 class NetworkMapping:
     """Snapshot network identity from a link DataFrame, shared between graphs.
-
-    :Arguments:
-        **links** (:obj:`pandas.DataFrame`): Columns ``link_id``, ``a_node``,
-        ``b_node`` and ``direction``. IDs must be nonnegative integers and link
-        IDs must be unique. Direction is 0 for bidirectional, +1 for a-to-b and
-        -1 for b-to-a. Additional columns are ignored; no mode filtering occurs.
-
     Physical links follow supplied row order, irrespective of the DataFrame's
     index labels. Directed links follow that same order, with +1 before -1 where
     both exist. Nodes follow first appearance in the row-wise (a_node, b_node)
@@ -78,6 +71,14 @@ class NetworkMapping:
     Arrays are read-only copies. Later changes to the DataFrame have no effect.
     ID lookups accept integers or one-dimensional NumPy integer arrays and raise
     ``KeyError`` for unknown IDs or unavailable directions.
+
+    Parameters
+    ----------
+    links : pandas.DataFrame
+        Columns ``link_id``, ``a_node``,
+        ``b_node`` and ``direction``. IDs must be nonnegative integers and link
+        IDs must be unique. Direction is 0 for bidirectional, +1 for a-to-b and
+        -1 for b-to-a. Additional columns are ignored; no mode filtering occurs.
     """
 
     links: InitVar[pd.DataFrame]
@@ -173,21 +174,6 @@ class NetworkMapping:
 @dataclass(frozen=True, eq=False)
 class GraphMapping:
     """Keep a graph's network correspondence and ordered expansions together.
-
-    :Arguments:
-        **network** (:obj:`NetworkMapping`): Shared whole-network snapshot.
-
-        **graph_node_to_network** (:obj:`np.ndarray`): Retained network node
-        indices in graph node order, including any isolated retained nodes.
-
-        **expansion_offsets**, **expansion_links** (:obj:`np.ndarray`): Ordered
-        directed network link indices for each graph link. Graph link ``i``
-        expands to ``expansion_links[expansion_offsets[i]:expansion_offsets[i+1]]``.
-        Offsets start at zero, end at the expansion length and have one more
-        entry than the graph link count. Every graph link has a nonempty,
-        connected expansion whose endpoints are retained nodes. Each directed
-        network link may belong to at most one graph link.
-
     Construction copies the arrays and derives inverse mappings. Unmapped
     entries in ``network_link_to_graph`` and ``network_node_to_graph`` are -1;
     Python lookups raise ``KeyError`` instead of returning that sentinel.
@@ -196,6 +182,22 @@ class GraphMapping:
     All mapping arrays are contiguous and read-only. Internal Cython callers
     can bind the dense-index arrays to ``const Py_ssize_t[::1]`` views under the
     GIL, then use them without the GIL. External-ID hashing stays at the boundary.
+
+    Parameters
+    ----------
+    network : NetworkMapping
+        Shared whole-network snapshot.
+    graph_node_to_network : np.ndarray
+        Retained network node
+        indices in graph node order, including any isolated retained nodes.
+    expansion_offsets, expansion_links : np.ndarray
+        Ordered
+        directed network link indices for each graph link. Graph link ``i``
+        expands to ``expansion_links[expansion_offsets[i]:expansion_offsets[i+1]]``.
+        Offsets start at zero, end at the expansion length and have one more
+        entry than the graph link count. Every graph link has a nonempty,
+        connected expansion whose endpoints are retained nodes. Each directed
+        network link may belong to at most one graph link.
     """
 
     network: NetworkMapping
@@ -262,7 +264,7 @@ class GraphMapping:
     def graph_link(self, link_ids, directions):
         """Find graph link indices from network IDs and explicit +1/-1 directions.
 
-        Scalar and array inputs broadcast as in :meth:`NetworkMapping.link_index`.
+        Scalar and array inputs broadcast as in `NetworkMapping.link_index`.
         Any missing correspondence raises ``KeyError`` for the whole query.
         """
         indices = self.network.link_index(link_ids, directions)
@@ -308,20 +310,24 @@ class GraphMapping:
         """
         Sum directed network costs along each graph link's ordered expansion.
 
-        :Arguments:
-            **network_costs** (:obj:`np.ndarray`): ``float32`` or ``float64``
-                values shaped ``(network_links,)`` or ``(network_links,
-                fields)``, in this mapping's directed network order.  Read-only
-                and non-contiguous arrays are accepted.
+        Parameters
+        ----------
+        network_costs : np.ndarray
+            ``float32`` or ``float64``
+            values shaped ``(network_links,)`` or ``(network_links,
+            fields)``, in this mapping's directed network order.  Read-only
+            and non-contiguous arrays are accepted.
+        out : np.ndarray, optional
+            Writable output shaped
+            ``(graph_links,)`` or ``(graph_links, fields)``, matching the
+            input's dimensionality and dtype. It must not overlap the
+            input. Strided arrays are accepted. Existing values are
+            overwritten, not accumulated.
 
-            **out** (:obj:`np.ndarray`, optional): Writable output shaped
-                ``(graph_links,)`` or ``(graph_links, fields)``, matching the
-                input's dimensionality and dtype. It must not overlap the
-                input. Strided arrays are accepted. Existing values are
-                overwritten, not accumulated.
-
-        :Returns:
-            A new array, or **out** itself when supplied. Both accumulation and
+        Returns
+        -------
+        np.ndarray
+            A new array, or `out` itself when supplied. Both accumulation and
             output use the input dtype. Each field is summed independently in
             traversal order; unmapped network links are ignored. Costs are not
             otherwise validated: retained infinities and NaNs participate in
