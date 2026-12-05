@@ -60,7 +60,7 @@ def convert(script: Path):
         f'- [Python script]({script.name}){{download="{script.name}"}}\n'
         ":::"
     )
-    nb.cells.insert(1, nbformat.v4.new_markdown_cell(box))
+    nb.cells.append(nbformat.v4.new_markdown_cell(box))
     return nb
 
 

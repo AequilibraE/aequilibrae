@@ -40,9 +40,14 @@ website:
           href: technical/project-structure.qmd
           contents:
             - technical/project-database.qmd
-            - technical/data-model/network.qmd
-            - technical/data-model/results.qmd
-            - technical/data-model/transit.qmd
+            - section: "Data model"
+              contents:
+                - text: "Network (Project database)"
+                  href: technical/data-model/network.qmd
+                - text: "Results database"
+                  href: technical/data-model/results.qmd
+                - text: "Public transport"
+                  href: technical/data-model/transit.qmd
             - technical/parameter-file.qmd
             - technical/project-components.qmd
             - technical/matrices.qmd
@@ -316,4 +321,4 @@ format:
       dark: theme/highlight-dark.theme
     toc: true
     code-copy: true
-    link-external-newwindow: true
+    link-external-newwindow: false
