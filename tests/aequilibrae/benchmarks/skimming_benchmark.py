@@ -11,7 +11,6 @@ from .path_finding_benchmark import left_turn_restrictions, load_node_coordinate
 SKIMMING_CASES = ("node_based", "centroid_turns")
 SKIMMING_CASES_WITH_LEFT_TURNS = (*SKIMMING_CASES, "left_turns")
 # Loose minimums for the TNTP networks used by these benchmarks.
-MIN_CENTROID_BANS = {"Anaheim": 90, "Barcelona": 770, "ChicagoRegional": 1_600, "Winnipeg": 580}
 MIN_LEFT_TURNS = {"Anaheim": 400, "ChicagoRegional": 28_000}
 
 
@@ -71,23 +70,18 @@ def run_skimming_benchmark(benchmark, network, model_stub, model_folder, routing
     context = graph.routing
     penalties = context.turn_penalties if isinstance(context, TurnBasedContext) else np.array([])
 
+    assert context.blocked_centroid_count == (graph.num_zones if block_centroid_flows else 0)
     if routing_case == "node_based":
         assert isinstance(context, NodeBasedContext)
-        assert context.blocked_centroid_count == (graph.num_zones if block_centroid_flows else 0)
         assert penalties.size == 0
     else:
         assert isinstance(context, TurnBasedContext)
-        assert context.blocked_centroid_count == 0
 
         if routing_case == "centroid_turns":
-            assert np.count_nonzero(penalties == 0) == 1
-            centroid_bans = MIN_CENTROID_BANS[model_stub] if block_centroid_flows else 0
-            assert np.count_nonzero(np.isinf(penalties)) >= centroid_bans
-            assert penalties.size == np.count_nonzero(np.isinf(penalties)) + 1
+            np.testing.assert_array_equal(penalties, [0.0])
         else:
             assert np.isinf(penalties).all()
-            centroid_bans = MIN_CENTROID_BANS[model_stub] if block_centroid_flows else 0
-            assert penalties.size >= MIN_LEFT_TURNS[model_stub] + centroid_bans
+            assert penalties.size >= MIN_LEFT_TURNS[model_stub]
 
     skim = NetworkSkimming(graph)
     benchmark(skim.execute)

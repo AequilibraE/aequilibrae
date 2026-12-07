@@ -15,7 +15,7 @@ from aequilibrae.routing.cython.route_choice_set import RouteChoiceSet
 from aequilibrae.utils.cython.bridge import Bridge
 
 from .path_finding_benchmark import OD_RANDOM_SEED, left_turn_restrictions, load_node_coordinates
-from .skimming_benchmark import MIN_CENTROID_BANS, MIN_LEFT_TURNS, zero_cost_road_turn
+from .skimming_benchmark import MIN_LEFT_TURNS, zero_cost_road_turn
 
 ROUTE_CHOICE_ROUTING_CASES = ("node_based", "centroid_turns", "left_turns")
 OD_COUNT = 100
@@ -70,14 +70,8 @@ def run_route_choice_benchmark(
         turn_restrictions=restrictions,
     )
     context = graph.routing
-    if routing_case == "node_based":
-        assert isinstance(context, NodeBasedContext)
-        assert context.blocked_centroid_count == (graph.num_zones if block_centroid_flows else 0)
-    else:
-        assert isinstance(context, TurnBasedContext)
-        assert context.blocked_centroid_count == 0
-        if block_centroid_flows:
-            assert np.count_nonzero(np.isinf(context.turn_penalties)) >= MIN_CENTROID_BANS[model_stub]
+    assert isinstance(context, NodeBasedContext if routing_case == "node_based" else TurnBasedContext)
+    assert context.blocked_centroid_count == (graph.num_zones if block_centroid_flows else 0)
 
     coordinates = nodes.set_index("node_id")[["longitude", "latitude"]].rename(
         columns={"longitude": "x", "latitude": "y"}
