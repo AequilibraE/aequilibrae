@@ -172,6 +172,62 @@ def test_invalid_routes_are_rejected_even_when_masked(import_routes, origin, des
     pd.testing.assert_frame_equal(supplied, before)
 
 
+def centroid_hub_choice(turn, compact, origin):
+    # Centroids 1, 4 and 6. Centroid 1 connects both ways to nodes 2, 3 and 5,
+    # so a route can leave it, come back to it and leave it again.
+    links = pd.DataFrame(
+        {
+            "link_id": [12, 15, 13, 25, 34, 62],
+            "a_node": [1, 1, 1, 2, 3, 6],
+            "b_node": [2, 5, 3, 5, 4, 2],
+            "direction": [0, 0, 0, 1, 1, 1],
+            "time": [1.0] * 6,
+        }
+    )
+    turns = pd.DataFrame({"from_node": [1], "via_node": [3], "to_node": [4], "penalty": [0.0]}) if turn else None
+    network = Network(links, centroids=[1, 4, 6], turn_restrictions=turns)
+    choice = configured_choice(network.build_graph("c", "time", compact=compact, block_centroid_flows=True))
+    choice.set_demand(single_od_demand(origin, 4))
+    return choice
+
+
+def single_route(origin, route, directions):
+    return pd.DataFrame(
+        {
+            "origin id": [origin],
+            "destination id": [4],
+            "route set": [route],
+            "route directions": [directions],
+            "cost": [999.0],
+            "probability": [1.0],
+            "mask": [False],
+        },
+        index=[9],
+    )
+
+
+@pytest.mark.parametrize("compact", [False, True])
+@pytest.mark.parametrize("turn", [False, True])
+@pytest.mark.parametrize(
+    "origin,route,directions",
+    [
+        (1, [12, 25, 15, 13, 34], [1, 1, -1, 1, 1]),  # 1 -> 2 -> 5 -> 1 -> 3 -> 4: back through its own origin
+        (6, [62, 12, 13, 34], [1, -1, 1, 1]),  # 6 -> 2 -> 1 -> 3 -> 4: through another centroid
+    ],
+)
+def test_routes_cannot_pass_through_blocked_centroids(import_routes, turn, compact, origin, route, directions):
+    choice = centroid_hub_choice(turn, compact, origin)
+    with pytest.raises(ValueError, match="row 9:.*blocked centroid flow"):
+        import_routes(choice, single_route(origin, route, directions))
+
+
+@pytest.mark.parametrize("compact", [False, True])
+@pytest.mark.parametrize("turn", [False, True])
+def test_routes_can_leave_their_blocked_origin_centroid(import_routes, turn, compact):
+    choice = centroid_hub_choice(turn, compact, 1)
+    import_routes(choice, single_route(1, [13, 34], [1, 1]))
+
+
 @pytest.mark.parametrize("route", [[11], [11, 13], [12, 11, 13], [11, 12]])
 def test_partial_expansions_are_rejected(import_routes, route):
     graph = chain_graph()

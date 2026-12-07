@@ -407,7 +407,9 @@ class RouteChoice:
         regardless of PSL recomputation. This includes empty paths, incomplete
         graph-link expansions, wrong OD endpoints, disconnected links,
         prohibited turns, disallowed U-turns, blocked centroid flow and
-        infinite costs.  Masked routes are not loaded regardless of supplied
+        infinite costs. When the graph blocks centroid flows, a route may only
+        leave a centroid at its start, so it cannot pass through any centroid,
+        including its own origin.  Masked routes are not loaded regardless of supplied
         probabilities. Without recomputation, unmasked probabilities are not
         changed. Links absent from the graph or compact graph raise an error.
 
