@@ -2,7 +2,7 @@ import threading
 from multiprocessing.dummy import Pool as ThreadPool
 
 import numpy as np
-from aequilibrae.paths.cython.AoN import one_to_all, assign_link_loads
+from aequilibrae.paths.cython.AoN import one_to_all, assign_link_loads, assign_all_origins
 
 from aequilibrae.utils.aeq_signal import SIGNAL
 from aequilibrae.utils.interface.worker_thread import WorkerThread
@@ -51,17 +51,20 @@ class allOrNothing(WorkerThread):
             (self.graph.num_zones, self.graph.num_zones, self.results.classes["number"])
         )
         mat = self.matrix.matrix_view
-        pool = ThreadPool(self.results.cores)
-        all_threads = {"count": 0}
-        for orig in self.matrix.index:
-            i = int(self.graph.nodes_to_indices[orig])
-            if np.nansum(mat[i, :, :]) > 0 or self.results.num_skims > 0:
-                if self.graph.fs[i] == self.graph.fs[i + 1]:
-                    self.report.append("Centroid " + str(orig) + " is not connected")
-                else:
-                    pool.apply_async(self.func_assig_thread, args=(orig, all_threads))
-        pool.close()
-        pool.join()
+        if self.results._selected_links or self.results.save_path_file:
+            pool = ThreadPool(self.results.cores)
+            all_threads = {"count": 0}
+            for orig in self.matrix.index:
+                i = int(self.graph.nodes_to_indices[orig])
+                if np.nansum(mat[i, :, :]) > 0 or self.results.num_skims > 0:
+                    if self.graph.fs[i] == self.graph.fs[i + 1]:
+                        self.report.append("Centroid " + str(orig) + " is not connected")
+                    else:
+                        pool.apply_async(self.func_assig_thread, args=(orig, all_threads))
+            pool.close()
+            pool.join()
+        else:
+            self._assign_all_origins(mat)
         val = self.matrix.index.shape[0]
         msg = f"All-or-Nothing - Traffic Class: {self.class_name} - Zones: {val}/{self.matrix.zones}"
         self.signal.emit(["set_text", msg])
@@ -70,6 +73,53 @@ class allOrNothing(WorkerThread):
         assign_link_loads(
             self.results.link_loads, self.results.compact_link_loads, self.results.crosswalk, self.results.cores
         )
+
+    def _assign_all_origins(self, mat):
+        """Same origins and per-origin work as the thread pool path, in one nogil call."""
+        g = self.graph
+        index = np.asarray(self.matrix.index)
+        rows = g.nodes_to_indices[index].astype(np.int64)
+        has_demand = np.nansum(mat[rows], axis=(1, 2)) > 0
+        selected = has_demand | (self.results.num_skims > 0)
+        connected = g.fs[rows] != g.fs[rows + 1]
+        for orig in index[selected & ~connected]:
+            self.report.append("Centroid " + str(orig) + " is not connected")
+        origins = np.ascontiguousarray(g.compact_nodes_to_indices[index[selected & connected]], dtype=np.int64)
+
+        aux = self.aux_res
+        skims = len(g.skim_fields)
+        nodes = g.compact_num_nodes
+        destinations = np.zeros((self.results.cores, nodes), dtype=np.uint8)
+        if skims > 0:
+            graph_skims = g.compact_skims
+            final_skims = self.results.skims.matrix_view
+        else:
+            graph_skims = np.zeros((1, 1))
+            final_skims = np.zeros((1, 1, 1))
+        assign_all_origins(
+            origins,
+            np.ascontiguousarray(mat),
+            g.compact_cost,
+            g.compact_fs,
+            g.compact_graph.id.to_numpy(copy=False),
+            g.compact_graph.b_node.to_numpy(copy=False),
+            aux.temp_b_nodes,
+            aux.predecessors,
+            aux.connectors,
+            aux.reached_first,
+            destinations,
+            aux.node_loads,
+            aux.temp_link_loads,
+            graph_skims,
+            aux.temporary_skims,
+            final_skims,
+            g.num_zones,
+            nodes,
+            skims,
+            bool(g.block_centroid_flows),
+            self.results.cores,
+        )
+        self.cumulative = len(origins)
 
     def func_assig_thread(self, origin, all_threads):
         thread_id = threading.get_ident()

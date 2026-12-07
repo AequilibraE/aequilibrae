@@ -194,43 +194,33 @@ class LinearApproximation(WorkerThread):
         self.vdf.apply_derivative(
             self.vdf_der, self.fw_total_flow, self.capacity, self.free_flow_tt, *self.vdf_parameters, self.cores
         )
-        mu_numerator = 0.0
-        mu_denominator = 0.0
-        nu_nom = 0.0
-        nu_denom = 0.0
-
-        w_ = {}
-        x_ = {}
-        y_ = {}
-        z_ = {}
+        # Sum directions across classes before taking their products. Expanding
+        # these products gives the same double sum over class pairs at each link.
+        mixed_direction = np.zeros_like(self.vdf_der)
+        aon_direction = np.zeros_like(self.vdf_der)
+        current_direction = np.zeros_like(self.vdf_der)
+        previous_minus_current = np.zeros_like(self.vdf_der)
 
         for c in self.traffic_classes:
             sd = self.step_direction[c._id].link_loads[:, :]
             psd = self.previous_step_direction[c._id].link_loads[:, :]
             ll = c.results.link_loads[:, :]
 
-            x_[c._id] = np.sum(sd * self.stepsize + psd * (1.0 - self.stepsize) - ll, axis=1)
-            y_[c._id] = np.sum(c._aon_results.link_loads[:, :] - ll, axis=1)
-            z_[c._id] = np.sum(sd - ll, axis=1)
-            w_[c._id] = np.sum(psd - sd, axis=1)
+            mixed_direction += np.sum(sd * self.stepsize + psd * (1.0 - self.stepsize) - ll, axis=1)
+            aon_direction += np.sum(c._aon_results.link_loads - ll, axis=1)
+            current_direction += np.sum(sd - ll, axis=1)
+            previous_minus_current += np.sum(psd - sd, axis=1)
 
-        for c_0 in self.traffic_classes:
-            for c_1 in self.traffic_classes:
-                mu_numerator += x_[c_0._id] * y_[c_1._id]
-                mu_denominator += x_[c_0._id] * w_[c_1._id]
-                nu_nom += z_[c_0._id] * y_[c_1._id]
-                nu_denom += z_[c_0._id] * z_[c_1._id]
-
-        mu_numerator = np.sum(mu_numerator * self.vdf_der)
-        mu_denominator = np.sum(mu_denominator * self.vdf_der)
+        mu_numerator = np.sum(mixed_direction * aon_direction * self.vdf_der)
+        mu_denominator = np.sum(mixed_direction * previous_minus_current * self.vdf_der)
         if mu_denominator == 0.0:
             mu = 0.0
         else:
             mu = -mu_numerator / mu_denominator
             mu = max(0.0, mu)
 
-        nu_nom = np.sum(nu_nom * self.vdf_der)
-        nu_denom = np.sum(nu_denom * self.vdf_der)
+        nu_nom = np.sum(current_direction * aon_direction * self.vdf_der)
+        nu_denom = np.sum(current_direction * current_direction * self.vdf_der)
         if nu_denom == 0.0:
             nu = 0.0
         else:
@@ -295,7 +285,7 @@ class LinearApproximation(WorkerThread):
                         )
                         copy_three_dimensions(
                             self.sl_step_dir_od[c._id][name]["sdr"],
-                            np.sum(aux_res.temp_sl_od_matrix[:, idx, :, :, :], axis=0),
+                            aux_res.temp_sl_od_matrix[idx],
                             self.cores,
                         )
 
@@ -353,7 +343,7 @@ class LinearApproximation(WorkerThread):
                         linear_combination_skims(
                             sl_step_dir_od["sdr"],
                             sl_step_dir_od["sdr"],
-                            np.sum(aux_res.temp_sl_od_matrix[:, idx, :, :, :], axis=0),
+                            aux_res.temp_sl_od_matrix[idx],
                             self.conjugate_stepsize,
                             self.cores,
                         )
@@ -422,7 +412,7 @@ class LinearApproximation(WorkerThread):
 
                         triple_linear_combination_skims(
                             sl_step_dir_od["sdr"],
-                            np.sum(aux_res.temp_sl_od_matrix[:, idx, :, :, :], axis=0),
+                            aux_res.temp_sl_od_matrix[idx],
                             sl_step_dir_od["sdr"],
                             sl_step_dir_od["prev_sdr"],
                             self.betas,
@@ -579,7 +569,7 @@ class LinearApproximation(WorkerThread):
                             # The temp has an index associated with the link_set name
                             copy_three_dimensions(
                                 c.results.select_link_od.matrix[name],  # matrix being written into
-                                np.sum(aux_res.temp_sl_od_matrix[:, idx, :, :, :], axis=0),  # iteration results
+                                aux_res.temp_sl_od_matrix[idx],
                                 self.cores,  # core count
                             )
                             copy_two_dimensions(

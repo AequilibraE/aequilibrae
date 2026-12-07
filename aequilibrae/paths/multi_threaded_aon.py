@@ -13,6 +13,7 @@ class MultiThreadedAoN:
         self.connectors = np.array([])
         # Temporary results for assignment. Necessary for parallelization
         self.temp_link_loads = np.array([])
+        self.node_loads = None
         #  holds the b_nodes in case of flows through centroid connectors are blocked
         self.temp_b_nodes = np.array([])
         # Temporary array which stores whether a link is accessed in a path for Select Link Analysis functionality
@@ -33,13 +34,16 @@ class MultiThreadedAoN:
         ftype = graph.default_types("float")
         compact_b_nodes = graph.compact_graph.b_node.to_numpy(copy=False)
         self.predecessors = np.zeros((results.cores, results.compact_nodes), dtype=itype)
+        if not results._selected_links:
+            self.node_loads = np.empty((results.cores, results.compact_nodes, results.classes["number"]), dtype=ftype)
         if results._selected_links:
             self.has_flow_mask = np.zeros((results.cores, graph.compact_num_links), dtype=bool)
             # Copying the select link matrices from results
             self.select_links = results.select_links
+            # Each origin is assigned to exactly one worker. Its OD row can
+            # be written directly; link totals still need a plane per worker.
             self.temp_sl_od_matrix = np.zeros(
                 (
-                    results.cores,
                     len(results._selected_links),
                     graph.num_zones,
                     graph.num_zones,

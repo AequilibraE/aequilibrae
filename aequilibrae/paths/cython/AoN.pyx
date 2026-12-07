@@ -106,13 +106,16 @@ def one_to_all(origin, matrix, graph, result, aux_result, curr_thread):
         unsigned char [:] has_flow_mask
         long long[:, :] link_list
         bint select_link = False
+        double[:, ::1] node_loads_view
 
     if result._selected_links:
         has_flow_mask = aux_result.has_flow_mask[curr_thread, :]
-        sl_od_matrix_view = aux_result.temp_sl_od_matrix[curr_thread, :, origin_index, :, :]
+        sl_od_matrix_view = aux_result.temp_sl_od_matrix[:, origin_index, :, :]
         sl_link_loading_view = aux_result.temp_sl_link_loading[curr_thread, :, :, :]
         link_list = aux_result.select_links[:, :]  # Read only, don't need to slice on curr_thread
         select_link = True
+    else:
+        node_loads_view = aux_result.node_loads[curr_thread]
 
     # Now we do all procedures with NO GIL
     with nogil:
@@ -169,11 +172,13 @@ def one_to_all(origin, matrix, graph, result, aux_result, curr_thread):
                                sl_link_loading_view, has_flow_mask, classes)
         else:
             # do ONLY regular loading
-            network_loading(
-                classes,
+            cascade_loading(
                 demand_view,
                 predecessors_view,
                 conn_view,
+                reached_first_view,
+                w,
+                node_loads_view,
                 link_loads_view
             )
 
@@ -189,6 +194,88 @@ def one_to_all(origin, matrix, graph, result, aux_result, curr_thread):
             write_feather
         )
     return origin
+
+
+from cython.parallel cimport prange, threadid
+
+
+@cython.wraparound(False)
+@cython.boundscheck(False)
+cpdef void assign_all_origins(
+    long long [:] origins,               # compact index of each origin to assign
+    double [:, :, ::1] demand,           # zones x zones x classes
+    double [:] costs,
+    long long [:] graph_fs,
+    const long long [:] ids,
+    const long long [:] original_b_nodes,
+    long long [:, :] b_nodes,            # per thread
+    long long [:, :] pred,               # per thread
+    long long [:, :] conn,               # per thread
+    long long [:, :] reached_first,      # per thread
+    unsigned char [:, :] destinations,   # per thread
+    double [:, :, ::1] node_loads,       # per thread
+    double [:, :, :] link_loads,         # per thread
+    double [:, :] graph_skims,
+    double [:, :, :] temp_skims,         # per thread
+    double [:, :, :] final_skims,        # zones x zones x skims (unused when skims == 0)
+    long zones,
+    long nodes,
+    int skims,
+    bint block_flows_through_centroids,
+    int cores,
+) noexcept:
+    """Assign every origin in one call, without the GIL.
+
+    Same per-origin procedure as one_to_all (centroid blocking, Dijkstra with early
+    exit, cascade loading, optional skimming), but the loop over origins runs under
+    OpenMP instead of a Python thread pool, so there is no per-origin Python work.
+    """
+    cdef Py_ssize_t k, n = origins.shape[0]
+    cdef long long origin, nnz, j, c
+    cdef long classes = demand.shape[2]
+    cdef int t
+    cdef long w
+    cdef double row
+
+    for k in prange(n, nogil=True, num_threads=cores, schedule="dynamic", chunksize=4):
+        t = threadid()
+        origin = origins[k]
+
+        # Destination set, as in one_to_all
+        if skims > 0:
+            for j in range(nodes):
+                destinations[t, j] = 1 if j < zones else 0
+            nnz = zones
+        else:
+            nnz = 0
+            for j in range(nodes):
+                destinations[t, j] = 0
+            for j in range(zones):
+                row = 0.0
+                for c in range(classes):
+                    row = row + demand[origin, j, c]
+                if row != 0.0:
+                    destinations[t, j] = 1
+                    nnz = nnz + 1
+            if nnz == 0:
+                nnz = -1
+
+        if block_flows_through_centroids:
+            blocking_centroid_flows(0, origin, zones, graph_fs, b_nodes[t], original_b_nodes)
+
+        w = path_finding(origin, destinations[t], nnz, costs, b_nodes[t], graph_fs,
+                         pred[t], ids, conn[t], reached_first[t])
+
+        if block_flows_through_centroids:
+            blocking_centroid_flows(1, origin, zones, graph_fs, b_nodes[t], original_b_nodes)
+
+        if skims > 0:
+            skim_single_path(origin, nodes, skims, temp_skims[t], pred[t], conn[t],
+                             graph_skims, reached_first[t], w)
+            _copy_skims(temp_skims[t], final_skims[origin])
+
+        cascade_loading(demand[origin], pred[t], conn[t], reached_first[t], w,
+                        node_loads[t], link_loads[t])
 
 
 def path_computation(origin, destination, graph, results):

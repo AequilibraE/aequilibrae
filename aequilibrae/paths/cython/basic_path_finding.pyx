@@ -45,6 +45,36 @@ cpdef void network_loading(
 
 
 @cython.wraparound(False)
+@cython.boundscheck(False)
+cdef void cascade_loading(
+    double[:, :] demand,
+    long long[:] pred,
+    long long[:] conn,
+    long long[:] reached_first,
+    long last_reached,
+    double[:, ::1] node_loads,
+    double[:, :] link_loads,
+) noexcept nogil:
+    cdef long long i, node, parent, edge, j
+    cdef long long zones = demand.shape[0], classes = demand.shape[1]
+    cdef double load
+    # Initialise only settled nodes. Each predecessor precedes its children
+    # even with zero-cost edges because Dijkstra assigns it while scanning.
+    for i in range(last_reached + 1):
+        node = reached_first[i]
+        for j in range(classes):
+            node_loads[node, j] = demand[node, j] if node < zones else 0.0
+    for i in range(last_reached, 0, -1):
+        node = reached_first[i]
+        parent = pred[node]
+        edge = conn[node]
+        for j in range(classes):
+            load = node_loads[node, j]
+            link_loads[edge, j] += load
+            node_loads[parent, j] += load
+
+
+@cython.wraparound(False)
 @cython.embedsignature(True)
 @cython.boundscheck(False)
 cdef void _copy_skims(
