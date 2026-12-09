@@ -1,25 +1,20 @@
 ---
-title: Installation
-description: How to install AequilibraE, SpatiaLite and the hardware you need.
+title: Getting started with Python
+description: Install AequilibraE and open your first example project.
 ---
 
-In this section we describe how to install AequilibraE. The recommendations on this page are current
-as of September 2024.
-
-::: {.callout-important}
-Although AequilibraE is under intense development, we try to avoid making
-breaking changes to the API. In any case, you should check for new features
-and possible API changes often.
-:::
+Install AequilibraE, then open the bundled Sioux Falls model and list its demand matrices. You do not need to download a network or supply your own data.
 
 ## Installation
 
-1. Install [Python 3.11, 3.12, 3.13 & 3.14](https://www.python.org/downloads/). We recommend Python 3.12 or 3.13
-2. Install AequilibraE
+1. Install [Python](https://www.python.org/downloads/). AequilibraE supports Python 3.11 to 3.14. We recommend Python 3.12 or 3.13.
+2. If you use macOS, follow the [macOS setup instructions](#macos_compilation) first. On Ubuntu, install [SpatiaLite](#ubuntu-linux) before you run the example.
+3. Create and activate a [virtual environment](https://docs.python.org/3/tutorial/venv.html#creating-virtual-environments).
+4. In that environment, install AequilibraE:
 
-```
-pip install aequilibrae
-```
+   ```sh
+   python -m pip install aequilibrae
+   ```
 
 ::: {.callout-warning title="Python installations from the Windows store are NOT SUPPORTED"}
 The Windows App Store ships a version of Python that contains an sqlite dll that does not support the loading of
@@ -58,6 +53,31 @@ export AEQ_SPATIALITE_DIR="/opt/homebrew/lib"
 ```
 
 AequilibraE may also require raising the "open files" limit, this can be achieved with `ulimit -n 10240`. This should be placed in `.zshrc` or similar user shell configuration file.
+
+## Open the Sioux Falls example
+
+Save this script as `first_project.py`. Run it in a directory that does not already contain a `sioux_falls` folder.
+
+```python
+from aequilibrae.examples import create_example
+
+project = create_example("sioux_falls", "sioux_falls")
+try:
+    print(project.matrices.get_available_matrices_and_metadata())
+finally:
+    project.close()
+```
+
+```sh
+python first_project.py
+```
+
+The script creates a local copy of the Sioux Falls project and prints its matrix catalog. Look for `demand.omx`. If you run the script again, use a different output folder name in the first argument to `create_example`.
+
+## What to try next
+
+- [Run a traffic assignment](examples/traffic_assignment/forecasting.ipynb#traffic-assignment-with-skimming) with the Sioux Falls network and its demand matrix. This example uses the 2.0 API.
+- [Browse Python examples](examples/index.qmd) for other tasks, or open the [API reference](api/index.qmd) to look up classes and functions.
 
 ## Dependencies {#dependencies}
 
