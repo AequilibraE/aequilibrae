@@ -123,7 +123,31 @@ routing graph during execution. Do not mutate a standalone network while an assi
     ...     algorithm="bfw",
     ...     name_mapping={"alpha": 0.15, "beta": 4.0},
     ... )
-    
+
+Simple all-or-nothing assignment
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use ``TrafficAssignment`` with just a network and traffic classes to load
+demand without setting a VDF, capacity or a travel-time field. Each class still
+requires a mode, cost field and an OD demand matrix. The assignment uses each
+class's own costs, including any fixed costs.
+
+.. code-block:: python
+
+    tc_car = TrafficClass(
+        name="car",
+        mode="c",
+        cost="free_flow_time",
+        demand=matrix_car,
+    )
+    simple_assignment = TrafficAssignment(network=network, classes=[tc_car])
+    link_loads = simple_assignment.execute()
+
+The simple form only accepts ``algorithm="all-or-nothing"``, which is also the
+default. The results include class loads and passenger car equivalents (PCE),
+but no preload, congested time, delay factor or volume-to-capacity columns.
+Unreachable pairs do not contribute to link loads.
+
 Skimming while assigning
 ~~~~~~~~~~~~~~~~~~~~~~~~
 

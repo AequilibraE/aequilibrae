@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 class SkimLayout:
     """Public skim names and the internal turn-delay reporting adjustment."""
 
-    time_field: str
+    time_field: str | None
     turn_cost_name: str | None = None
 
     def report(self, output):
@@ -106,7 +106,7 @@ class AssignmentInputs:
         self,
         graph: Graph,
         matrix: AequilibraeMatrix | AequilibraeSparseMatrix,
-        time_field: str,
+        time_field: str | None,
         selected_links: dict[str, np.ndarray],
         cores: int,
         *,
@@ -156,11 +156,14 @@ class AssignmentInputs:
             select_link_od=select_link_od,
         )
 
-    def update_costs(self, congested_time: np.ndarray, fixed_cost: np.ndarray) -> None:
-        np.add(congested_time, fixed_cost, out=self.full_costs)
-        self.mapping.aggregate_costs(self.full_costs, out=self.costs)
+    def update_costs(self, congested_time: np.ndarray | None, fixed_cost: np.ndarray) -> None:
+        link_costs = fixed_cost
+        if congested_time is not None:
+            link_costs = np.add(congested_time, fixed_cost, out=self.full_costs)
+
+        self.mapping.aggregate_costs(link_costs, out=self.costs)
         self.routing.update_costs(self.costs)
-        if self.time_skim is not None:
+        if congested_time is not None and self.time_skim is not None:
             self.mapping.aggregate_costs(congested_time, out=self.time_skim)
 
     def report_skims(self, output: SkimmingOutputs) -> SkimmingOutputs:

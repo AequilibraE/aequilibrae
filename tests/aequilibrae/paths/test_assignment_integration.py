@@ -109,6 +109,53 @@ def assignment_for(network, matrix=None, algorithm="all-or-nothing", pce=2.5, na
     return assignment, traffic
 
 
+def test_simple_aon_matches_full_aon_loads():
+    network = diamond()
+    matrix = matrix_for(network)
+    traffic = TrafficClass(
+        mode="c",
+        name="cars",
+        cost="distance",
+        demand=matrix,
+        pce=2.5,
+        graph_options={"block_centroid_flows": False},
+    )
+    simple_network = replace(network, links=network.links.drop(columns=["time", "capacity"]))
+
+    simple = TrafficAssignment(network=simple_network, classes=[traffic])
+    full = TrafficAssignment(
+        network=network,
+        classes=[traffic],
+        time_field="time",
+        capacity_field="capacity",
+        vdf=bpr,
+        algorithm="all-or-nothing",
+    )
+
+    with pytest.raises(ValueError, match="max_iterations=1"):
+        simple.execute(max_iterations=2, cores=2)
+
+    simple_loads = simple.execute(cores=2)
+    full_loads = full.execute(max_iterations=1, cores=2)
+
+    assert simple.assignment.iter == full.assignment.iter == 1
+    load_columns = [f"{name}_{direction}" for name in matrix for direction in ("ab", "ba", "tot")]
+    load_columns.extend(["PCE_AB", "PCE_BA", "PCE_tot"])
+    pd.testing.assert_frame_equal(simple_loads, full_loads[load_columns])
+    assert simple_loads.loc[71, "PCE_tot"] == 50.0
+
+
+def test_simple_aon_rejects_equilibrium_algorithms_and_scalar_demand():
+    network = diamond()
+    _, traffic = assignment_for(network)
+
+    with pytest.raises(ValueError, match='algorithm="all-or-nothing"'):
+        TrafficAssignment(network=network, classes=[traffic], algorithm="msa")
+
+    with pytest.raises(TypeError, match="Demand must be an AequilibraeMatrix or AequilibraeSparseMatrix"):
+        replace(traffic, demand=1.0)
+
+
 @pytest.mark.parametrize("turn", [False, True])
 @pytest.mark.parametrize("tolls", [[np.nan] * 4, [np.nan, 2.0, 0.0, np.nan]])
 def test_nan_fixed_costs_warn_and_assign_as_zero(caplog, turn, tolls):
