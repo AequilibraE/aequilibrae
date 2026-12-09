@@ -1,19 +1,97 @@
 ---
-title: "Technical documentation"
-description: "The methods and data model behind AequilibraE, independent of the interface."
+pagetitle: "Concepts"
+description: "The data model and algorithms behind AequilibraE, shared by the Python package and the QGIS plugin."
+page-layout: custom
+sidebar: false
 ---
 
-The methods and data model behind AequilibraE, independent of the interface. The Python package and the QGIS plugin
-share the project structure, networks, algorithms and databases described here.
+::: {.ae-home}
 
-- [The AequilibraE project](project-structure.qmd): the structure of a project, its databases and data model, the
-  parameter file, the project components, matrices and logging.
-- [Run module](run-module.qmd): model entry points and their default arguments, stored with the model.
-- [Networks](networks.qmd): importing and exporting networks, consistency of links and nodes, and turn restrictions.
-- [Path computation](path-computation.qmd): graphs and the computation of paths and skims.
-- [Traffic assignment](traffic-assignment.qmd): the static traffic assignment procedure, its algorithms and
-  volume-delay functions.
-- [Trip distribution](distribution.qmd): iterative proportional fitting and synthetic gravity models.
-- [Public transport](public-transport.qmd): transit graphs, hyperpath routing and skimming.
-- [Route choice](route-choice.qmd): choice set generation and path-size logit.
-- [Other applications](other-applications.qmd): working with AequilibraE results in other tools.
+<section class="ae-hero py-5" aria-labelledby="hero-title">
+<div class="ae-wrap ae-hero__grid">
+<div class="ae-hero__text">
+<h1 id="hero-title">Concepts</h1>
+<p class="ae-hero__lede">Explore the data model and methods behind AequilibraE. These concepts apply to both the Python package and the QGIS plugin.</p>
+</div>
+<img class="ae-hero__art" src="images/congestion-map.svg" width="640" height="360" alt="">
+</div>
+</section>
+
+<section class="ae-section ae-section--modules pt-5" aria-labelledby="methods-title">
+<div class="ae-wrap">
+<h2 id="methods-title">Browse by topic</h2>
+
+::::: {.ae-cards}
+::: {.ae-card icon="zone" title="Projects and data"}
+Understand how a model stores its network, demand, and results.
+
+- [Project structure](project-structure.qmd)
+- [Project database](project-database.qmd)
+- [Matrices](matrices.qmd)
+:::
+
+::: {.ae-card icon="network" title="Networks and paths"}
+Represent a transport network and calculate routes or travel costs.
+
+- [Network manipulation](networks.qmd)
+- [Graphs](graphs.qmd)
+- [Path computation](path-computation.qmd)
+:::
+
+::: {.ae-card icon="matrix" title="Trip distribution"}
+Estimate how many trips travel between origins and destinations.
+
+- [Trip distribution methods](distribution.qmd)
+- [Gravity models and matrix adjustment](distribution-classes.qmd)
+:::
+
+::: {.ae-card icon="assignment" title="Traffic assignment"}
+Estimate traffic volumes and congested travel times on road links.
+
+- [Static traffic assignment](traffic-assignment.qmd)
+- [Assignment algorithms](assignment-algorithms.qmd)
+- [Volume-delay functions](volume-delay-functions.qmd)
+:::
+
+::: {.ae-card icon="route" title="Route choice"}
+Generate alternative routes and estimate how travelers choose among them.
+
+- [Route choice overview](route-choice.qmd)
+- [Choice set generation](choice-set-generation.qmd)
+- [Path-size logit](path-size-logit.qmd)
+:::
+
+::: {.ae-card icon="bus" title="Public transport"}
+Represent transit services and estimate passenger routes and travel costs.
+
+- [Public transport overview](public-transport.qmd)
+- [Transit assignment graph](transit-graph.qmd)
+- [Transit skimming](transit-skimming.qmd)
+:::
+:::::
+
+[Run module](run-module.qmd){.ae-more} · [Other applications](other-applications.qmd){.ae-more}
+
+</div>
+</section>
+
+<section class="ae-section ae-section--last" aria-labelledby="tools-title">
+<div class="ae-wrap">
+<p class="ae-eyebrow">Put it to work</p>
+<h2 id="tools-title">Pick your tool</h2>
+
+::::: {.ae-cards cols="2"}
+::: {.ae-card eyebrow="Package" title="Python" href="../python/index.qmd"}
+Script it, test it, version it and run it in your pipeline.
+:::
+
+::: {.ae-card eyebrow="Plugin" title="QGIS" href="https://www.aequilibrae.com/latest/qgis/index.html"}
+Build, run and map models without writing a line of code.
+:::
+
+:::::
+
+</div>
+</section>
+
+:::

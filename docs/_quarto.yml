@@ -313,6 +313,7 @@ format:
     css:
       - theme/tokens.css
       - theme/components.css
+      - theme/splash.css
       - theme/gallery.css
       - theme/docs.css
     respect-user-color-scheme: true

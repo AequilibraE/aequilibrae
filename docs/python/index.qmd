@@ -1,20 +1,120 @@
 ---
-title: Python
-description: How to install and use the AequilibraE Python package.
+pagetitle: "AequilibraE for Python"
+description: "Build transport networks, distribute trips, and run traffic and transit assignments with AequilibraE in Python."
+page-layout: custom
+sidebar: false
 ---
 
-How to install and use the AequilibraE Python package: working with projects and networks, computing paths, assigning
-traffic and demand, and extending a model with your own code.
+::: {.ae-home}
 
-The methods behind each module, and the structure of an AequilibraE project, are described in the
-[technical documentation](../technical/index.qmd). This section holds what you need to put them to work:
+<section class="ae-hero" aria-labelledby="hero-title">
+<div class="ae-wrap ae-hero__grid">
+<div class="ae-hero__text">
+<h1 id="hero-title">AequilibraE for Python</h1>
+<p class="ae-hero__lede">AequilibraE is an open-source library for transport modeling. Use it to build networks, distribute trips, and run traffic and transit assignments.</p>
 
-- [Installation](installation.qmd)
-- [Migrating to AequilibraE 2.0](migration-2.qmd), with the guides for the
-  [matrix](migration/matrices.qmd), [table](migration/tables.qmd),
-  [traffic assignment](migration/traffic-assignment.qmd) and
-  [route choice and transit](migration/route-choice-transit.qmd) APIs
-- [Examples gallery](examples/index.qmd)
-- [API reference](api/index.qmd)
-- [Development](development/index.qmd), including the [documentation](development/documentation.qmd) guide
-- [Support](support.qmd) and the [history](history.qmd) of AequilibraE
+::: {.ae-row .ae-hero__actions}
+<button class="ae-btn ae-btn--accent ae-install" type="button" data-copy="pip install aequilibrae" title="Copy to clipboard"><span class="ae-install__cmd">pip install aequilibrae</span><span class="ae-install__done" aria-hidden="true">Copied</span><svg class="ae-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg></button>
+[Getting started](installation.qmd){.ae-btn .ae-btn--primary}
+[API reference](api/index.qmd){.ae-btn .ae-btn--outline}
+<span class="visually-hidden" role="status"></span>
+:::
+
+<p class="ae-hero__note">The package supports Python 3.11 to 3.14. The traffic assignment example uses the AequilibraE 2.0 API.</p>
+
+</div>
+<div class="ae-hero__code">
+
+```{.python filename="assign.py"}
+from aequilibrae.examples import create_example
+from aequilibrae.traffic import TrafficAssignment, TrafficClass
+from aequilibrae.traffic.vdf import bpr
+
+project = create_example("sioux_falls")
+network = project.road.build_network()
+demand = project.matrices.get_matrix("demand.omx", subset=["matrix"])
+
+car = TrafficClass(mode="c", demand=demand)
+assignment = TrafficAssignment(
+    network=network, classes=[car],
+    vdf=bpr,
+    time_field="free_flow_time",
+    algorithm="bfw",
+)
+assignment.execute(max_iterations=50, rgap=0.001)
+```
+
+</div>
+</div>
+</section>
+
+<section class="ae-section ae-section--modules" aria-labelledby="docs-title">
+<div class="ae-wrap">
+<h2 id="docs-title">Python documentation</h2>
+
+::::: {.ae-cards}
+::: {.ae-card title="Installation" href="installation.qmd"}
+Install SpatiaLite, build on macOS, or try the 2.0 release candidate.
+:::
+
+::: {.ae-card title="Examples" href="examples/index.qmd"}
+Run example scripts for network building, route choice, and traffic or transit assignment.
+:::
+
+::: {.ae-card title="API reference" href="api/index.qmd"}
+Find classes, functions, and their parameters.
+:::
+
+::: {.ae-card title="Migrating to 2.0" href="migration-2.qmd"}
+Update Python scripts and projects from AequilibraE 1.x.
+:::
+
+::: {.ae-card title="Development" href="development/index.qmd"}
+Build from source, run the tests, or contribute to the documentation.
+:::
+
+::: {.ae-card title="Support and sponsors" href="support.qmd"}
+Ask the community a question or find paid support.
+:::
+
+:::::
+
+</div>
+</section>
+
+<section class="ae-section ae-section--last" aria-labelledby="more-title">
+<div class="ae-wrap">
+<h2 id="more-title">AequilibraE resources</h2>
+
+::::: {.ae-cards cols="2"}
+::: {.ae-card title="Technical documentation" href="../technical/index.qmd"}
+The AequilibraE data model and modeling methods.
+:::
+
+::: {.ae-card title="AequilibraE for QGIS" href="https://www.aequilibrae.com/latest/qgis/index.html"}
+Build networks, run assignments, and map results in QGIS.
+:::
+
+:::::
+
+</div>
+</section>
+
+:::
+
+```{=html}
+<script>
+document.querySelectorAll("[data-copy]").forEach((button) => {
+  const status = document.querySelector(".ae-hero__actions [role=status]");
+  button.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(button.dataset.copy);
+    button.classList.add("is-copied");
+    status.textContent = "Copied to clipboard";
+    setTimeout(() => {
+      button.classList.remove("is-copied");
+      status.textContent = "";
+    }, 1800);
+  });
+});
+</script>
+```
