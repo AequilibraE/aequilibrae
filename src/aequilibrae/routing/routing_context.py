@@ -127,19 +127,6 @@ def _map_explicit_turn_penalties(
     return turn_penalties
 
 
-def _add_centroid_turn_prohibitions(
-    turn_penalties: dict[tuple[int, int], float],
-    node_link_offsets: NDArray[np.int64],
-    link_heads: NDArray[np.intp],
-    centroid_count: int,
-) -> None:
-    """Generate prohibited turns through centroid nodes, preserving connector policy."""
-    for incoming_link in np.flatnonzero(link_heads < centroid_count):
-        centroid_node = link_heads[incoming_link]
-        for outgoing_link in range(node_link_offsets[centroid_node], node_link_offsets[centroid_node + 1]):
-            _record_turn_penalty(turn_penalties, incoming_link, outgoing_link, float("inf"))
-
-
 def _build_turn_penalty_csr(
     link_count: int,
     turn_penalties: dict[tuple[int, int], float],
@@ -227,13 +214,10 @@ def make_routing_context(
             allow_uturns=allow_uturns,
         )
 
-    # A single bidirectional connector also needs a ban: explicit finite turn
-    # penalties can permit U-turns even when path U-turns are otherwise disabled.
-    if block_centroid_flows:
-        _add_centroid_turn_prohibitions(turn_penalties, node_link_offsets, graph_link_heads, centroid_count)
-
     turn_offsets, outgoing_links, penalty_values = _build_turn_penalty_csr(mapping.link_count, turn_penalties)
 
+    # Searches do not leave blocked centroids other than their origin, so no
+    # turn through one is possible, whatever its explicit penalty.
     return TurnBasedContext(
         node_link_offsets,
         graph_link_heads,
@@ -242,7 +226,7 @@ def make_routing_context(
         turn_to_links=outgoing_links,
         turn_penalties=penalty_values,
         allow_uturns=allow_uturns,
-        blocked_centroid_count=0,
+        blocked_centroid_count=centroid_count if block_centroid_flows else 0,
         centroid_count=centroid_count,
         block_centroid_flows=block_centroid_flows,
         first_nodes=network.link_heads[first_network_links],

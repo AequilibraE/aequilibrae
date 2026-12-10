@@ -129,10 +129,11 @@ Blocking centroid flows
 -----------------------
 
 By default, prepared graphs block paths through intermediate centroids.
-For turn-based routing, automatic turn prohibitions prevent traversal between centroid connectors at the same centroid.
+A path can leave its origin centroid, but cannot leave any other centroid it reaches.
+This also applies to turn-based routing, whatever turn penalties are set at the centroid.
 
 Suppose a path from N1 to C3 follows N1 -> N3 -> C2 -> N6 -> C3 in the figure.
-Centroid-flow blocking prohibits the connector-to-connector transition at C2.
+Centroid-flow blocking stops it at C2, so it cannot continue to N6.
 The path must use another route.
 
 If regular network nodes serve as centroids, consider whether routes must pass through those nodes.

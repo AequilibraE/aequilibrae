@@ -741,7 +741,6 @@ cdef class RouteChoiceSet:
     ):
         """Walk network-link paths once, then cost and check graph transitions before PSL."""
         cdef const uint64_t[::1] node_ids = self.network_mapping.node_ids
-        cdef const uint64_t[::1] graph_node_ids = self.node_ids
         cdef const Py_ssize_t[::1] tails = self.network_mapping.link_tails
         cdef const Py_ssize_t[::1] heads = self.network_mapping.link_heads
         cdef const size_t[::1] graph_heads = self.routing.heads
@@ -825,9 +824,9 @@ cdef class RouteChoiceSet:
                     if not explicit_turn:
                         raise ValueError(f"Invalid route at row {index}: disallowed U-turn")
 
+                # Leaving a blocked centroid after the first link passes through it, even the route's own origin.
                 if connected and graph_tails[current] < <Py_ssize_t>blocked_centroids:
-                    if graph_node_ids[graph_tails[current]] != origin:
-                        raise ValueError(f"Invalid route at row {index}: blocked centroid flow")
+                    raise ValueError(f"Invalid route at row {index}: blocked centroid flow")
 
             if not isfinite(cost):
                 raise ValueError(f"Invalid route at row {index}: infinite route cost")

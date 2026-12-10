@@ -487,10 +487,7 @@ def test_translation_preserves_graph_centroid_blocking(turn):
 
     network = diamond(turn)
     inputs = routing_inputs(network, matrix_for(network), "time", {}, 1, block_centroid_flows=True)
-    # The turn branch relies on the graph's generated connector bans,
-    # rather than adding the routing context's blocked centroid prefix.
-    expected = 0 if turn else len(network.centroids)
-    assert inputs.routing.blocked_centroid_count == expected
+    assert inputs.routing.blocked_centroid_count == len(network.centroids)
     assert not search(inputs.routing, 0).reachable_to(3)
 
 

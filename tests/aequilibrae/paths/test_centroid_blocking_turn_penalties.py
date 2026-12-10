@@ -56,27 +56,26 @@ def test_centroid_blocking_with_turn_penalty_only_bans_centroid_traversal(compac
 
 @pytest.mark.parametrize("allow_uturns", [False, True])
 @pytest.mark.parametrize("compact", [False, True])
-def test_single_bidirectional_connector_bans_centroid_traversal(allow_uturns, compact):
+def test_explicit_uturn_penalty_cannot_route_through_centroid(allow_uturns, compact):
+    # Turning from 2 to 4 at node 3 is banned. The only way around the ban is a
+    # U-turn through centroid 1 on its single bidirectional connector, which an
+    # explicit finite penalty permits even when other U-turns are disabled.
     links = pd.DataFrame(
         {
-            "link_id": [13, 34, 36],
-            "a_node": [1, 3, 3],
-            "b_node": [3, 4, 6],
+            "link_id": [13, 23, 34],
+            "a_node": [1, 2, 3],
+            "b_node": [3, 3, 4],
             "direction": [0, 1, 1],
             "time": [1.0, 1.0, 1.0],
         }
     )
-    turns = pd.DataFrame({"from_node": [1], "via_node": [3], "to_node": [4], "penalty": [0.5]})
-    graph = Network(links, centroids=[1], turn_restrictions=turns, allow_uturns=allow_uturns).build_graph(
-        "c", "time", compact=compact
-    )
-    context = graph.routing
-    into_centroid = graph.mapping.graph_link(13, -1)
-    out_of_centroid = graph.mapping.graph_link(13, 1)
-    first, last = context.turn_fs[into_centroid : into_centroid + 2]
-    bans = dict(zip(context.turn_to_links[first:last], context.turn_penalties[first:last], strict=True))
+    turns = pd.DataFrame({"from_node": [2, 3], "via_node": [3, 1], "to_node": [4, 3], "penalty": [np.nan, 0.5]})
+    network = Network(links, centroids=[1, 2, 4], turn_restrictions=turns, allow_uturns=allow_uturns)
 
-    # Explicit finite turn penalties can permit U-turns even when other U-turns
-    # are disabled, so centroid traversal needs an explicit ban in both cases.
-    assert np.isinf(bans[out_of_centroid])
+    through_centroids = network.build_graph("c", "time", compact=compact, block_centroid_flows=False)
+    assert list(through_centroids.compute_path(2, 4).path_nodes) == [2, 3, 1, 3, 4]
+
+    graph = network.build_graph("c", "time", compact=compact)
+    from_2, to_4 = graph.mapping.graph_node([2, 4])
+    assert not search(graph.routing, from_2).reachable_to(to_4)
     assert list(graph.compute_path(1, 4).path_nodes) == [1, 3, 4]
