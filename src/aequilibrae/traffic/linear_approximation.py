@@ -99,8 +99,8 @@ class LinearApproximation(WorkerThread):
         self.free_flow_tt = assig_spec.free_flow_tt
         self.total_flow = assig_spec.total_flow
         self.congested_time = assig_spec.congested_time
-        self.vdf_der = np.array(assig_spec.congested_time, copy=True)
-        self.congested_value = np.array(assig_spec.congested_time, copy=True)
+        self.vdf_der = None if self.congested_time is None else self.congested_time.copy()
+        self.congested_value = None if self.congested_time is None else self.congested_time.copy()
 
         # Turn penalty cost tracking for convergence calculation
         self.fw_total_turn_cost = 0.0
@@ -541,7 +541,14 @@ class LinearApproximation(WorkerThread):
                 )
 
             c.congested_skims = None
-            c.fixed_cost[:] = c.fields[c.configuration.cost] - self.free_flow_tt
+            class_cost = c.fields[c.configuration.cost]
+
+            # Without a travel-time field, the whole class cost is fixed.
+            if self.free_flow_tt is None:
+                c.fixed_cost[:] = class_cost
+            else:
+                np.subtract(class_cost, self.free_flow_tt, out=c.fixed_cost)
+
             if c.configuration.fixed_cost_field:
                 values = c.fields[c.configuration.fixed_cost_field]
                 c.fixed_cost += (
@@ -563,8 +570,9 @@ class LinearApproximation(WorkerThread):
         self.betas[:] = (1.0, 0.0, 0.0)
         self.fw_total_turn_cost = 0.0
 
-        self._apply_assigned_flow(np.zeros_like(self.congested_time))
-        self._refresh_congested_costs()
+        self._apply_assigned_flow(np.zeros_like(self.total_flow))
+        if self.vdf is not None:
+            self._refresh_congested_costs()
 
         logger.info(f"{self.algorithm} Assignment stats")
         logger.info("Iteration, RelativeGap (AoN), stepsize")
@@ -641,10 +649,11 @@ class LinearApproximation(WorkerThread):
             msg = f"Equilibrium Assignment - Iteration: {self.iter}/{self.max_iter} - RGap: {self.rgap:.6}"
             self.signal.emit(["set_text", msg])
 
-        congested_time = self.congested_time.copy()
-        congested_time.flags.writeable = False
-        for c in self.traffic_classes:
-            c.congested_time = congested_time
+        if self.congested_time is not None:
+            congested_time = self.congested_time.copy()
+            congested_time.flags.writeable = False
+            for c in self.traffic_classes:
+                c.congested_time = congested_time
 
         if (self.rgap > self.rgap_target) and (self.algorithm != "all-or-nothing"):
             logger.error(f"Desired RGap of {self.rgap_target} was NOT reached")

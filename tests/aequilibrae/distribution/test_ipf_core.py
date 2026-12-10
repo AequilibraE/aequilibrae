@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+
 from aequilibrae.distribution.cython.ipf_core import ipf_core
 
 

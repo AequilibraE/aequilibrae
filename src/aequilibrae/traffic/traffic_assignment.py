@@ -1,11 +1,13 @@
 import logging
 import socket
+from collections.abc import Mapping
 from os import path
-from typing import Optional
+from typing import TYPE_CHECKING, Literal, Optional, overload
 
 import numpy as np
 import pandas as pd
 from numpy import nan_to_num
+from numpy.typing import ArrayLike
 
 from aequilibrae._assignment import AssignmentBase
 from aequilibrae.matrix.aequilibrae_matrix import AequilibraeMatrix, AequilibraeSparseMatrix
@@ -21,6 +23,9 @@ from aequilibrae.utils.core_setter import (
     resolve_threading_threshold,
 )
 
+if TYPE_CHECKING:
+    from aequilibrae.project.project import Project
+
 
 def _safe_delay_factor(congested_time, free_flow_time):
     return np.divide(
@@ -35,13 +40,39 @@ logger = logging.getLogger(__name__)
 
 
 class TrafficAssignment(AssignmentBase):
-    """Traffic assignment class.
+    """
+    Traffic assignment class.
 
-    The constructor retains a supplied standalone Network, then checks
-    compatibility. Do not mutate that Network during use.
-    ``execute()`` prepares each class's routing graph and returns link results.
-    Classes share the network reporting mapping, but build their own graph mappings.
-    Each class owns its costs, demand, skims, and output buffers.
+    The constructor retains a supplied standalone Network, it checks
+    compatibility on execution. ``execute()`` prepares each class's routing
+    graph and returns link results.  Classes share the network reporting
+    mapping, but build their own graph mappings.  Each class owns its costs,
+    demand, skims, and output buffers.
+
+    Omit ``time_field``, ``capacity_field`` and ``vdf`` for a simple
+    all-or-nothing assignment that routes on each class's cost field plus
+    any fixed costs. The full form requires all three and an explicit
+    ``algorithm``.
+
+    :param network: Built routing network for the assignment.
+    :param classes: One or more traffic classes with unique names.
+    :param time_field: Network link field for free-flow travel time.
+    :param capacity_field: Network link field for capacity.
+    :param vdf: Volume-delay function for the full form.
+    :param algorithm: Assignment algorithm, matched case-insensitively. The
+        simple form accepts only ``"all-or-nothing"``, which is its default.
+    :param name_mapping: Full-form mapping from VDF parameter names to network
+        fields or constants. VDF defaults supply values for unmapped parameters.
+    :param preload: Full-form link flows in PCE units, as a table with
+        ``link_id``, ``direction`` and ``preload`` columns or an array of
+        directed links in network mapping order.
+    :param project: Optional project that supplies parameters and serves as
+        the default destination for saved results.
+    :raises TypeError: If the simple form receives a non-string algorithm other
+        than ``None``, or congestion fields are supplied without a valid VDF.
+    :raises ValueError: If the algorithm is unsupported for the selected form,
+        the full form omits the algorithm or either required field, or the
+        simple form receives ``name_mapping`` or ``preload``.
 
     For a comprehensive example on use, see the Use examples page.
 
@@ -84,19 +115,29 @@ class TrafficAssignment(AssignmentBase):
         >>> avg_skims = assig.class_results['car'].skims # blended ones
 
         >>> project.close()
-
     """
 
     all_algorithms = ["all-or-nothing", "msa", "frank-wolfe", "fw", "cfw", "bfw"]
     all_bfw_conjugacies = ["approximate", "exact"]
-    _result_fields = (
+    _congestion_result_fields = (
         ("Preload", "Preload_tot", np.nansum),
         ("Congested_Time", "Congested_Time_Max", np.nanmax),
         ("Delay_factor", "Delay_factor_Max", np.nanmax),
         ("VOC", "VOC_max", np.nanmax),
-        ("PCE", "PCE_tot", np.nansum),
     )
+    _pce_result_field = ("PCE", "PCE_tot", np.nansum)
 
+    @overload
+    def __init__(
+        self,
+        *,
+        network: Network,
+        classes: list[TrafficClass],
+        algorithm: Literal["all-or-nothing"] = "all-or-nothing",
+        project: "Project | None" = None,
+    ) -> None: ...
+
+    @overload
     def __init__(
         self,
         *,
@@ -106,43 +147,71 @@ class TrafficAssignment(AssignmentBase):
         capacity_field: str,
         vdf: VDF,
         algorithm: str,
-        name_mapping=None,
-        preload=None,
-        project=None,
-    ) -> None:
-        """Retain standalone network data, then validate without preparing routing topology.
+        name_mapping: Mapping[str, str | float] | None = None,
+        preload: pd.DataFrame | ArrayLike | None = None,
+        project: "Project | None" = None,
+    ) -> None: ...
 
-        ``name_mapping`` maps VDF parameter names to network fields or constants.
-        Without a mapping, VDF defaults supply values.
-        Preload arrays use directed links in network mapping order.
-        """
+    def __init__(
+        self,
+        *,
+        network: Network,
+        classes: list[TrafficClass],
+        time_field: str | None = None,
+        capacity_field: str | None = None,
+        vdf: VDF | None = None,
+        algorithm: str | None = None,
+        name_mapping: Mapping[str, str | float] | None = None,
+        preload: pd.DataFrame | ArrayLike | None = None,
+        project: "Project | None" = None,
+    ) -> None:
         if not isinstance(network, Network):
             raise TypeError("network must be a built routing Network; call project.road.build_network() first")
+
         super().__init__(project=project)
         classes = tuple(classes)
+
         if not classes or any(not isinstance(cls, TrafficClass) for cls in classes):
             raise TypeError("classes must contain at least one TrafficClass")
+
         if len({cls.name for cls in classes}) != len(classes):
             raise ValueError("Traffic class names must be unique")
-        if not isinstance(vdf, VDF):
-            raise TypeError("vdf must be a VDF")
-        for label, field in (("time_field", time_field), ("capacity_field", capacity_field)):
-            if not isinstance(field, str) or not field:
-                raise ValueError(f"{label} must be a nonempty string")
-        if not isinstance(algorithm, str) or algorithm.lower() not in self.all_algorithms:
-            raise ValueError(f"Assignment algorithm must be one of {self.all_algorithms}")
+
+        simple = time_field is None and capacity_field is None and vdf is None
+        if simple:
+            if algorithm is None:
+                algorithm = "all-or-nothing"
+
+            if not isinstance(algorithm, str):
+                raise TypeError("algorithm must be a string")
+
+            if algorithm.lower() != "all-or-nothing":
+                raise ValueError('Simple assignment requires algorithm="all-or-nothing"')
+
+            if name_mapping is not None or preload is not None:
+                raise ValueError("name_mapping and preload require time_field, capacity_field and vdf")
+        else:
+            if not isinstance(vdf, VDF):
+                raise TypeError("vdf must be a VDF")
+
+            for label, field in (("time_field", time_field), ("capacity_field", capacity_field)):
+                if not isinstance(field, str) or not field:
+                    raise ValueError(f"{label} must be a nonempty string")
+
+            if not isinstance(algorithm, str) or algorithm.lower() not in self.all_algorithms:
+                raise ValueError(f"Assignment algorithm must be one of {self.all_algorithms}")
+
+        algorithm = algorithm.lower()
         self.network = network
-        self.classes = tuple(classes)
+        self.classes = classes
         self.time_field = time_field
         self.capacity_field = capacity_field
         self.vdf = vdf
-        self.algorithm = "frank-wolfe" if algorithm.lower() == "fw" else algorithm.lower()
-        self._vdf_sources = dict(name_mapping or {})
-        if self._vdf_sources.keys() - vdf.spec.keys():
-            raise ValueError("name_mapping contains unknown VDF parameters")
-        for name, settings in vdf.spec.items():
-            if name not in self._vdf_sources:
-                self._vdf_sources[name] = settings.get("fill_NA")
+        self.algorithm = "frank-wolfe" if algorithm == "fw" else algorithm
+        self._vdf_sources = self._resolve_vdf_sources(name_mapping)
+        self._result_fields = (
+            (self._pce_result_field,) if simple else (*self._congestion_result_fields, self._pce_result_field)
+        )
         self.preload = (
             None
             if preload is None
@@ -153,18 +222,35 @@ class TrafficAssignment(AssignmentBase):
         self.capacity = None
         self.congested_time = None
         defaults = self.parameters["assignment"]["equilibrium"]
-        self.max_iter = defaults["maximum_iterations"]
+        self.max_iter = 1 if simple else defaults["maximum_iterations"]
         self.rgap_target = defaults["rgap"]
         self.bfw_conjugacy = "approximate"
         self.steps_below_needed_to_terminate = 1
-        self._config = {
-            "Algorithm": self.algorithm,
-            "Time field": time_field,
-            "Capacity field": capacity_field,
-            "VDF function": vdf.name,
-            "VDF parameters": self._vdf_sources.copy(),
-        }
+        self._config = {"Algorithm": self.algorithm}
+
+        if vdf is not None:
+            self._config.update(
+                {
+                    "Time field": time_field,
+                    "Capacity field": capacity_field,
+                    "VDF function": vdf.name,
+                    "VDF parameters": self._vdf_sources.copy(),
+                }
+            )
         self._validate_network_configuration(self.network)
+
+    def _resolve_vdf_sources(self, name_mapping):
+        if self.vdf is None:
+            return {}
+
+        sources = dict(name_mapping or {})
+        if sources.keys() - self.vdf.spec.keys():
+            raise ValueError("name_mapping contains unknown VDF parameters")
+
+        for name, settings in self.vdf.spec.items():
+            sources.setdefault(name, settings.get("fill_NA"))
+
+        return sources
 
     @property
     def class_results(self):
@@ -189,7 +275,8 @@ class TrafficAssignment(AssignmentBase):
                 "Demand matrix names must produce unique result columns across classes and network metrics"
             )
         centroids = network.centroids if network.centroids is not None else self.classes[0].demand.index
-        fields = [self.time_field, self.capacity_field]
+        congestion_fields = () if self.vdf is None else (self.time_field, self.capacity_field)
+        fields = list(congestion_fields)
         for cls in self.classes:
             fields.extend([cls.cost, *cls.skimming])
             if cls.fixed_cost_field:
@@ -197,7 +284,7 @@ class TrafficAssignment(AssignmentBase):
         fields.extend(value for value in self._vdf_sources.values() if isinstance(value, str))
         field_arrays = network._field_arrays(fields)
         field_values = field_arrays.__getitem__
-        for field in (self.time_field, self.capacity_field):
+        for field in congestion_fields:
             values = field_values(field)
             if not np.isfinite(values).all() or np.any(values <= 0):
                 raise ValueError(f"Field {field} must contain positive finite values")
@@ -228,6 +315,12 @@ class TrafficAssignment(AssignmentBase):
                     for link, direction in members:
                         if link not in available or (direction != 0 and available[link] == -direction):
                             raise ValueError(f"Selected link {(link, direction)} is not available for mode {cls.mode}")
+        if self.vdf is not None:
+            self._validate_vdf_sources(field_values)
+            self._validate_network_preload(network)
+        return field_arrays
+
+    def _validate_vdf_sources(self, field_values):
         arrays = {}
         for name in self.vdf.spec:
             value = self._vdf_sources[name]
@@ -237,8 +330,6 @@ class TrafficAssignment(AssignmentBase):
                 raise ValueError(f"VDF parameter {name} requires a field name or numeric constant")
             arrays[name] = field_values(value) if isinstance(value, str) else np.array([value], dtype=float)
         self._validate_vdf_arrays(arrays)
-        self._validate_network_preload(network)
-        return field_arrays
 
     def _validate_network_preload(self, network):
         preload = self.preload
@@ -263,7 +354,7 @@ class TrafficAssignment(AssignmentBase):
     def execute(
         self,
         *,
-        max_iterations=None,
+        max_iterations: int | None = None,
         rgap=None,
         cores=None,
         threading_threshold=None,
@@ -295,6 +386,10 @@ class TrafficAssignment(AssignmentBase):
         When the algorithm is BFW the convergence report gains ``conjugacy_prev``, ``conjugacy_prev2`` and
         ``hessian_drift`` columns to compare the two variants; see ``LinearApproximation``.
 
+        :param max_iterations: Maximum number of iterations. For simple
+            all-or-nothing assignment, omit this or set it to 1.
+
+        :raises ValueError: If simple all-or-nothing assignment requests more than one iteration.
         :Arguments:
             **cores** (:obj:`int`): Number of CPU cores to use
 
@@ -307,10 +402,15 @@ class TrafficAssignment(AssignmentBase):
             8 threads
         """
         defaults = self.parameters["assignment"]["equilibrium"]
-        max_iterations = defaults["maximum_iterations"] if max_iterations is None else max_iterations
+        if max_iterations is None:
+            max_iterations = 1 if self.vdf is None else defaults["maximum_iterations"]
+
         rgap = defaults["rgap"] if rgap is None else rgap
+
         if isinstance(max_iterations, bool) or not isinstance(max_iterations, int) or max_iterations < 1:
             raise ValueError("max_iterations must be a positive integer")
+        if self.vdf is None and max_iterations > 1:
+            raise ValueError("Simple all-or-nothing assignment requires max_iterations=1")
         if isinstance(rgap, bool) or not isinstance(rgap, (int, float)) or not np.isfinite(rgap) or rgap < 0:
             raise ValueError("rgap must be nonnegative and finite")
         if not isinstance(bfw_conjugacy, str) or bfw_conjugacy.lower() not in self.all_bfw_conjugacies:
@@ -323,18 +423,24 @@ class TrafficAssignment(AssignmentBase):
             raise ValueError("steps_below_needed_to_terminate must be a positive integer")
         if isinstance(cores, bool):
             raise ValueError("cores must be an integer")
+
         network = self.network
         fields = self._validate_network_configuration(network)
+
         self.max_iter = max_iterations
         self.rgap_target = float(rgap)
         self.bfw_conjugacy = bfw_conjugacy.lower()
         self.steps_below_needed_to_terminate = steps_below_needed_to_terminate
+
         system_parameters = self.parameters["system"]
         self.cores = resolve_cores(system_parameters) if cores is None else clamp_cores(cores)
+
         if threading_threshold is None:
             threading_threshold = resolve_threading_threshold(system_parameters)
+
         if elementwise_cores is None:
             elementwise_cores = resolve_elementwise_cores(system_parameters, self.cores)
+
         self._prepared_network = network
         states = []
         for cls in self.classes:
@@ -343,18 +449,21 @@ class TrafficAssignment(AssignmentBase):
                 results.set_cores(self.cores, threading_threshold, elementwise_cores)
             states.append(state)
         self._class_states = states
+
         first = states[0]
         self.elementwise_cores = first.results.elementwise_cores
         self.threading_threshold = first.results.threading_threshold
-        # VDF memoryviews need writable buffers, separate from shared class attributes.
-        self.free_flow_tt = fields[self.time_field].copy()
-        self.capacity = fields[self.capacity_field].copy()
-        self.total_flow = np.zeros_like(self.free_flow_tt)
-        self.congested_time = self.free_flow_tt.copy()
-        self.vdf_parameters = {
-            name: fields[value].copy() if isinstance(value, str) else np.full_like(self.free_flow_tt, value)
-            for name, value in self._vdf_sources.items()
-        }
+        self.total_flow = np.zeros(network.mapping.link_count, dtype=np.float64)
+        if self.vdf is not None:
+            # VDF memoryviews need writable buffers, separate from shared class attributes.
+            self.free_flow_tt = fields[self.time_field].copy()
+            self.capacity = fields[self.capacity_field].copy()
+            self.congested_time = self.free_flow_tt.copy()
+            self.vdf_parameters = {
+                name: fields[value].copy() if isinstance(value, str) else np.full_like(self.free_flow_tt, value)
+                for name, value in self._vdf_sources.items()
+            }
+
         self.assignment = LinearApproximation(self, self.algorithm, project=self.project)
         self._config.update(
             {
@@ -364,6 +473,7 @@ class TrafficAssignment(AssignmentBase):
                 "Number of cores": self.cores,
             }
         )
+
         super().execute(log_specification)
         self.total_flow = self.assignment.total_flow.copy()
         return self.results()
@@ -413,7 +523,12 @@ class TrafficAssignment(AssignmentBase):
         :Arguments:
             **skim_fields** (:obj:`Union[None, str]`): Name of the skims to use. If None, uses default only
             **return_matrices** (:obj:`Bool`): Returns a dictionary with skims. Defaults to False.
+
+        :raises ValueError: If the assignment has no travel-time field.
         """
+        if self.vdf is None:
+            raise ValueError("Congested skims require an assignment with a travel-time field")
+
         data = {}
         for assig_class in self._class_states:
             data[assig_class.configuration.name] = assig_class.skim_congested(skim_fields)
@@ -476,20 +591,24 @@ class TrafficAssignment(AssignmentBase):
 
         network = self._prepared_network.mapping
         tot_flow = self.assignment.total_flow
-        preload = self.assignment.preload
-        if preload is None:
-            preload = np.zeros(network.link_count)
 
         # Report shared network values independently of each class's routing graph.
-        values = np.column_stack(
-            (
-                preload,
-                self.congested_time,
-                _safe_delay_factor(self.congested_time, self.free_flow_tt),
-                tot_flow / self.capacity,
-                tot_flow,
+        if self.vdf is None:
+            values = tot_flow[:, None]
+        else:
+            preload = self.assignment.preload
+            if preload is None:
+                preload = np.zeros(network.link_count)
+
+            values = np.column_stack(
+                (
+                    preload,
+                    self.congested_time,
+                    _safe_delay_factor(self.congested_time, self.free_flow_tt),
+                    tot_flow / self.capacity,
+                    tot_flow,
+                )
             )
-        )
 
         indices = network.directed_link_indices
         valid = indices >= 0
