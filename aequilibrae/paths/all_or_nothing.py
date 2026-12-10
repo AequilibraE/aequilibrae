@@ -79,7 +79,12 @@ class allOrNothing(WorkerThread):
         g = self.graph
         index = np.asarray(self.matrix.index)
         rows = g.nodes_to_indices[index].astype(np.int64)
-        has_demand = np.nansum(mat[rows], axis=(1, 2)) > 0
+        # in batches of rows: mat[rows] at once would copy the whole demand matrix (~8 MB temporaries at most)
+        step = max(1, (1 << 20) // max(1, mat.shape[1] * mat.shape[2]))
+        has_demand = np.concatenate(
+            [np.nansum(mat[rows[k : k + step]], axis=(1, 2)) > 0 for k in range(0, rows.shape[0], step)]
+            or [np.zeros(0, dtype=bool)]
+        )
         selected = has_demand | (self.results.num_skims > 0)
         connected = g.fs[rows] != g.fs[rows + 1]
         for orig in index[selected & ~connected]:
@@ -98,7 +103,7 @@ class allOrNothing(WorkerThread):
             final_skims = np.zeros((1, 1, 1))
         assign_all_origins(
             origins,
-            np.ascontiguousarray(mat),
+            mat,
             g.compact_cost,
             g.compact_fs,
             g.compact_graph.id.to_numpy(copy=False),

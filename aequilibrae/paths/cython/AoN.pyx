@@ -203,7 +203,7 @@ from cython.parallel cimport prange, threadid
 @cython.boundscheck(False)
 cpdef void assign_all_origins(
     long long [:] origins,               # compact index of each origin to assign
-    double [:, :, ::1] demand,           # zones x zones x classes
+    double [:, :, :] demand,             # zones x zones x classes (any strides: a view of the matrix)
     double [:] costs,
     long long [:] graph_fs,
     const long long [:] ids,
