@@ -11,7 +11,7 @@ from aequilibrae.routing.cython.dijkstra import dijkstra
 from aequilibrae.routing.cython.search_query import SearchQuery
 from aequilibrae.routing.cython.search_results import SearchResults
 from aequilibrae.routing.cython.workspaces import AStarWorkspace, SearchWorkspace
-from aequilibrae.utils.list_all_turns import list_left_turns
+from aequilibrae.routing.utils import list_turns
 
 TURN_PENALTY_MODELS = {"Anaheim", "ChicagoRegional", "SiouxFalls"}
 OD_SAMPLE_SIZE = 20
@@ -73,22 +73,10 @@ def left_turn_restrictions(network, nodes, *, block_centroid_flows):
 
 def left_turn_restrictions_from_tables(links, nodes):
     """Convert left-turn link pairs in source tables to prohibited movements."""
-    links = links.assign(modes="c")
-    turns = list_left_turns(links, nodes, mode="c")
-    turns = turns.loc[turns["turn_type"] == "left"]
-    link_data = links.set_index("link_id")
-
-    restrictions = []
-    for turn in turns.itertuples(index=False):
-        incoming = link_data.loc[turn.from_link_id]
-        outgoing = link_data.loc[turn.to_link_id]
-        via_node = int(turn.node_id)
-        from_node = int(incoming.a_node if turn.from_dir == 1 else incoming.b_node)
-        to_node = int(outgoing.b_node if turn.to_dir == 1 else outgoing.a_node)
-
-        restrictions.append((from_node, via_node, to_node, np.inf))
-
-    return pd.DataFrame(restrictions, columns=["from_node", "via_node", "to_node", "penalty"])
+    lonlat = nodes.drop_duplicates("node_id").set_index("node_id")
+    turns = list_turns(links, lonlat=lonlat.rename(columns={"longitude": "lon", "latitude": "lat"}))
+    turns = turns.loc[turns["turn_type"] == "left", ["from_node", "via_node", "to_node"]]
+    return turns.assign(penalty=np.inf).reset_index(drop=True)
 
 
 def make_od_sample(graph):
