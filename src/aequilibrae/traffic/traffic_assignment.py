@@ -40,13 +40,39 @@ logger = logging.getLogger(__name__)
 
 
 class TrafficAssignment(AssignmentBase):
-    """Traffic assignment class.
+    """
+    Traffic assignment class.
 
-    The constructor retains a supplied standalone Network, then checks
-    compatibility. Do not mutate that Network during use.
-    ``execute()`` prepares each class's routing graph and returns link results.
-    Classes share the network reporting mapping, but build their own graph mappings.
-    Each class owns its costs, demand, skims, and output buffers.
+    The constructor retains a supplied standalone Network, it checks
+    compatibility on execution. ``execute()`` prepares each class's routing
+    graph and returns link results.  Classes share the network reporting
+    mapping, but build their own graph mappings.  Each class owns its costs,
+    demand, skims, and output buffers.
+
+    Omit ``time_field``, ``capacity_field`` and ``vdf`` for a simple
+    all-or-nothing assignment that routes on each class's cost field plus
+    any fixed costs. The full form requires all three and an explicit
+    ``algorithm``.
+
+    :param network: Built routing network for the assignment.
+    :param classes: One or more traffic classes with unique names.
+    :param time_field: Network link field for free-flow travel time.
+    :param capacity_field: Network link field for capacity.
+    :param vdf: Volume-delay function for the full form.
+    :param algorithm: Assignment algorithm, matched case-insensitively. The
+        simple form accepts only ``"all-or-nothing"``, which is its default.
+    :param name_mapping: Full-form mapping from VDF parameter names to network
+        fields or constants. VDF defaults supply values for unmapped parameters.
+    :param preload: Full-form link flows in PCE units, as a table with
+        ``link_id``, ``direction`` and ``preload`` columns or an array of
+        directed links in network mapping order.
+    :param project: Optional project that supplies parameters and serves as
+        the default destination for saved results.
+    :raises TypeError: If the simple form receives a non-string algorithm other
+        than ``None``, or congestion fields are supplied without a valid VDF.
+    :raises ValueError: If the algorithm is unsupported for the selected form,
+        the full form omits the algorithm or either required field, or the
+        simple form receives ``name_mapping`` or ``preload``.
 
     For a comprehensive example on use, see the Use examples page.
 
@@ -89,7 +115,6 @@ class TrafficAssignment(AssignmentBase):
         >>> avg_skims = assig.class_results['car'].skims # blended ones
 
         >>> project.close()
-
     """
 
     all_algorithms = ["all-or-nothing", "msa", "frank-wolfe", "fw", "cfw", "bfw"]
@@ -140,17 +165,6 @@ class TrafficAssignment(AssignmentBase):
         preload: pd.DataFrame | ArrayLike | None = None,
         project: "Project | None" = None,
     ) -> None:
-        """
-        Retain standalone network data, then validate without preparing
-        routing topology.
-
-        Omit ``time_field``, ``capacity_field`` and ``vdf`` for a simple
-        all-or-nothing assignment that routes on each class's cost field plus
-        any fixed costs. The full form requires all three and an explicit
-        ``algorithm``.  ``name_mapping`` maps VDF parameter names to network
-        fields or constants.  Without a mapping, VDF defaults supply values.
-        Preload arrays use directed links in network mapping order.
-        """
         if not isinstance(network, Network):
             raise TypeError("network must be a built routing Network; call project.road.build_network() first")
 
@@ -168,7 +182,10 @@ class TrafficAssignment(AssignmentBase):
             if algorithm is None:
                 algorithm = "all-or-nothing"
 
-            if not isinstance(algorithm, str) or algorithm.lower() != "all-or-nothing":
+            if not isinstance(algorithm, str):
+                raise TypeError("algorithm must be a string")
+
+            if algorithm.lower() != "all-or-nothing":
                 raise ValueError('Simple assignment requires algorithm="all-or-nothing"')
 
             if name_mapping is not None or preload is not None:

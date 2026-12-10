@@ -145,9 +145,12 @@ def test_simple_aon_matches_full_aon_loads():
     assert simple_loads.loc[71, "PCE_tot"] == 50.0
 
 
-def test_simple_aon_rejects_equilibrium_algorithms_and_scalar_demand():
+def test_simple_aon_rejects_invalid_algorithms_and_scalar_demand():
     network = diamond()
     _, traffic = assignment_for(network)
+
+    with pytest.raises(TypeError, match="algorithm must be a string"):
+        TrafficAssignment(network=network, classes=[traffic], algorithm=1)
 
     with pytest.raises(ValueError, match='algorithm="all-or-nothing"'):
         TrafficAssignment(network=network, classes=[traffic], algorithm="msa")
