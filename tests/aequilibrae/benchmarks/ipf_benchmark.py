@@ -1,8 +1,9 @@
 """IPF benchmarks adapted from docs/source/distribution_procedures/IPF_benchmark.ipynb."""
 
 import numpy as np
-from aequilibrae.distribution.cython.ipf_core import ipf_core
 from threadpoolctl import threadpool_limits
+
+from aequilibrae.distribution.cython.ipf_core import ipf_core
 
 ZONE_COUNTS = [1000, 2500, 5000, 10000]
 CORES = [1, 4, 8]
