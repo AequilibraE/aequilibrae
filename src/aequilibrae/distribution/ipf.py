@@ -215,7 +215,6 @@ class Ipf:
             procedure_id=self.procedure_id,
             timestamp=self.procedure_date,
         )
-        return record
 
     def __get_parameters(self, model):
         parameters = self.project.parameters if self.project is not None else Parameters().parameters
