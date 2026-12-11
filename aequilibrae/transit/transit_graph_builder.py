@@ -416,7 +416,7 @@ class TransitGraphBuilder:
         for row in mh.itertuples():
             trip_id = row.trip_id
             seq = row.seq
-            pattern_id = row.seq
+            pattern_id = row.pattern_id
             assert (trip_id != trip_id_last) | (seq == seq_last + 1)
 
             if seq != seq_last:
