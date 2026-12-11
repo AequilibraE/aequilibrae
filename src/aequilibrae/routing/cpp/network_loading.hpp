@@ -11,8 +11,8 @@
 namespace aequilibrae::paths::cpp::routing {
 
 // Both ordinary and selected loading seed demand at terminal states. Parents
-// receive demand from all their children before loading their own connector.
-// Preserves turn arrival history.
+// receive demand from all their children before loading their own connector,
+// clearing each row back to zero. Preserves turn arrival history.
 template <bool SkipZeroRows = false, typename T, typename Cost>
 void cascade_loads(const SearchResults<Cost> &results,
                    const LoadingWorkspace<T> &workspace,
@@ -24,11 +24,12 @@ void cascade_loads(const SearchResults<Cost> &results,
 
   for (std::size_t i = results.metadata->settled_count; i > 0; --i) {
     const auto state = results.settlement_order[i - 1];
+    T *row = workspace.state_loads + state * classes;
     if (state == results.metadata->root) {
+      std::fill_n(row, classes, T{0});
       continue;
     }
 
-    const T *row = workspace.state_loads + state * classes;
     if constexpr (SkipZeroRows) {
       // All children have contributed, so a zero row has nothing to propagate.
       if (std::all_of(row, row + classes,
@@ -43,11 +44,12 @@ void cascade_loads(const SearchResults<Cost> &results,
     for (std::size_t cls = 0; cls < classes; ++cls) {
       link[cls] += row[cls];
       parent[cls] += row[cls];
+      row[cls] = T{0};
     }
   }
 }
 
-// Load one origin. Scratch is replaced each call, while output accumulates
+// Load one origin. Scratch starts and ends zeroed, while output accumulates
 // across origins. Missing terminals and intrazonal demand are ignored.
 template <typename T, typename DemandRow, typename Cost>
 void network_loading(const SearchResults<Cost> &results, const DemandRow &query,
@@ -59,8 +61,7 @@ void network_loading(const SearchResults<Cost> &results, const DemandRow &query,
     return;
   }
 
-  std::fill_n(workspace.state_loads, workspace.state_count * classes, T{0});
-
+  bool has_demand = false;
   for (std::size_t entry = 0; entry < query.entry_count(); ++entry) {
     const auto node = query.destination(entry);
     const auto terminal = results.terminal_states[node];
@@ -71,10 +72,15 @@ void network_loading(const SearchResults<Cost> &results, const DemandRow &query,
     const T *demand = query.values(entry);
     T *row = workspace.state_loads + terminal * classes;
     for (std::size_t cls = 0; cls < classes; ++cls) {
-      row[cls] += demand[cls];
+      if (demand[cls] != T{0}) {
+        has_demand = true;
+        row[cls] += demand[cls];
+      }
     }
   }
-  cascade_loads(results, workspace, output);
+  if (has_demand) {
+    cascade_loads(results, workspace, output);
+  }
 }
 
 template <typename T, typename DemandRow, typename Cost>

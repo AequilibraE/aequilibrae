@@ -56,7 +56,7 @@ cdef void skim_origins(
 ) noexcept nogil:
     cdef Py_ssize_t index
 
-    for index in prange(rows.shape[0], num_threads=cores, schedule="guided"):
+    for index in prange(rows.shape[0], num_threads=cores, schedule="dynamic", chunksize=4):
         skim_origin(
             routing, rows[index], nodes[index], fields, workers[threadid()],
             search_scratch[threadid()], scratch[threadid()], output,

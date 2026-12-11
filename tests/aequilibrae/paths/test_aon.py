@@ -6,8 +6,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
+from scipy import sparse
 
 from aequilibrae.matrix.cython.dense_matrix import DenseMatrix
+from aequilibrae.matrix.cython.sparse_matrix import SparseMatrix
 from aequilibrae.routing.cython.aon import PreparedAoN
 from aequilibrae.routing.cython.context import SelectLinkContext, SkimmingContext
 from aequilibrae.routing.cython.outputs import AoNOutputs, LoadingOutputs, SelectLinkLoadingOutputs
@@ -40,16 +42,17 @@ def assert_walk_outputs(output, expected):
 
 @pytest.mark.parametrize("turn", [False, True])
 @pytest.mark.parametrize("cores", [1, 3])
-@pytest.mark.parametrize("mask_words", [1, 2])
+@pytest.mark.parametrize("mask_words", [1, 2, 5])
 def test_selected_full_paths_and_output_rotation(turn, cores, mask_words):
     context = history_context(turn=turn)
     demand = {f"class_{field}": np.ones((4, 4)) for field in range(2)}
     selections = {"screenline": [0, 3, 3], "other": [2], "empty": []}
 
-    if mask_words == 2:
-        selections.update({f"unused_{index}": [] for index in range(len(selections), 63)})
+    if mask_words > 1:
+        last_word = (mask_words - 1) * 64
+        selections.update({f"unused_{index}": [] for index in range(len(selections), last_word - 1)})
         # Set bits on both sides of the word boundary, including overlapping links.
-        selections.update({"last_in_first_word": [0, 2], "first_in_second_word": [0, 3]})
+        selections.update({"last_in_prev_word": [0, 2], "first_in_last_word": [0, 3]})
 
     fields = [np.ones(context.link_count)]
     skims = SkimmingContext(context.link_count, link_fields={"time": fields[0]})
@@ -239,6 +242,8 @@ def test_cost_updates_refresh_routing_without_repreparing_workers(turn, rebind, 
             np.testing.assert_array_equal(out.skimming.matrices["objective"][origin], expected)
         for owner, expected_addresses in zip(owners, addresses, strict=True):
             assert [values.ctypes.data for values in buffers(owner)] == expected_addresses
+            if isinstance(owner, AoNWorkspace):
+                assert not np.any(owner.loading.state_loads)
         for previous, current in zip(output_views, output_arrays(out), strict=True):
             assert previous.ctypes.data == current.ctypes.data
         assert masks.ctypes.data == prepared.destination_masks.ctypes.data
@@ -458,3 +463,60 @@ def test_driver_has_no_routing_configuration_proxies():
             PreparedAoN(context, bad)
     with pytest.raises(ValueError, match="contiguous"):
         SkimmingContext(context.link_count, link_fields={"distance": np.ones(8)[::2]})
+
+
+@pytest.mark.parametrize("turn", [False, True])
+@pytest.mark.parametrize("cores", [1, 3])
+def test_sparse_aon_uses_worker_masks_and_matches_dense(turn, cores):
+    context = history_context(turn=turn)
+    demand = {
+        "class_0": np.array([[5.0, 0.0, 0.0, 0.0], [0.0, 0.0, 2.0, 7.0], [0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]]),
+        "class_1": np.array([[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 3.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]),
+    }
+    dense = DenseMatrix.from_dict(demand)
+    sparse_demand = SparseMatrix.from_dict({name: sparse.csr_array(vals) for name, vals in demand.items()})
+    selections = SelectLinkContext(context.link_count, {"all": [0, 1, 2], "unused": [3]})
+
+    prep_dense = PreparedAoN(context, dense, cores=cores, selected_links=selections)
+    prep_sparse = PreparedAoN(context, sparse_demand, cores=cores, selected_links=selections)
+    assert prep_sparse.destination_masks.size == 0
+    np.testing.assert_array_equal(prep_sparse.origins, prep_dense.origins)
+    np.testing.assert_array_equal(prep_sparse.destination_counts, prep_dense.destination_counts)
+
+    out_dense = prep_dense.run(prep_dense.make_outputs())
+    out_sparse = prep_sparse.run(prep_sparse.make_outputs())
+    np.testing.assert_allclose(out_sparse.loading.link_loads, out_dense.loading.link_loads)
+    assert out_sparse.turn_cost_total == out_dense.turn_cost_total
+    assert out_sparse.unassigned_demand == out_dense.unassigned_demand
+    np.testing.assert_allclose(out_sparse.select_link.loading.link_loads, out_dense.select_link.loading.link_loads)
+    for name in selections.set_names:
+        for field in dense.field_names:
+            np.testing.assert_allclose(
+                out_sparse.select_link.od.matrices[name][field].toarray(),
+                out_dense.select_link.od.matrices[name][field].toarray(),
+            )
+
+    explicit = PreparedAoN(context, sparse_demand, origins=[2, 1], cores=cores)
+    np.testing.assert_array_equal(explicit.origins, [1, 2])
+    np.testing.assert_allclose(
+        explicit.run(explicit.make_outputs()).loading.link_loads,
+        PreparedAoN(context, dense, origins=[2, 1], cores=cores).run(explicit.make_outputs()).loading.link_loads,
+    )
+
+
+@pytest.mark.parametrize("turn", [False, True])
+def test_dense_destination_masks_only_cover_zones_when_nodes_exceed_zones(turn):
+    context = make_context([0, 1, 2, 2, 3, 4, 5], [3, 4, 4, 5, 2], [1.0, 2.0, 1.0, 1.0, 1.0], turn=turn)
+    demand = {"class_0": np.array([[0.0, 0.0, 5.0], [0.0, 0.0, 3.0], [0.0, 0.0, 0.0]])}
+    dense = DenseMatrix.from_dict(demand)
+
+    prepared = PreparedAoN(context, dense, cores=2)
+    assert prepared.destination_masks.shape == (3, 3)
+    np.testing.assert_array_equal(prepared.destination_counts, [1, 1, 0])
+    np.testing.assert_allclose(
+        prepared.run(prepared.make_outputs()).loading.link_loads, path_walk_outputs(context, demand)[0]
+    )
+
+    skimmed = PreparedAoN(context, dense, skimming=SkimmingContext(context.link_count, cost_name="cost"))
+    assert skimmed.destination_masks.shape == (1, 3)
+    np.testing.assert_array_equal(skimmed.destination_counts, [3])

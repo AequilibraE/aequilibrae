@@ -358,6 +358,7 @@ cdef class RouteChoiceSet:
 
             query_views[j].node_count = self.num_nodes
             query_views[j].target_mask = &targets[j, 0] if self.num_nodes else NULL
+            query_views[j].target_mask_size = self.num_nodes
             query_views[j].target_count = 1
             search_views[j] = search.view()
 
