@@ -91,6 +91,7 @@ from aequilibrae.matrix.cython.views cimport (
     CppDenseMatrix, CppSparseMatrixOriginView, CppDenseMatrixOriginView, CppSparseMatrix,
 )
 
+from aequilibrae.utils.cython.array_allocations cimport array
 from aequilibrae.utils.cython.array_allocations import readonly_view
 from aequilibrae.routing.cython.workspaces cimport AoNWorkspace
 from aequilibrae.routing.cython.dijkstra cimport RoutingContext, cpp_dijkstra
@@ -119,6 +120,7 @@ cdef class _AoNWorker:
     cdef AoNWorkspace workspace
     cdef LoadingOutputs loading
     cdef SelectLinkLoadingOutputs selected_loading
+    cdef cpp_bool[::1] target_mask_buffer
 
     def __init__(
         self,
@@ -131,6 +133,7 @@ cdef class _AoNWorker:
         write_selected_od,
         zone_count,
         demand_names,
+        target_mask_zones=0,
     ):
         self.search = SearchResults(context.node_count, context.state_count, context.link_count)
         self.workspace = AoNWorkspace(
@@ -149,7 +152,13 @@ cdef class _AoNWorker:
             self.selected_loading = SelectLinkLoadingOutputs(
                 context.link_count, class_count, selection_names,
             )
+        if target_mask_zones:
+            self.target_mask_buffer = array[cpp_bool](target_mask_zones, True, False)
+        else:
+            self.target_mask_buffer = None
 
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
     cdef CppAoNWorkerView[double] view(self) noexcept nogil:
         cdef CppAoNWorkerView[double] worker
 
@@ -159,6 +168,8 @@ cdef class _AoNWorker:
 
         if self.selected_loading is not None:
             worker.selected_loading = self.selected_loading.view()
+        if self.target_mask_buffer is not None:
+            worker.target_mask = &self.target_mask_buffer[0]
 
         return worker
 
@@ -272,6 +283,7 @@ cdef class PreparedAoN:
         cdef CppSparseMatrixOriginView[double] sparse_row
         cdef CppDenseMatrixOriginView[double] dense_row
         cdef bint sparse = isinstance(self.demand, SparseMatrix)
+        cdef bint skimming = self.inputs.skimming.field_count > 0
         if sparse:
             sparse_view = (<SparseMatrix>self.demand).view[double]()
         else:
@@ -279,12 +291,14 @@ cdef class PreparedAoN:
 
         for origin in self.origins_buffer:
             search = CppSearchQuery()
-            mask_row = 0 if self.inputs.skimming.field_count else origin
+            mask_row = 0 if skimming else origin
             search.node_count = self.context.node_count
             search.origin = origin
             search.target_count = self.destination_counts_buffer[mask_row]
             if search.target_count:
-                search.target_mask = &self.destination_masks_buffer[mask_row, 0]
+                search.target_mask_size = self.zone_count
+                if skimming or not sparse:
+                    search.target_mask = &self.destination_masks_buffer[mask_row, 0]
 
             # An explicitly requested origin with no demand keeps the full-search
             # query. Automatic origin selection omits these rows without skims.
@@ -319,6 +333,12 @@ cdef class PreparedAoN:
         if self.selection_context is not None:
             selection_names = self.selection_context.set_names
 
+        target_mask_zones = (
+            self.zone_count
+            if isinstance(self.demand, SparseMatrix) and self.inputs.skimming.field_count == 0
+            else 0
+        )
+
         self.workers = []
         for _ in range(self.cores):
             worker = _AoNWorker(
@@ -331,6 +351,7 @@ cdef class PreparedAoN:
                 self.write_selected_od,
                 self.zone_count,
                 self.demand.field_names,
+                target_mask_zones=target_mask_zones,
             )
             self.workers.append(worker)
 
@@ -504,9 +525,21 @@ cdef void assign_origin(
     """Compose operations on one search, without consulting Python owners."""
     cdef CppSearchResults[double] search = worker.search.read_view()
     cdef CppSelectLinkODOriginView[double] selected_od
+    cdef CppSearchQuery search_query
     cdef size_t origin = query.search.origin
 
-    cpp_dijkstra(routing.view(), query.search, worker.search, worker.workspace.search)
+    if (
+        AoNOriginView is CppAoNOrigin[SparseDemandRow]
+        and worker.target_mask != NULL
+        and query.search.target_count > 0
+    ):
+        search_query = query.search
+        search_query.target_mask = worker.target_mask
+        cpp_set_sparse_target_mask(query.loading, worker.target_mask, True)
+        cpp_dijkstra(routing.view(), search_query, worker.search, worker.workspace.search)
+        cpp_set_sparse_target_mask(query.loading, worker.target_mask, False)
+    else:
+        cpp_dijkstra(routing.view(), query.search, worker.search, worker.workspace.search)
 
     if inputs.skimming.field_count:
         cpp_skimming[double](
@@ -552,5 +585,5 @@ cdef void assign_origins(
 
     # MSVC requires the OpenMP loop counter generated by prange to be signed.
     # origin_count cannot exceed the Python-backed demand dimension (Py_ssize_t).
-    for index in prange(<Py_ssize_t>origin_count, num_threads=cores, schedule="guided"):
+    for index in prange(<Py_ssize_t>origin_count, num_threads=cores, schedule="dynamic", chunksize=4):
         assign_origin(routing, origins[index], inputs, workers[threadid()], output)

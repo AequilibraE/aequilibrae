@@ -65,8 +65,8 @@ template <typename T> struct AStarWorkspace {
   AStarEstimateCache<T> *estimate_cache = nullptr;
 };
 
-// Ordinary and selected loading can reuse this cascade scratch sequentially
-// because each operation replaces every state total.
+// Ordinary and selected loading reuse this cascade scratch sequentially.
+// Scratch starts zeroed and cascade_loads restores each touched row to zero.
 template <typename T> struct LoadingWorkspace {
   std::size_t state_count = 0;
   std::size_t class_count = 0;

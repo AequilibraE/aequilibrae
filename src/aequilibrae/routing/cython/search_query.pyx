@@ -64,4 +64,5 @@ cdef class SearchQuery:
 
         if self.target_mask_buffer is not None:
             query.target_mask = const_array_pointer(self.target_mask_buffer)
+            query.target_mask_size = self.node_count
         return query
