@@ -283,6 +283,23 @@ def test_centroid_blocking_is_configured_on_the_context(turn):
 
 
 @pytest.mark.parametrize("turn", [False, True])
+def test_single_field_loading_through_zero_demand_nodes(turn):
+    # Node 2 is settled before the demanded destination 3. Node 1 has no
+    # demand of its own but must propagate the flow coming from 3.
+    context = make_context([0, 2, 4, 4, 4], [1, 3, 2, 3], [1, 9, 1, 3], turn=turn)
+    demand = np.zeros((4, 4))
+    demand[0, 3] = 7
+    prepared = PreparedAoN(context, DenseMatrix.from_dict({"car": demand}))
+    output = prepared.make_outputs()
+    prepared.run(output)
+    np.testing.assert_array_equal(output.loading.link_loads[:, 0], [7, 0, 0, 7])
+
+    context.update_costs(np.array([1.0, 3.0, 1.0, 3.0]))
+    prepared.run(output)
+    np.testing.assert_array_equal(output.loading.link_loads[:, 0], [0, 7, 0, 0])
+
+
+@pytest.mark.parametrize("turn", [False, True])
 def test_no_active_origins_resets_outputs(turn):
     context = make_context([0, 0, 0], [], [], turn=turn)
     prepared = PreparedAoN(

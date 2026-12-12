@@ -74,7 +74,14 @@ void network_loading(const SearchResults<Cost> &results, const DemandRow &query,
       row[cls] += demand[cls];
     }
   }
-  cascade_loads(results, workspace, output);
+  // With a single demand field a zero test avoids two scattered updates
+  // for every settled branch that carries no demand. Keep the dense loop
+  // for multiple fields so it need not scan each row twice.
+  if (classes == 1) {
+    cascade_loads</*skip_zero_rows=*/true>(results, workspace, output);
+  } else {
+    cascade_loads(results, workspace, output);
+  }
 }
 
 template <typename T, typename DemandRow, typename Cost>
