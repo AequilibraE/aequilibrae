@@ -18,8 +18,8 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Matrices](../../../technical/matrices.qmd)
-# * [IPF benchmark](../../../technical/ipf-benchmark.ipynb)
+# * [Matrices](../../../concepts/matrices.qmd)
+# * [IPF benchmark](../../../concepts/ipf-benchmark.ipynb)
 # :::
 
 # %% [markdown]

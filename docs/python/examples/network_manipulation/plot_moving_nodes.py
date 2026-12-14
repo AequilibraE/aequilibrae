@@ -11,7 +11,7 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Modifications on the nodes layer](../../../technical/network-consistency.qmd)
+# * [Modifications on the nodes layer](../../../concepts/network-consistency.qmd)
 # :::
 
 # %% [markdown]

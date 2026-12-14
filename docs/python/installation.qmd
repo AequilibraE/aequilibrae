@@ -21,18 +21,9 @@ The Windows App Store ships a version of Python that contains an sqlite dll that
 extensions. This means that Spatialite will not be loaded, and therefore AequilibraE will not work properly.
 :::
 
-### Installing the 2.0 release candidate
+If you are upgrading from 1.x, read the [2.0 migration guide](migration-2.qmd) before opening an existing project.
 
-To try AequilibraE 2.0.0rc2 without replacing your 1.x installation, run this command in a separate virtual environment:
-
-```console
-python -m pip install "aequilibrae==2.0.0rc2"
-```
-
-The 2.0 release candidate introduces breaking changes. Read the [2.0 migration guide](migration-2.qmd) before opening
-an existing project, and use a copy of the project for testing.
-
-### macOS {#macos_compilation}
+## macOS {#macos_compilation}
 
 AequilibraE does not provide pre-built wheel files for macOS. When installing from PyPi, the source distribution will be used and the library will be compiled locally. AequilibraE can also be built from source. For both methods you will need to:
 

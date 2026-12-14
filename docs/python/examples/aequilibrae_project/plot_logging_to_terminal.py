@@ -8,7 +8,7 @@
 # %% [markdown]
 # This example demonstrates how to configure and use the logging system in AequilibraE.
 #
-# For details of the logging setup used with AequilibraE see [Logging](../../../technical/logging.qmd).
+# For details of the logging setup used with AequilibraE see [Logging](../../../concepts/logging.qmd).
 #
 # AequilibraE uses the standard Python `logging` module, but with specific configurations to ensure compatibility with:
 #

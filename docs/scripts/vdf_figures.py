@@ -80,7 +80,7 @@ ax.set_xlim(0, 3)
 ax.set_ylim(0, 12)
 
 # Ensure output directory exists
-output_dir = os.path.join(os.path.dirname(__file__), '..', 'technical', 'images')
+output_dir = os.path.join(os.path.dirname(__file__), '..', 'concepts', 'images')
 os.makedirs(output_dir, exist_ok=True)
 
 # Save the figure

@@ -1,4 +1,4 @@
-"""Write the data model pages (docs/technical/data-model/*.qmd) from the SQL table specifications."""
+"""Write the data model pages under docs/concepts/project/data-model from the SQL table specifications."""
 
 import re
 from pathlib import Path
@@ -9,7 +9,7 @@ from aequilibrae.project.database_connection import database_connection
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "src" / "aequilibrae" / "project" / "database_specification"
-OUT = ROOT / "docs" / "technical" / "data-model"
+OUT = ROOT / "docs" / "concepts" / "project" / "data-model"
 
 CONVENTIONS = """## Conventions
 

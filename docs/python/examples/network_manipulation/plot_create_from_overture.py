@@ -19,8 +19,8 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Importing from Overture Maps](../../../technical/network-import.qmd)
-# * [Importing from OpenStreetMap](../../../technical/network-import.qmd)
+# * [Importing from Overture Maps](../../../concepts/network-import.qmd)
+# * [Importing from OpenStreetMap](../../../concepts/network-import.qmd)
 # :::
 
 # %% [markdown]

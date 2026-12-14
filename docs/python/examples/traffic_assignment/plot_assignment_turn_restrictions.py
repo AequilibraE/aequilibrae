@@ -18,7 +18,7 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Traffic assignment](../../../technical/traffic-assignment.qmd)
+# * [Traffic assignment](../../../concepts/traffic-assignment.qmd)
 # :::
 
 # %% [markdown]

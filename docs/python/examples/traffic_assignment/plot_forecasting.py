@@ -361,7 +361,7 @@ select_links = {
 # `select_link_dict = {"set_name": [(link_id1, direction1), ..., (link_id, direction)]}`
 #
 # The string name will name the set of links, and the list of tuples is the list of selected links
-# in the form `(link_id, direction)`, as it occurs in the [Graph](../../../technical/graphs.qmd).
+# in the form `(link_id, direction)`, as it occurs in the [Graph](../../../concepts/graphs.qmd).
 #
 # Direction can be one of 0, 1, or -1, where 0 denotes bi-directionality.
 # :::

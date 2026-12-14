@@ -10,7 +10,7 @@
 # for a city in La Serena Metropolitan Area in Chile.
 #
 # ::: {.ae-related title="References"}
-# * [Route choice](../../../technical/route-choice.qmd)
+# * [Route choice](../../../concepts/route-choice.qmd)
 # :::
 #
 # ::: {.ae-related title="Used in this example"}

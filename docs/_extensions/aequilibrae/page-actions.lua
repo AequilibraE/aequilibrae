@@ -17,6 +17,8 @@ function Pandoc(doc)
   local script = quarto.doc.input_file:gsub("([^/\\]+)%.ipynb$", "plot_%1.py")
   local f = io.open(script)
   if f then f:close(); path = path:gsub("([^/]+)%.ipynb$", "plot_%1.py") end
+  local source_paths = doc.meta["ae-source-paths"]
+  if source_paths and source_paths[path] then path = text(source_paths[path]) end
   local repo = "https://github.com/" .. text(src.repo)
   local dir = text(src.root)
   if dir ~= "" then path = dir .. "/" .. path end

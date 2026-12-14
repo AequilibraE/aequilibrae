@@ -11,7 +11,7 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Route choice](../../../technical/route-choice.qmd)
+# * [Route choice](../../../concepts/route-choice.qmd)
 # :::
 
 # %% [markdown]

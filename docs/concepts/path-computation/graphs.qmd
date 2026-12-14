@@ -126,7 +126,15 @@ connector-to-connector transition at C2. The path must use another route.
 If regular network nodes serve as centroids, consider whether routes must pass through those nodes. Use
 `block_centroid_flows=False` to permit those routes.
 
-![Example of an AequilibraE graph](images/aequilibrae_graph-1.png){fig-alt="example of aequilibrae graph" fig-align="center"}
+![Example of an AequilibraE graph](images/aequilibrae_graph-1.png){.centroid-flow-diagram fig-alt="example of aequilibrae graph" fig-align="center"}
+
+```{=html}
+<style>
+body.quarto-dark img.centroid-flow-diagram {
+  filter: invert(1);
+}
+</style>
+```
 
 ::: {.ae-related title="See also"}
 - [](`aequilibrae.routing.Network`)

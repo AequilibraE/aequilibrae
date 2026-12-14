@@ -49,7 +49,7 @@ Use these replacements when rewriting a model script:
 
   : Traffic assignment API replacements
 
-Use finite, non-negative `float64` demand and match the zone index to the assignment centroids, including their order. Demand can be a dense or sparse matrix collection. The class `cost` is free-flow generalised cost in time units. `time_field` supplies the free-flow travel time used by the VDF, set both to the same field when assigning on travel time alone. Preload flows must be in PCE units. For more on costs, preloads and execution settings, see [the assignment procedure](../../technical/assignment-procedure.qmd) and [volume-delay functions](../../technical/volume-delay-functions.qmd).
+Use finite, non-negative `float64` demand and match the zone index to the assignment centroids, including their order. Demand can be a dense or sparse matrix collection. The class `cost` is free-flow generalised cost in time units. `time_field` supplies the free-flow travel time used by the VDF, set both to the same field when assigning on travel time alone. Preload flows must be in PCE units. For more on costs, preloads and execution settings, see [the assignment procedure](../../concepts/assignment-procedure.qmd) and [volume-delay functions](../../concepts/volume-delay-functions.qmd).
 
 ## Read and save the results
 

@@ -11,7 +11,7 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [The AequilibraE project](../../../technical/project-structure.qmd)
+# * [The AequilibraE project](../../../concepts/project-structure.qmd)
 # :::
 
 # %% [markdown]

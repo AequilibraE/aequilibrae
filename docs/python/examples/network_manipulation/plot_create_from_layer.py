@@ -14,7 +14,7 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Project components](../../../technical/project-components.qmd)
+# * [Project components](../../../concepts/project-components.qmd)
 # :::
 
 # %% [markdown]

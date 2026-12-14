@@ -10,8 +10,8 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Run module](../../../technical/run-module.qmd)
-# * [Run parameters](../../../technical/parameter-file.qmd)
+# * [Run module](../../../concepts/run-module.qmd)
+# * [Run parameters](../../../concepts/parameter-file.qmd)
 # :::
 
 # %% [markdown]

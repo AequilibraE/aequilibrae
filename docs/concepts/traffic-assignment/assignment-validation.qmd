@@ -204,8 +204,7 @@ applications.
 
 ## Computational performance
 
-All tests were run on a desktop equipped with an Ryzen 9 6900HX (**14 cores used only**)
-running Windows 11 Pro.
+All tests were run on a modern Laptop, using 14 threads, running Windows 11 Pro.
 
 On this machine, AequilibraE performed 1,000 iterations of
 biconjugate Frank-Wolfe assignment on the Chicago Network in around 442 seconds,
@@ -213,11 +212,6 @@ or around 0.4422s per iteration (other algorithms are as low as 0.42 seconds per
 
 This performance is on par with that of commercial software.
 
-::: {.callout-note}
-The biggest opportunity for performance in AequilibraE right now it to apply
-network contraction hierarchies to the building of the graph, but that is
-still a long-term goal
-:::
 
 ## Want to run your own convergence study?
 
@@ -228,6 +222,9 @@ into your machine.
 
 In the first part of the code, we'll parse TNTP instances to a format AequilibraE can
 understand, and then we'll perform the assignment.
+
+<details>
+<summary>Show the convergence study script</summary>
 
 ```python
 from pathlib import Path
@@ -1091,3 +1088,5 @@ def plot_results() -> None:
                 / f"{model_stub}_aeq_method_convergence_time.png",
             )
 ```
+
+</details>

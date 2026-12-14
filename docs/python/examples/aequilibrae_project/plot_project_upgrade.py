@@ -11,7 +11,7 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Database upgrades](../../../technical/database-upgrades.qmd)
+# * [Database upgrades](../../../concepts/database-upgrades.qmd)
 # :::
 
 # %% [markdown]
