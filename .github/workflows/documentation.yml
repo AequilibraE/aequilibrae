@@ -53,6 +53,11 @@ jobs:
           python docs/scripts/stage_concepts.py
           quarto render docs/_preview
 
+      - name: Check internal links
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --include-fragments --no-progress 'docs/_preview/_site/**/*.html'
+
   # Asks the AequilibraE website (AequilibraE/website) to rebuild with these docs.
   # Skipped without the WEBSITE_DISPATCH_TOKEN secret, which fork and Dependabot PRs never get.
   website-rebuild:

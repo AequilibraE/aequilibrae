@@ -214,7 +214,7 @@ quartodoc:
   dir: python/api
   title: "API reference"
   renderer:
-    style: markdown
+    style: _renderer.py
     display_name: name
   options:
     include_inherited: false
