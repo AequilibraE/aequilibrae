@@ -11,6 +11,7 @@ pyfiles = [
     'path_heuristics.py',
     'routing_context.py',
     'transit_graph.py',
+    'utils.py',
 ]
 
 pkgs = ['cython', 'results']

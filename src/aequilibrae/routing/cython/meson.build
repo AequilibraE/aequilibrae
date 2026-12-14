@@ -24,6 +24,7 @@ exts = [
     'network_skimming_core',
     'skimming',
     'dijkstra',
+    'turns',
 ]
 
 py.install_sources(
