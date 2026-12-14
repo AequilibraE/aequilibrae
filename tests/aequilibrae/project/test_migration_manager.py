@@ -10,7 +10,6 @@ import pytest
 
 from aequilibrae import Project
 from aequilibrae.project.tools import migration_manager
-from aequilibrae.reference_files import spatialite_database
 from aequilibrae.utils.spatialite_utils import connect_spatialite
 
 _PROJECT_DB = "project_database.sqlite"
@@ -18,7 +17,7 @@ _PROJECT_DB = "project_database.sqlite"
 
 @pytest.fixture
 def legacy_example(tmp_path):
-    archive = Path(spatialite_database).with_name("coquimbo.zip")
+    archive = Path(__file__).with_name("data") / "coquimbo_schema_v0.zip"
     with ZipFile(archive) as bundle:
         bundle.extractall(tmp_path)
     return tmp_path
