@@ -4,9 +4,11 @@ import sqlite3
 from contextlib import ExitStack, closing
 from dataclasses import dataclass
 from datetime import datetime
-from os import PathLike
+from os import PathLike, walk
 from pathlib import Path
+from stat import S_ISREG
 from tempfile import mkdtemp
+from typing import NoReturn
 
 from aequilibrae.project.database_specification.project_migrations import v0001
 from aequilibrae.project.schema_version import (
@@ -178,17 +180,30 @@ def _backup_project(root: Path, backup: Path, scenarios: dict[Path, _ScenarioDat
             shutil.copystat(root / folder / name, destination / name)
 
         matrices = _project_file(root, folder / "matrices")
-        for entry in matrices.rglob("*"):
-            source = _project_file(root, entry.relative_to(root))
-            if not source.is_file():
-                continue
+        # A scenario may have no matrices directory, but traversal errors must abort the backup.
+        try:
+            matrices.stat()
+        except FileNotFoundError:
+            continue
 
-            backup_file = destination / "matrices" / source.relative_to(matrices)
-            backup_file.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, backup_file)
-            backed_up_matrices.add(source)
+        for directory, subdirectories, files in walk(matrices, onerror=_raise_walk_error):
+            directory_path = Path(directory)
+            for name in subdirectories + files:
+                source = _project_file(root, (directory_path / name).relative_to(root))
+                if not S_ISREG(source.stat().st_mode):
+                    continue
+
+                backup_file = destination / "matrices" / source.relative_to(matrices)
+                backup_file.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, backup_file)
+                backed_up_matrices.add(source)
 
     return backed_up_matrices
+
+
+def _raise_walk_error(error: OSError) -> NoReturn:
+    logger.error("Could not traverse the matrices directory during backup: %s", error)
+    raise error
 
 
 def _upgrade_scenario(folder: Path, scenario: _ScenarioDatabases, backed_up_matrices: set[Path]) -> None:

@@ -1,4 +1,6 @@
+import errno
 import logging
+import os
 import shutil
 import sqlite3
 from contextlib import closing
@@ -73,6 +75,29 @@ def test_upgrade(legacy_example):
         assert (backup / path.relative_to(legacy_example)).read_bytes() == original
     assert unregistered.read_bytes() == original
     assert Project.upgrade(legacy_example) is None
+
+
+def test_unreadable_matrix_directory_aborts_upgrade(legacy_example, monkeypatch):
+    matrix = _add_legacy_matrix(legacy_example)
+    unreadable = (matrix.parent / "unreadable").resolve()
+    unreadable.mkdir()
+    scandir = os.scandir
+
+    def scan_directory(path):
+        if path in (unreadable, str(unreadable)):
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), path)
+        return scandir(path)
+
+    def fail_if_migrating(*args):
+        pytest.fail("Migration started before the matrix backup completed")
+
+    monkeypatch.setattr(os, "scandir", scan_directory)
+    monkeypatch.setitem(migration_manager._MIGRATIONS, 1, fail_if_migrating)
+    with pytest.raises(PermissionError) as exc:
+        Project.upgrade(legacy_example)
+
+    assert Path(exc.value.filename) == unreadable
+    assert _version(legacy_example / _PROJECT_DB) == 0
 
 
 def test_next_migration_sees_omx_edits_before_sqlite_commit(legacy_example, monkeypatch):
