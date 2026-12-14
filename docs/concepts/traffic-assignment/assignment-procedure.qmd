@@ -120,6 +120,30 @@ routing graph during execution. Do not mutate a standalone network while an assi
 
 ```
 
+### Simple all-or-nothing assignment
+
+For an all-or-nothing assignment, you can pass just the network and traffic classes.
+Each class needs a mode, a cost field and an origin–destination demand matrix.
+The assignment uses each class's own costs, including any fixed costs.
+
+::: {.callout-note title="Availability"}
+The [simple form](https://github.com/AequilibraE/aequilibrae/pull/912) was added after 2.0.0rc2.
+In rc2, use the full constructor above with `algorithm="all-or-nothing"`.
+:::
+
+```python
+car = TrafficClass(name="car", mode="c", cost="free_flow_time", demand=matrix_car)
+simple_assignment = TrafficAssignment(network=network, classes=[car])
+link_loads = simple_assignment.execute()
+```
+
+The simple form defaults to `"all-or-nothing"` and accepts no other algorithm. Omit
+`time_field`, `capacity_field`, `vdf`, `name_mapping` and `preload`.
+
+Results include link loads for each class and passenger car equivalents (PCE).
+Unreachable origin–destination pairs contribute no load. The results omit the preload,
+congested travel time, delay factor and volume-to-capacity columns.
+
 ### Skimming while assigning
 
 AequilibraE can skim during assignment and keeps both the latest all-or-nothing
