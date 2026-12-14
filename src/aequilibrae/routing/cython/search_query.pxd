@@ -8,6 +8,7 @@ cdef extern from "search_query.hpp" namespace "aequilibrae::paths::cpp::routing"
         size_t node_count
         size_t origin
         const cpp_bool *target_mask
+        size_t target_mask_size
         size_t target_count
 
 

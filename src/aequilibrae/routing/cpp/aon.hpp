@@ -26,6 +26,7 @@ template <typename T> struct AoNWorkerView {
   AoNWorkspace<T> workspace;
   LoadingOutputs<T> loading;
   SelectLinkLoadingOutputsView<T> selected_loading;
+  bool *target_mask = nullptr;
   // Unlike the borrowed buffers, this scalar lives in the worker table itself.
   // Origin calls take that table entry by reference so additions persist.
   T turn_cost_total = 0;
@@ -40,5 +41,13 @@ template <typename T> struct AoNWorkerView {
     // Search and operation kernels replace their own scratch when called.
   }
 };
+
+template <typename DemandRow>
+inline void set_sparse_target_mask(const DemandRow &demand, bool *target_mask,
+                                   bool value) noexcept {
+  for (std::size_t entry = 0; entry < demand.entry_count(); ++entry) {
+    target_mask[demand.destination(entry)] = value;
+  }
+}
 
 } // namespace aequilibrae::paths::cpp::routing

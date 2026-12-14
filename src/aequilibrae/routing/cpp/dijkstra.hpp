@@ -14,7 +14,8 @@ namespace aequilibrae::paths::cpp::routing {
 
 inline bool reached_last_target(const SearchQuery &query, std::size_t node,
                                 SearchMetadata &metadata) noexcept {
-  if (query.target_mask == nullptr || !query.target_mask[node]) {
+  if (query.target_mask == nullptr || node >= query.target_mask_size ||
+      !query.target_mask[node]) {
     return false;
   }
   ++metadata.reached_target_count;

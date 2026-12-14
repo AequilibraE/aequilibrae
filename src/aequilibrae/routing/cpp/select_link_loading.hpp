@@ -15,7 +15,9 @@ namespace aequilibrae::paths::cpp::routing {
 template <typename Cost>
 inline void mark_selected_paths(const SearchResults<Cost> &results,
                                 const SelectLinkContext &context,
-                                const SelectLinkWorkspace &workspace) noexcept {
+                                const SelectLinkWorkspace &workspace,
+                                std::uint64_t *reached_masks,
+                                std::size_t tracked_words) noexcept {
   const auto words = workspace.word_count;
   const auto root = results.metadata->root;
   std::fill_n(workspace.path_masks + root * words, words, std::uint64_t{0});
@@ -42,7 +44,11 @@ inline void mark_selected_paths(const SearchResults<Cost> &results,
     const auto *link = context.link_masks + results.connectors[state] * words;
 
     for (std::size_t word = 0; word < words; ++word) {
-      path[word] = parent[word] | link[word];
+      const auto mask = parent[word] | link[word];
+      path[word] = mask;
+      if (word < tracked_words) {
+        reached_masks[word] |= mask;
+      }
     }
   }
 }
@@ -94,7 +100,6 @@ void load_selected_paths(const SearchResults<Cost> &results,
     return;
   }
 
-  std::fill_n(loading.state_loads, loading.state_count * classes, T{0});
   bool has_selected_demand = false;
 
   for (std::size_t entry = 0; entry < query.entry_count(); ++entry) {
@@ -105,9 +110,12 @@ void load_selected_paths(const SearchResults<Cost> &results,
     }
 
     const T *demand = query.values(entry);
+    T *row = loading.state_loads + terminal * classes;
     for (std::size_t cls = 0; cls < classes; ++cls) {
-      has_selected_demand |= demand[cls] != T{0};
-      loading.state_loads[terminal * classes + cls] += demand[cls];
+      if (demand[cls] != T{0}) {
+        has_selected_demand = true;
+        row[cls] += demand[cls];
+      }
     }
   }
 
@@ -127,8 +135,15 @@ void select_link_loading(const SearchResults<Cost> &results,
   if (loads.set_count == 0 && od.set_count == 0) {
     return;
   }
-  mark_selected_paths(results, context, selection);
+  constexpr std::size_t kTrackedWords = 4;
+  std::uint64_t reached[kTrackedWords] = {};
+  mark_selected_paths(results, context, selection, reached, kTrackedWords);
   for (std::size_t set = 0; set < context.set_count; ++set) {
+    const auto word = set / 64;
+    if (word < kTrackedWords &&
+        (reached[word] & (std::uint64_t{1} << (set % 64))) == 0) {
+      continue;
+    }
     if (od.set_count) {
       write_selected_od(results, query, selection, od, set);
     }

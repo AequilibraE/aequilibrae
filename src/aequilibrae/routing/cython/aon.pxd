@@ -1,4 +1,5 @@
 from libc.stddef cimport size_t
+from libcpp cimport bool as cpp_bool
 
 from aequilibrae.routing.cython.context cimport CppSkimmingContext, CppSelectLinkContext
 from aequilibrae.routing.cython.demand cimport DenseDemandRow, SparseDemandRow
@@ -28,10 +29,17 @@ cdef extern from "aon.hpp" namespace "aequilibrae::paths::cpp::routing" nogil:
         CppAoNWorkspace[T] workspace
         CppLoadingOutputs[T] loading
         CppSelectLinkLoadingOutputsView[T] selected_loading
+        cpp_bool *target_mask
 
         T turn_cost_total
         T unassigned_demand
         void reset() noexcept
+
+    void cpp_set_sparse_target_mask "aequilibrae::paths::cpp::routing::set_sparse_target_mask"[DemandRow](
+        const DemandRow &demand,
+        cpp_bool *target_mask,
+        cpp_bool value,
+    ) noexcept
 
 
 ctypedef fused AoNOriginView:
