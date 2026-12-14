@@ -29,14 +29,9 @@ def create_example(path: os.PathLike | str, from_model="sioux_falls") -> Project
 
     pth.mkdir(parents=True, exist_ok=True)
     zipfile.ZipFile(source).extractall(pth)
-    project = Project(str(pth))
-    project.upgrade()
-
-    # This refreshes the metadata of the project, so that the project is ready to be used.
-    # It is a workaround for a bug in sqlite3 that does not refresh the metadata after an upgrade.
-    with project.db_connection as conn:
-        _ = conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
-    return project
+    # Upgrade before opening so that the project's connections see the upgraded files.
+    Project.upgrade(pth)
+    return Project(pth)
 
 
 def list_examples() -> List[str]:

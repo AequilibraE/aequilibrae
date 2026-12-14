@@ -21,31 +21,36 @@
 --@ The table is indexed on **link_id** (its primary key), **node_a** and **node_b**.
 
 
-CREATE TABLE if not exists links (ogc_fid         INTEGER PRIMARY KEY,
-                                  link_id         INTEGER NOT NULL,
-                                  period_id       INTEGER NOT NULL,
-                                  a_node          INTEGER,
-                                  b_node          INTEGER,
-                                  direction       INTEGER NOT NULL DEFAULT 0,
-                                  distance        NUMERIC,
-                                  modes           TEXT    NOT NULL,
-                                  link_type       TEXT    REFERENCES link_types(link_type) ON update RESTRICT ON delete RESTRICT,
-                                  line_id         TEXT,
-                                  stop_id         TEXT    REFERENCES stops(stop_id) ON update RESTRICT ON delete RESTRICT,
-                                  line_seg_idx    INTEGER,
-                                  trav_time       NUMERIC  NOT NULL,
-                                  freq            NUMERIC  NOT NULL,
-                                  o_line_id       TEXT,
-                                  d_line_id       TEXT,
-                                  transfer_id     TEXT,
-                                  CHECK(TYPEOF(link_id) == 'integer')
-                                  UNIQUE(link_id, period_id) ON CONFLICT ABORT
-                                  CHECK(link_id > 0)
-                                  CHECK(TYPEOF(a_node) == 'integer')
-                                  CHECK(TYPEOF(b_node) == 'integer')
-                                  CHECK(TYPEOF(direction) == 'integer')
-                                  CHECK(LENGTH(modes)>0)
-                                  CHECK(LENGTH(direction)==1));
+CREATE TABLE IF NOT EXISTS links (
+    ogc_fid       INTEGER CONSTRAINT links_pk PRIMARY KEY,
+    link_id       INTEGER CONSTRAINT links_id_required NOT NULL,
+    period_id     INTEGER CONSTRAINT links_period_id_required NOT NULL,
+    a_node        INTEGER,
+    b_node        INTEGER,
+    direction     INTEGER CONSTRAINT links_direction_required NOT NULL DEFAULT 0,
+    distance      NUMERIC,
+    modes         TEXT CONSTRAINT links_modes_required NOT NULL,
+    link_type     TEXT,
+    line_id       TEXT,
+    stop_id       TEXT,
+    line_seg_idx  INTEGER,
+    trav_time     NUMERIC CONSTRAINT links_trav_time_required NOT NULL,
+    freq          NUMERIC CONSTRAINT links_freq_required NOT NULL,
+    o_line_id     TEXT,
+    d_line_id     TEXT,
+    transfer_id   TEXT,
+    CONSTRAINT links_type_fk FOREIGN KEY (link_type) REFERENCES link_types(link_type)
+        ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT links_stop_fk FOREIGN KEY (stop_id) REFERENCES stops(stop_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT links_integer_id CHECK (TYPEOF(link_id) == 'integer'),
+    CONSTRAINT links_id_period_unique UNIQUE (link_id, period_id) ON CONFLICT ABORT,
+    CONSTRAINT links_positive_id CHECK (link_id > 0),
+    CONSTRAINT links_integer_a_node CHECK (TYPEOF(a_node) == 'integer'),
+    CONSTRAINT links_integer_b_node CHECK (TYPEOF(b_node) == 'integer'),
+    CONSTRAINT links_integer_direction CHECK (TYPEOF(direction) == 'integer'),
+    CONSTRAINT links_nonempty_modes CHECK (LENGTH(modes) > 0),
+    CONSTRAINT links_direction_length CHECK (LENGTH(direction) == 1)
+);
 
 --#
 select AddGeometryColumn( 'links', 'geometry', 4326, 'LINESTRING', 'XY', 1);

@@ -9,10 +9,12 @@
 --@ The **name** fields allows one to identity the zone using a name
 --@ or any other description.
 
-CREATE TABLE 'zones' (ogc_fid    INTEGER PRIMARY KEY,
-                      zone_id    INTEGER UNIQUE NOT NULL,
-                      area       NUMERIC,
-                      "name"     TEXT);
+CREATE TABLE zones (
+    ogc_fid  INTEGER CONSTRAINT zones_pk PRIMARY KEY,
+    zone_id  INTEGER CONSTRAINT zones_id_unique UNIQUE CONSTRAINT zones_id_required NOT NULL,
+    area     NUMERIC,
+    name     TEXT
+);
 
 --#
 SELECT AddGeometryColumn( 'zones', 'geometry', 4326, 'MULTIPOLYGON', 'XY', 1);

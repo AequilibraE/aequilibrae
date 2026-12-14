@@ -1,41 +1,50 @@
 """Upgrade all AequilibraE projects stored in test and reference data."""
 
 import logging
+import os
 import shutil
 import tempfile
 import zipfile
 from pathlib import Path
 
-from aequilibrae.project.project import _upgrade
+from aequilibrae import Project
 from aequilibrae.project.project_creation import _remove_triggers
+from aequilibrae.project.schema_version import PROJECT_DATABASE
 from aequilibrae.utils import basic_config
 from aequilibrae.utils.db_utils import commit_and_close
 
 ROOT_PATH = Path(__file__).resolve().parent.parent
-PROJECT_DATABASE = "project_database.sqlite"
-TRANSIT_DATABASE = "public_transport.sqlite"
-RESULTS_DATABASE = "results_database.sqlite"
 PROJECT_DATA_PATHS = (ROOT_PATH / "tests" / "data", ROOT_PATH / "src" / "aequilibrae" / "reference_files")
 RUN_FILE = ROOT_PATH / "src" / "aequilibrae" / "reference_files" / "demo.__init__.py"
 
 
+def _find_projects(directory: Path) -> tuple[list[Path], list[Path]]:
+    """Find root projects and archives without descending into scenarios or upgrade backups."""
+    projects = []
+    archives = []
+    for folder, subfolders, files in os.walk(directory):
+        path = Path(folder)
+        subfolders[:] = [name for name in subfolders if not name.startswith(".aequilibrae-backup-")]
+        if PROJECT_DATABASE in files:
+            projects.append(path)
+            if "scenarios" in subfolders:
+                subfolders.remove("scenarios")
+        archives.extend(path / name for name in files if name.endswith(".zip"))
+
+    return sorted(projects), sorted(archives)
+
+
 def upgrade_project(project_path: Path) -> None:
-    """Open, upgrade, and close one project."""
+    """Upgrade one closed project and its registered scenarios."""
     print(f"Upgrading {project_path}")
-    db_path = project_path / "project_database.sqlite"
+    Project.upgrade(project_path)
+
     run_module = project_path / "run"
-    transit_database_path = project_path / TRANSIT_DATABASE
-    results_database_path = project_path / RESULTS_DATABASE
-
-    transit_path = transit_database_path if transit_database_path.exists() else None
-    results_path = results_database_path if results_database_path.exists() else None
-
     run_module.mkdir(exist_ok=True)
-    shutil.copy2(RUN_FILE, project_path / "run" / "__init__.py")
-    _upgrade(project_path=db_path, results_path=results_path, transit_path=transit_path)
+    shutil.copy2(RUN_FILE, run_module / "__init__.py")
 
     if project_path.stem == "no_triggers_project":
-        with commit_and_close(db_path, spatial=True) as conn:
+        with commit_and_close(project_path / PROJECT_DATABASE, spatial=True) as conn:
             _remove_triggers(conn, "network")
         print("Removed triggers from no_triggers_project")
 
@@ -53,9 +62,10 @@ def upgrade_archive(archive_path: Path) -> None:
 
         print(f"Upgrading projects in {archive_path}")
         run_modules = []
-        for database_path in temporary_path.rglob(PROJECT_DATABASE):
-            upgrade_project(database_path.parent)
-            run_modules.append((database_path.parent / "run" / "__init__.py").relative_to(temporary_path))
+        projects, _ = _find_projects(temporary_path)
+        for project_path in projects:
+            upgrade_project(project_path)
+            run_modules.append((project_path / "run" / "__init__.py").relative_to(temporary_path))
 
         with tempfile.NamedTemporaryFile(dir=archive_path.parent, delete=False) as temporary_archive:
             temporary_archive_path = Path(temporary_archive.name)
@@ -83,10 +93,11 @@ def main() -> None:
     """Upgrade every unpacked or archived project in the configured data directories."""
     basic_config(level=logging.DEBUG)
     for data_path in PROJECT_DATA_PATHS:
-        for database_path in sorted(data_path.rglob(PROJECT_DATABASE)):
-            upgrade_project(database_path.parent)
+        projects, archives = _find_projects(data_path)
+        for project_path in projects:
+            upgrade_project(project_path)
 
-        for archive_path in sorted(data_path.rglob("*.zip")):
+        for archive_path in archives:
             upgrade_archive(archive_path)
 
 

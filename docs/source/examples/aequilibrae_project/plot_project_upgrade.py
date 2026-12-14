@@ -22,31 +22,25 @@ This is useful when you need to use the latest AequilibraE's database schemas or
 # %%
 
 # Imports
-from uuid import uuid4
-from tempfile import gettempdir
-from os.path import join
+from pathlib import Path
+from tempfile import mkdtemp
+from zipfile import ZipFile
 
-from aequilibrae.project import MigrationManager
-from aequilibrae.examples import create_example
-from aequilibrae.utils.spatialite_utils import connect_spatialite
-
-# %%
-
-# We create an empty project on an arbitrary folder
-fldr = join(gettempdir(), uuid4().hex)
-
-# Let's use Sioux Falls project
-project = create_example(fldr)
+from aequilibrae import Project
+from aequilibrae.reference_files import spatialite_database
 
 # %%
-# To upgrade all database migrations in a single transaction, we can use:
-
-# project.upgrade()
-
-# %%
-# However, it is possible to upgrade only the project database.
-project.upgrade(ignore_transit=True, ignore_results=True)
+# Extract the bundled Sioux Falls project without opening it.
+project_path = Path(mkdtemp())
+with ZipFile(Path(spatialite_database).with_name("sioux_falls.zip")) as archive:
+    archive.extractall(project_path)
 
 # %%
-# Finally, we close the project
-project.close()
+# Upgrade all databases in the root project and its registered scenarios.
+# AequilibraE backs up the databases and matrix files before migrating the originals.
+backup_path = Project.upgrade(project_path)
+
+# %%
+# Open the upgraded project and list its scenarios.
+with Project.open(project_path) as project:
+    print(project.list_scenarios())

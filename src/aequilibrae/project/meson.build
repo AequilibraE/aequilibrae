@@ -8,9 +8,9 @@ pyfiles = [
     'database_connection.py',
     'field_editor.py',
     'project.py',
-    'project_cleaning.py',
     'project_creation.py',
     'scenario.py',
+    'schema_version.py',
     'road_network.py',
     'tables.py',
 ]

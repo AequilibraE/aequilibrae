@@ -1,208 +1,233 @@
+import logging
+import shutil
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from zipfile import ZipFile
+
+import openmatrix as omx
 import pytest
 
-from aequilibrae.project import MigrationManager
-from aequilibrae.project.tools.migration_manager import MigrationStatus
-from aequilibrae.utils.db_utils import ConnectionClosure
+from aequilibrae import Project
+from aequilibrae.project.tools import migration_manager
+from aequilibrae.reference_files import spatialite_database
+from aequilibrae.utils.spatialite_utils import connect_spatialite
+
+_PROJECT_DB = "project_database.sqlite"
 
 
 @pytest.fixture
-def closure():
-    owner = ConnectionClosure(":memory:")
-    yield owner
-    owner.close()
+def legacy_example(tmp_path):
+    archive = Path(spatialite_database).with_name("coquimbo.zip")
+    with ZipFile(archive) as bundle:
+        bundle.extractall(tmp_path)
+    return tmp_path
 
 
-@pytest.fixture
-def migrations_file(test_data_path):
-    return test_data_path / "mock_migrations" / "init.py"
+def _version(path):
+    with closing(sqlite3.connect(path)) as conn:
+        return conn.execute("PRAGMA user_version").fetchone()[0]
 
 
-@pytest.fixture
-def migrations_duplicate(test_data_path):
-    return test_data_path / "mock_migrations" / "duplicate_init.py"
+def _add_scenario(root):
+    scenario = root / "scenarios" / "future"
+    scenario.mkdir(parents=True)
+    with closing(sqlite3.connect(root / _PROJECT_DB)) as conn, conn:
+        conn.execute("INSERT INTO scenarios (scenario_name, description) VALUES ('future', 'Future network')")
+    shutil.copy2(root / _PROJECT_DB, scenario / _PROJECT_DB)
+    return scenario
 
 
-@pytest.fixture
-def migrations_negative(test_data_path):
-    return test_data_path / "mock_migrations" / "negative_init.py"
+def _add_legacy_matrix(root):
+    path = root / "matrices" / "demand.omx"
+    path.parent.mkdir()
+    with omx.open_file(path, mode="w"):
+        pass
+    with closing(sqlite3.connect(root / _PROJECT_DB)) as conn, conn:
+        conn.execute(
+            "INSERT INTO matrices (name, file_name, description) VALUES (?, ?, ?)",
+            ("demand", path.name, "Legacy demand"),
+        )
+    return path
 
 
-def _apply(manager, migration_id, closure):
-    with closure.db_connection.transaction() as conn:
-        manager.migrations[migration_id].apply(conn, manager._connections(closure))
+def test_upgrade(legacy_example):
+    scenario = _add_scenario(legacy_example)
+    matrix = _add_legacy_matrix(legacy_example)
+    original = matrix.read_bytes()
+    unregistered = matrix.with_name("unregistered.omx")
+    shutil.copy2(matrix, unregistered)
+    # A closed WAL database should upgrade without manual checkpointing.
+    with closing(sqlite3.connect(scenario / _PROJECT_DB)) as conn:
+        assert conn.execute("PRAGMA journal_mode = WAL").fetchone() == ("wal",)
+    backup = Project.upgrade(legacy_example)
+
+    for folder in (legacy_example, scenario):
+        for path in folder.glob("*.sqlite"):
+            assert _version(path) == 1
+            assert _version(backup / path.relative_to(legacy_example)) == 0
+            with closing(sqlite3.connect(path)) as conn:
+                assert not conn.execute("SELECT 1 FROM sqlite_schema WHERE name='migrations'").fetchone()
+    with omx.open_file(matrix, mode="r") as migrated:
+        assert migrated.attrs["description"] == "Legacy demand"
+    for path in (matrix, unregistered):
+        assert (backup / path.relative_to(legacy_example)).read_bytes() == original
+    assert unregistered.read_bytes() == original
+    assert Project.upgrade(legacy_example) is None
 
 
-def test_migration_manager_init(migrations_file):
-    manager = MigrationManager(migrations_file)
+def test_next_migration_sees_omx_edits_before_sqlite_commit(legacy_example, monkeypatch):
+    matrix = _add_legacy_matrix(legacy_example)
+    original = matrix.read_bytes()
 
-    # Check migrations were loaded correctly
-    assert list(manager.migrations) == [0, 1, 2, 3, 4, 5]
-    assert manager.migrations[0].name == "initial_migration"
-    assert manager.migrations[1].name == "add_users"
-    assert manager.migrations[2].name == "add_posts"
-    assert manager.migrations[3].name == "add_comments"
-    assert manager.migrations[4].name == "invalid_migration"
-    assert manager.migrations[5].name == "non_callable_migrate"
-    assert manager.database == "project"
+    def next_migration(network, transit, results, folder, matrices):
+        with omx.open_file(matrix, mode="r") as migrated:
+            assert migrated.attrs["description"] == "Legacy demand"
+        raise ValueError("Second migration failed")
 
+    monkeypatch.setattr(migration_manager, "CURRENT_SCHEMA_VERSION", 2)
+    monkeypatch.setitem(migration_manager._MIGRATIONS, 2, next_migration)
+    with pytest.raises(ValueError, match="Second migration failed") as exc:
+        Project.upgrade(legacy_example)
 
-def test_migration_manager_duplicate_ids(migrations_duplicate):
-    with pytest.raises(ValueError):
-        MigrationManager(migrations_duplicate)
-
-
-def test_migration_manager_invalid_id(migrations_negative):
-    with pytest.raises(ValueError):
-        MigrationManager(migrations_negative)
+    assert _version(legacy_example / _PROJECT_DB) == 0
+    (backup,) = legacy_example.glob(".aequilibrae-backup-*")
+    assert (backup / "matrices" / matrix.name).read_bytes() == original
+    assert any(str(backup) in note for note in exc.value.__notes__)
 
 
-def test_status(migrations_file, closure):
-    manager = MigrationManager(migrations_file)
+def test_transit_foreign_keys_remain_enabled_across_migrations(legacy_example, monkeypatch):
+    path = legacy_example / "public_transport.sqlite"
+    with closing(connect_spatialite(path)) as conn, conn:
+        # The example has route_links but no links exercising ON DELETE RESTRICT.
+        stop_id = conn.execute("SELECT stop_id FROM stops LIMIT 1").fetchone()[0]
+        conn.execute(
+            """
+            INSERT INTO links (link_id, period_id, a_node, b_node, modes, stop_id, trav_time, freq, geometry)
+            VALUES (1, 1, 1, 2, 'b', ?, 1, 1, GeomFromText('LINESTRING(0 0, 1 1)', 4326))
+            """,
+            (stop_id,),
+        )
 
-    # Initially all should be missing except initial which gets auto-applied
-    status = manager.status(closure)
-    assert status[0] == MigrationStatus.APPLIED
-    assert status[1] == MigrationStatus.MISSING
-    assert status[2] == MigrationStatus.MISSING
-    assert status[3] == MigrationStatus.MISSING
+    def next_migration(network, transit, results, folder, matrices):
+        assert transit.execute("PRAGMA foreign_keys").fetchone() == (1,)
+        assert transit.execute("PRAGMA defer_foreign_keys").fetchone() == (0,)
+        assert transit.execute("SELECT stop_id FROM links WHERE link_id=1").fetchone() == (stop_id,)
 
-    # Check migrations table was created
-    assert (
-        closure.db_connection._connection.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='migrations'"
-        ).fetchone()
-        is not None
-    )
-
-
-def test_mark_all_as_seen(migrations_file, closure):
-    manager = MigrationManager(migrations_file)
-    manager.mark_all_as_seen(closure)
-
-    status = manager.status(closure)
-    for id_, stat in status.items():
-        if id_ == 0:
-            assert stat == MigrationStatus.APPLIED
-        else:
-            assert stat == MigrationStatus.MISSING
-
-    # Check entries exist in migrations table
-    rows = closure.db_connection._connection.execute("SELECT id, status FROM migrations ORDER BY id").fetchall()
-    assert len(rows) == 6
-    assert rows[0][1] == "APPLIED"
-    assert rows[1][1] == "MISSING"
-    assert rows[2][1] == "MISSING"
-    assert rows[3][1] == "MISSING"
-    assert rows[4][1] == "MISSING"
-    assert rows[5][1] == "MISSING"
+    monkeypatch.setattr(migration_manager, "CURRENT_SCHEMA_VERSION", 2)
+    monkeypatch.setitem(migration_manager._MIGRATIONS, 2, next_migration)
+    Project.upgrade(legacy_example)
+    assert _version(path) == 2
 
 
-def test_find_applicable(migrations_file, closure):
-    manager = MigrationManager(migrations_file)
+@pytest.mark.parametrize("database", [_PROJECT_DB, "public_transport.sqlite"])
+def test_upgrade_restores_attribute_documentation_constraint(legacy_example, database):
+    path = legacy_example / database
+    with closing(sqlite3.connect(path)) as conn, conn:
+        conn.execute("DROP TABLE attributes_documentation")
+        conn.execute("""
+            CREATE TABLE attributes_documentation (
+                name_table VARCHAR NOT NULL, attribute VARCHAR NOT NULL, description VARCHAR
+            )
+        """)
+        conn.execute("INSERT INTO attributes_documentation VALUES ('links', 'other_attributes', 'Custom description')")
 
-    # Should find all non-initial migrations
-    applicable = manager.find_applicable(closure)
-    assert [migration.id for migration in applicable] == [1, 2, 3, 4, 5]
+    Project.upgrade(legacy_example)
 
-    # Apply the first two migrations
-    _apply(manager, 1, closure)
-    _apply(manager, 2, closure)
-
-    applicable = manager.find_applicable(closure)
-    assert [migration.id for migration in applicable] == [3, 4, 5]
-
-
-def test_invalid_migration_callable(migrations_file, closure):
-    manager = MigrationManager(migrations_file)
-
-    # Migration 4 does not expose a ``migrate`` function
-    with pytest.raises(RuntimeError, match="does not expose a global 'migrate' callable"):
-        _apply(manager, 4, closure)
-
-
-def test_non_callable_migrate(migrations_file, closure):
-    manager = MigrationManager(migrations_file)
-
-    # Migration 5 exposes a ``migrate`` symbol that is not callable
-    with pytest.raises(RuntimeError, match="not callable"):
-        _apply(manager, 5, closure)
+    with closing(sqlite3.connect(path)) as conn:
+        assert conn.execute("""
+            SELECT description FROM attributes_documentation WHERE name_table='links' AND attribute='other_attributes'
+        """).fetchall() == [("Custom description",)]
+        assert conn.execute("SELECT name FROM pragma_index_info('idx_attributes') ORDER BY seqno").fetchall() == [
+            ("name_table",),
+            ("attribute",),
+        ]
+        with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+            conn.execute("INSERT INTO attributes_documentation VALUES ('links', 'other_attributes', 'Duplicate')")
 
 
-def test_out_of_order_migrations(migrations_file, closure):
-    manager = MigrationManager(migrations_file)
+@pytest.mark.parametrize("action", ["NO ACTION", "CASCADE"])
+def test_upgrade_rejects_foreign_keys_to_removed_catalogue(legacy_example, action):
+    path = legacy_example / _PROJECT_DB
+    with closing(sqlite3.connect(path)) as conn, conn:
+        conn.execute(f"CREATE TABLE demand_notes (name TEXT REFERENCES matrices(name) ON DELETE {action})")
+        if action == "CASCADE":
+            conn.execute("INSERT INTO matrices (name, file_name, timestamp) VALUES ('demand', 'demand.omx', NULL)")
+            conn.execute("INSERT INTO demand_notes VALUES ('demand')")
 
-    # Apply migrations 0, 1, and 3 but not 2
-    _apply(manager, 0, closure)
-    _apply(manager, 1, closure)
-    _apply(manager, 3, closure)
+    with pytest.raises(ValueError, match="foreign keys referencing matrices.*demand_notes"):
+        Project.upgrade(legacy_example)
 
-    # Should raise error because migration 2 was skipped
-    with pytest.raises(RuntimeError):
-        manager.find_applicable(closure)
-
-
-def test_upgrade(migrations_file, closure):
-    manager = MigrationManager(migrations_file)
-    del manager.migrations[4]  # drop the duds
-    del manager.migrations[5]
-
-    # Upgrade should apply all migrations
-    manager.upgrade(closure)
-
-    # Check all migrations were applied
-    status = manager.status(closure)
-    assert all(stat == MigrationStatus.APPLIED for stat in status.values())
-
-    # Check tables were created
-    tables = {
-        row[0]
-        for row in closure.db_connection._connection.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'"
-        ).fetchall()
-    }
-    assert {"migrations", "users", "posts", "comments"} <= tables
+    assert _version(path) == 0
+    if action == "CASCADE":
+        with closing(sqlite3.connect(path)) as conn:
+            assert conn.execute("SELECT * FROM demand_notes").fetchall() == [("demand",)]
 
 
-def test_upgrade_with_skip(migrations_file, closure):
-    manager = MigrationManager(migrations_file)
-    del manager.migrations[4]
-    del manager.migrations[5]
+def test_upgrade_recovers_stop_fare_zone_from_legacy_key(legacy_example):
+    transit = legacy_example / "public_transport.sqlite"
+    with closing(connect_spatialite(transit)) as conn, conn:
+        stop_id, agency_id = conn.execute("SELECT stop_id, agency_id FROM stops LIMIT 1").fetchone()
+        conn.execute("INSERT INTO fare_zones (fare_zone_id, transit_zone, agency_id) VALUES (1, '07', ?)", (agency_id,))
+        conn.execute(
+            "UPDATE stops SET fare_zone_id=1, transit_zone='', transit_fare_zone=NULL WHERE stop_id=?", (stop_id,)
+        )
 
-    manager.mark_all_as_seen(closure)
+    Project.upgrade(legacy_example)
 
-    # Skip migration 2
-    manager.upgrade(closure, skip={2})
+    with closing(sqlite3.connect(transit)) as conn:
+        assert conn.execute("SELECT transit_fare_zone FROM stops WHERE stop_id=?", (stop_id,)).fetchone() == ("07",)
 
-    # Check migrations 1 and 3 were applied, 2 was skipped
-    status = manager.status(closure)
-    assert status[0] == MigrationStatus.APPLIED
-    assert status[1] == MigrationStatus.APPLIED
-    assert status[2] == MigrationStatus.SKIPPED
-    assert status[3] == MigrationStatus.APPLIED
 
-    # There are no applicable upgrades now
-    assert manager.find_applicable(closure) == []
+@pytest.mark.parametrize(
+    "customisation",
+    [
+        "ALTER TABLE stops ADD COLUMN custom_stop TEXT",
+        "CREATE INDEX custom_stop ON stops(name)",
+        "CREATE TRIGGER custom_stop AFTER INSERT ON stops BEGIN SELECT 1; END",
+        "CREATE TABLE custom_stop (stop_id TEXT REFERENCES stops(stop_id) ON DELETE CASCADE)",
+    ],
+)
+def test_upgrade_rejects_unexpected_transit_objects(legacy_example, customisation):
+    transit = legacy_example / "public_transport.sqlite"
+    with closing(sqlite3.connect(transit)) as conn, conn:
+        conn.execute(customisation)
 
-    # Check tables were created (should have users and comments but not posts)
-    tables = {
-        row[0]
-        for row in closure.db_connection._connection.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'"
-        ).fetchall()
-    }
-    assert "migrations" in tables
-    assert "users" in tables
-    assert "posts" not in tables  # Was skipped
-    assert "comments" in tables
+    with pytest.raises(ValueError, match="custom_stop"):
+        Project.upgrade(legacy_example)
 
-    _apply(manager, 2, closure)
+    with closing(sqlite3.connect(transit)) as conn:
+        assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert conn.execute("SELECT 1 FROM stops LIMIT 1").fetchone()
+        assert conn.execute("PRAGMA user_version").fetchone() == (0,)
 
-    tables = {
-        row[0]
-        for row in closure.db_connection._connection.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'"
-        ).fetchall()
-    }
-    assert "posts" in tables  # Was just applied
 
-    assert manager.status(closure)[2] == MigrationStatus.APPLIED
+@pytest.mark.parametrize(
+    ("version", "advice"),
+    [(0, "Project.upgrade(project_path)"), (2, "Install a newer version of AequilibraE")],
+)
+def test_open_logs_schema_mismatch_without_refusing_to_open(legacy_example, caplog, version, advice):
+    db = legacy_example / _PROJECT_DB
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute(f"PRAGMA user_version = {version}")
+
+    with Project.open(legacy_example) as project:
+        assert project.project_base_path == legacy_example
+        with pytest.raises(RuntimeError, match="Cannot create results_database.sqlite") as exc:
+            _ = project.results
+        assert advice in str(exc.value)
+    assert not (legacy_example / "results_database.sqlite").exists()
+    assert any(record.levelno == logging.CRITICAL and advice in record.message for record in caplog.records)
+    assert _version(db) == version
+
+
+def test_no_transit_database_creation_in_outdated_scenario(legacy_example):
+    scenario = _add_scenario(legacy_example)
+    with Project.open(legacy_example) as project:
+        project.use_scenario("future")
+        with pytest.raises(RuntimeError, match="Cannot create public_transport.sqlite.*Project.upgrade"):
+            project.scenario.create_transit_database()
+
+    assert not (scenario / "public_transport.sqlite").exists()
+    Project.upgrade(legacy_example)
+    assert _version(scenario / _PROJECT_DB) == 1

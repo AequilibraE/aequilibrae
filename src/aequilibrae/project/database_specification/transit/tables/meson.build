@@ -8,7 +8,6 @@ pyfiles = [
   'fare_zones.sql',
   'link_types.sql',
   'links.sql',
-  'migrations.sql',
   'modes.sql',
   'node_types.sql',
   'nodes.sql',

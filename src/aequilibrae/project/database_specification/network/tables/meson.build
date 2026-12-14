@@ -5,7 +5,6 @@ pyfiles = [
   'attributes_documentation.sql',
   'link_types.sql',
   'links.sql',
-  'migrations.sql',
   'modes.sql',
   'nodes.sql',
   'periods.sql',

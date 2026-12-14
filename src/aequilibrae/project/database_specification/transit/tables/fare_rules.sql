@@ -13,11 +13,11 @@
 --@ The **contains** field identifies the zones that a rider will enter while using
 --@ a given fare class.
 
-create TABLE IF NOT EXISTS fare_rules (
-	fare_id     INTEGER  NOT NULL,
-	route_id    INTEGER,
-	origin      TEXT,
-	destination TEXT,
-	contains    TEXT,
-	FOREIGN KEY(fare_id) REFERENCES fare_attributes(fare_id) deferrable initially deferred
+CREATE TABLE IF NOT EXISTS fare_rules (
+    fare_id     INTEGER CONSTRAINT fare_rules_fare_id_required NOT NULL,
+    route_id    INTEGER,
+    origin      TEXT,
+    destination TEXT,
+    contains    TEXT,
+    CONSTRAINT fare_rules_fare_fk FOREIGN KEY (fare_id) REFERENCES fare_attributes(fare_id) DEFERRABLE INITIALLY DEFERRED
 );

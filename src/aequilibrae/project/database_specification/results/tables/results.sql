@@ -21,12 +21,14 @@
 --@ The **description** field holds the user-provided description of the result.
 
 
-create TABLE if not exists results (scenario         TEXT,
-                                    year             TEXT,
-                                    table_name       TEXT     NOT NULL PRIMARY KEY,
-                                    reference_table  TEXT,
-                                    procedure        TEXT     NOT NULL,
-                                    procedure_id     TEXT     NOT NULL,
-                                    procedure_report TEXT     NOT NULL,
-                                    timestamp        DATETIME DEFAULT current_timestamp,
-                                    description      TEXT);
+CREATE TABLE IF NOT EXISTS results (
+    scenario         TEXT,
+    year             TEXT,
+    table_name       TEXT CONSTRAINT results_table_name_required NOT NULL CONSTRAINT results_pk PRIMARY KEY,
+    reference_table  TEXT,
+    procedure        TEXT CONSTRAINT results_procedure_required NOT NULL,
+    procedure_id     TEXT CONSTRAINT results_procedure_id_required NOT NULL,
+    procedure_report TEXT CONSTRAINT results_procedure_report_required NOT NULL,
+    timestamp        DATETIME DEFAULT current_timestamp,
+    description      TEXT
+);

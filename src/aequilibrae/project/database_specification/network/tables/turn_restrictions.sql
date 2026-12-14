@@ -20,20 +20,21 @@
 
 
 CREATE TABLE IF NOT EXISTS turn_restrictions (
-    restriction_id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-    from_node      INTEGER NOT NULL,
-    via_node       INTEGER NOT NULL,
-    to_node        INTEGER NOT NULL,
+    restriction_id INTEGER CONSTRAINT turn_restrictions_pk PRIMARY KEY AUTOINCREMENT
+                           CONSTRAINT turn_restrictions_id_required NOT NULL,
+    from_node      INTEGER CONSTRAINT turn_restrictions_from_node_required NOT NULL,
+    via_node       INTEGER CONSTRAINT turn_restrictions_via_node_required NOT NULL,
+    to_node        INTEGER CONSTRAINT turn_restrictions_to_node_required NOT NULL,
     penalty        REAL,
-    modes          TEXT    NOT NULL,
-    FOREIGN KEY(from_node) REFERENCES nodes(node_id) ON UPDATE CASCADE,
-    FOREIGN KEY(via_node) REFERENCES nodes(node_id) ON UPDATE CASCADE,
-    FOREIGN KEY(to_node) REFERENCES nodes(node_id) ON UPDATE CASCADE,
-    CHECK(from_node != via_node),
-    CHECK(via_node != to_node),
-    CHECK(penalty IS NULL OR penalty >= 0),
-    CHECK(LENGTH(modes) > 0),
-    UNIQUE(from_node, via_node, to_node, modes)
+    modes          TEXT    CONSTRAINT turn_restrictions_modes_required NOT NULL,
+    CONSTRAINT turn_restrictions_from_node_fk FOREIGN KEY (from_node) REFERENCES nodes(node_id) ON UPDATE CASCADE,
+    CONSTRAINT turn_restrictions_via_node_fk FOREIGN KEY (via_node) REFERENCES nodes(node_id) ON UPDATE CASCADE,
+    CONSTRAINT turn_restrictions_to_node_fk FOREIGN KEY (to_node) REFERENCES nodes(node_id) ON UPDATE CASCADE,
+    CONSTRAINT turn_restrictions_distinct_from_via CHECK (from_node != via_node),
+    CONSTRAINT turn_restrictions_distinct_via_to CHECK (via_node != to_node),
+    CONSTRAINT turn_restrictions_nonnegative_penalty CHECK (penalty IS NULL OR penalty >= 0),
+    CONSTRAINT turn_restrictions_nonempty_modes CHECK (LENGTH(modes) > 0),
+    CONSTRAINT turn_restrictions_unique_movement UNIQUE (from_node, via_node, to_node, modes)
 );
 
 --#

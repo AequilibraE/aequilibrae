@@ -207,7 +207,7 @@ class Tables(WorkerThread):
             else:
                 logger.warning(
                     "This project does not have a 'turn_restrictions' table, consider upgrading the project "
-                    "with 'project.upgrade()'."
+                    "with 'Project.upgrade(project_path)' after closing it."
                 )
 
             # Load allow_uturns setting from about table

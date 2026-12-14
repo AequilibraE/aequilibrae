@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 from sqlite3 import Connection
 
-from aequilibrae.project.tools.migration_manager import MigrationManager, MigrationStatus
+from aequilibrae.project.schema_version import CURRENT_SCHEMA_VERSION
 
 req_link_flds = ["link_id", "a_node", "b_node", "direction", "distance", "modes", "link_type"]
 req_node_flds = ["node_id", "is_centroid"]
@@ -16,6 +16,8 @@ def initialize_tables(db_type: str, conn: Connection) -> None:
     with conn as conn:
         create_base_tables(conn, db_type)
         _add_triggers(conn, db_type)
+        # The new schema already includes all published migrations.
+        conn.execute(f"PRAGMA user_version = {CURRENT_SCHEMA_VERSION}")
 
 
 def create_base_tables(conn: Connection, db_type: str) -> None:
@@ -30,14 +32,6 @@ def create_base_tables(conn: Connection, db_type: str) -> None:
     for f in all_tables:
         qry_file = spec_folder / f"{f}.sql"
         run_queries_from_sql_file(conn, qry_file)
-
-    # For a new database construction all present migrations should have already been applied implicitly by the new
-    # schema. So we mark them all as skipped.
-    migration_file = base_folder / "migrations" / "migrations.py"
-    if migration_file.exists():
-        mm = MigrationManager(migration_file)
-        for migration in mm.migrations.values():
-            migration.mark_as(conn, MigrationStatus.SKIPPED)
 
 
 def _add_triggers(conn: Connection, db_type: str, skip: set[str] | None = None) -> None:
