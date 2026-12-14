@@ -6,9 +6,34 @@
 
 #include "outputs.hpp"
 #include "search_results.hpp"
+#include "sparse_matrix.hpp"
 #include "workspaces.hpp"
 
 namespace aequilibrae::paths::cpp::routing {
+
+// Only finalized terminals and their settled ancestors use loading scratch.
+// Use scattered writes only for sparse demand and small search trees.
+template <typename DemandRow, typename T, typename Cost>
+void clear_state_loads(const SearchResults<Cost> &results,
+                       const LoadingWorkspace<T> &workspace) noexcept {
+  const auto classes = workspace.class_count;
+  using SparseRow = aequilibrae::matrix::cpp::SparseMatrixOriginView<const T>;
+
+  if constexpr (std::is_same_v<std::decay_t<DemandRow>, SparseRow>) {
+    const auto settled_count = results.metadata->settled_count;
+
+    if (settled_count < workspace.state_count - workspace.state_count / 2) {
+      for (std::size_t i = 0; i < settled_count; ++i) {
+        const auto state = results.settlement_order[i];
+        std::fill_n(workspace.state_loads + state * classes, classes, T{0});
+      }
+
+      return;
+    }
+  }
+
+  std::fill_n(workspace.state_loads, workspace.state_count * classes, T{0});
+}
 
 // Both ordinary and selected loading seed demand at terminal states. Parents
 // receive demand from all their children before loading their own connector.
@@ -59,7 +84,7 @@ void network_loading(const SearchResults<Cost> &results, const DemandRow &query,
     return;
   }
 
-  std::fill_n(workspace.state_loads, workspace.state_count * classes, T{0});
+  clear_state_loads<DemandRow>(results, workspace);
 
   for (std::size_t entry = 0; entry < query.entry_count(); ++entry) {
     const auto node = query.destination(entry);
