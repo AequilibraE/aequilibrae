@@ -6,6 +6,7 @@ py.install_sources(
   'v0001/network/about.sql',
   'v0001/network/drop_triggers.sql',
   'v0001/network/link_type_table_triggers.sql',
+  'v0001/network/links.sql',
   'v0001/network/modes_table_triggers.sql',
   'v0001/network/network_triggers.sql',
   'v0001/network/turn_restrictions.sql',

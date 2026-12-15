@@ -16,14 +16,17 @@ Before upgrading from 1.x
    the backup for use with 1.x, database downgrades are not supported.
 2. **Apply all 1.7.2 migrations.** Install AequilibraE 1.7.2, the final 1.x
    release. Open the project in 1.7.2 and run ``project.upgrade()`` on the
-   root scenario, then select and upgrade each scenario you plan to keep.
-   In 1.7.2, ``upgrade()`` acts on the current scenario. When upgrading from
-   1.x, AequilibraE 2.0 requires 1.7.2 with all its migrations applied. It
-   also supports projects from the 2.0 release candidates.
+   root scenario, then select and upgrade each registered scenario you plan to
+   keep. Upgrade or unregister every registered scenario before migrating to
+   2.0. Unregistered scenarios are not supported. In 1.7.2, ``upgrade()`` acts
+   on the current scenario. When upgrading from 1.x, AequilibraE 2.0 requires
+   1.7.2 with all its migrations applied. It also supports projects from the
+   2.0 release candidates.
 3. **Check legacy matrices while you still have 1.x.** Convert any ``.aem``
    files you want to keep to OMX using the 1.x API. Check that the 1.x project
    matrix catalogue points to the new ``.omx`` filenames and that the listed
-   files exist. The 2.0 migrations transfer matrix metadata to the OMX files
+   files exist directly in the ``matrices`` folder, not in subfolders.
+   The 2.0 migrations transfer matrix metadata to the OMX files
    and move result metadata to ``results_database.sqlite``. If an OMX file
    already has an attribute that conflicts with the catalogue, resolve the
    conflict before upgrading. Keep ``results_database.sqlite`` for any scenario

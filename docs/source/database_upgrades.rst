@@ -41,9 +41,9 @@ the project again.  If an interrupted process leaves an
 ``.aequilibrae-upgrade.lock`` directory, remove it only after confirming that
 no upgrade is still running.
 
-Opening a project with a different schema version emits a critical log
-message. Using AequilibraE while there is a schema mismatch is not supported at
-all, parts of the library may or may not continue to work. If the project is
-older, upgrade it before working with it. If the project is newer, install a
-version of AequilibraE that supports its schema. Database downgrades are not
-supported.
+Opening a project with a different schema version emits a user warning and a
+critical log message. Using AequilibraE while there is a schema mismatch is not
+supported at all, parts of the library may or may not continue to work. If the
+project is older, upgrade it before working with it. If the project is newer,
+install a version of AequilibraE that supports its schema. Database downgrades
+are not supported.

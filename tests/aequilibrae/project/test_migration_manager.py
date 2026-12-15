@@ -74,7 +74,66 @@ def test_upgrade(legacy_example):
     for path in (matrix, unregistered):
         assert (backup / path.relative_to(legacy_example)).read_bytes() == original
     assert unregistered.read_bytes() == original
+
+    with (
+        closing(connect_spatialite(legacy_example / _PROJECT_DB)) as upgraded,
+        closing(sqlite3.connect(backup / _PROJECT_DB)) as original_db,
+    ):
+        # Compare the geometry, row IDs, endpoints and Field Editor columns as well as ordinary link fields.
+        columns = ", ".join(
+            f'"{name}"' for (name,) in original_db.execute("SELECT name FROM pragma_table_info('links')")
+        )
+        query = f"SELECT {columns} FROM links ORDER BY ogc_fid"
+        assert upgraded.execute(query).fetchall() == original_db.execute(query).fetchall()
+        assert upgraded.execute("SELECT CheckSpatialIndex('links', 'geometry')").fetchone() == (1,)
+        definition = upgraded.execute("SELECT sql FROM sqlite_schema WHERE name='links'").fetchone()[0]
+        for column in ("a_node", "b_node"):
+            assert f"CONSTRAINT links_integer_{column} CHECK (TYPEOF({column}) IN ('integer', 'null'))" in definition
+
     assert Project.upgrade(legacy_example) is None
+
+
+@pytest.mark.parametrize(
+    ("filename", "error", "message"),
+    [
+        ("missing.omx", FileNotFoundError, r"missing matrix file: .*missing\.omx"),
+        ("nested/demand.omx", ValueError, "directly in the matrices folder: 'nested/demand.omx'"),
+    ],
+)
+def test_upgrade_checks_all_catalogued_matrix_paths(legacy_example, filename, error, message):
+    matrix = _add_legacy_matrix(legacy_example)
+    original = matrix.read_bytes()
+    if filename.startswith("nested/"):
+        nested = matrix.parent / filename
+        nested.parent.mkdir()
+        shutil.copy2(matrix, nested)
+
+    with closing(sqlite3.connect(legacy_example / _PROJECT_DB)) as conn, conn:
+        conn.execute("INSERT INTO matrices (name, file_name, timestamp) VALUES ('other', ?, NULL)", (filename,))
+
+    with pytest.raises(error, match=message):
+        Project.upgrade(legacy_example)
+
+    assert matrix.read_bytes() == original
+
+
+def test_upgrade_names_missing_result_table(legacy_example):
+    with closing(sqlite3.connect(legacy_example / _PROJECT_DB)) as conn, conn:
+        conn.execute("""
+            CREATE TABLE results (
+                table_name TEXT NOT NULL PRIMARY KEY, procedure TEXT NOT NULL, procedure_id TEXT NOT NULL,
+                procedure_report TEXT NOT NULL, timestamp DATETIME, description TEXT, year TEXT, scenario TEXT,
+                reference_table TEXT
+            )
+        """)
+        conn.execute("""
+            INSERT INTO results (table_name, procedure, procedure_id, procedure_report)
+            VALUES ('missing_assignment', 'assignment', '1', '{}')
+        """)
+    (legacy_example / "results_database.sqlite").touch()
+
+    with pytest.raises(ValueError, match="Result metadata references missing tables: .*missing_assignment"):
+        Project.upgrade(legacy_example)
 
 
 def test_unreadable_matrix_directory_aborts_upgrade(legacy_example, monkeypatch):
@@ -173,10 +232,11 @@ def test_upgrade_restores_attribute_documentation_constraint(legacy_example, dat
 @pytest.mark.parametrize("action", ["NO ACTION", "CASCADE"])
 def test_upgrade_rejects_foreign_keys_to_removed_catalogue(legacy_example, action):
     path = legacy_example / _PROJECT_DB
+    if action == "CASCADE":
+        _add_legacy_matrix(legacy_example)
     with closing(sqlite3.connect(path)) as conn, conn:
         conn.execute(f"CREATE TABLE demand_notes (name TEXT REFERENCES matrices(name) ON DELETE {action})")
         if action == "CASCADE":
-            conn.execute("INSERT INTO matrices (name, file_name, timestamp) VALUES ('demand', 'demand.omx', NULL)")
             conn.execute("INSERT INTO demand_notes VALUES ('demand')")
 
     with pytest.raises(ValueError, match="foreign keys referencing matrices.*demand_notes"):
@@ -230,12 +290,15 @@ def test_upgrade_rejects_unexpected_transit_objects(legacy_example, customisatio
     ("version", "advice"),
     [(0, "Project.upgrade(project_path)"), (2, "Install a newer version of AequilibraE")],
 )
-def test_open_logs_schema_mismatch_without_refusing_to_open(legacy_example, caplog, version, advice):
+def test_open_warns_and_logs_schema_mismatch_without_refusing_to_open(legacy_example, caplog, version, advice):
     db = legacy_example / _PROJECT_DB
     with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute(f"PRAGMA user_version = {version}")
 
-    with Project.open(legacy_example) as project:
+    with pytest.warns(UserWarning, match="Schema version mismatch") as warnings:
+        project = Project.open(legacy_example)
+    assert any(advice in str(warning.message) for warning in warnings)
+    with project:
         assert project.project_base_path == legacy_example
         with pytest.raises(RuntimeError, match="Cannot create results_database.sqlite") as exc:
             _ = project.results

@@ -127,7 +127,13 @@ def _open_scenario(root: Path, folder: Path, transactions: ExitStack) -> _Scenar
             continue
 
         manager = NestedTransactionManager(path, spatial=name != RESULTS_DATABASE, open_close=True, exclusive=True)
-        conn = transactions.enter_context(manager)
+        try:
+            conn = transactions.enter_context(manager)
+        except sqlite3.OperationalError as error:
+            code = getattr(error, "sqlite_errorcode", 0) & 0xFF
+            if code not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise
+            raise sqlite3.OperationalError(f"Could not acquire exclusive access to {path}: {error}") from error
         connections[name] = conn
         versions[name] = conn.execute("PRAGMA user_version").fetchone()[0]
 
@@ -140,7 +146,11 @@ def _validate_scenario_schema(folder: Path, versions: dict[str, int]) -> int:
         raise ValueError(f"{folder} requires a newer version of AequilibraE: {versions}")
 
     if len(set(versions.values())) != 1:
-        raise ValueError(f"Database schema versions do not match in {folder}: {versions}")
+        raise ValueError(
+            f"Database schema versions do not match in {folder}: {versions}. "
+            "A previous migration may have been interrupted. Check the root project folder for an "
+            ".aequilibrae-backup-* folder and restore the databases and matrix files from that backup before retrying."
+        )
 
     version = versions[PROJECT_DATABASE]
     required_steps = range(version + 1, CURRENT_SCHEMA_VERSION + 1)

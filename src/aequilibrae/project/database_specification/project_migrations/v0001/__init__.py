@@ -69,6 +69,7 @@ def migrate(
     add_about(network)
     add_zones(network)
     add_other_attributes(network)
+    _rebuild_road_links(network)
     add_turn_restrictions(network)
     refresh_network_triggers(network)
 
@@ -167,6 +168,56 @@ def add_other_attributes(conn: sqlite3.Connection) -> None:
     )
 
 
+def _rebuild_road_links(conn: sqlite3.Connection) -> None:
+    """Relax the endpoint checks without running network editing triggers on existing links."""
+    columns = conn.execute("""
+        SELECT name, type, "notnull", dflt_value, pk, hidden FROM pragma_table_xinfo('links') ORDER BY cid
+    """).fetchall()
+    foreign_keys = conn.execute("""
+        SELECT "from", "table", "to", on_update, on_delete FROM pragma_foreign_key_list('links')
+    """).fetchall()
+    if any(key != ("link_type", "link_types", "link_type", "RESTRICT", "RESTRICT") for key in foreign_keys):
+        raise ValueError(f"Cannot preserve custom foreign keys on links: {foreign_keys}")
+
+    unique_constraints = conn.execute("""
+        SELECT il.name FROM pragma_index_list('links') AS il, pragma_index_xinfo(il.name) AS ix
+        WHERE il.origin = 'u' AND ix."key"
+        GROUP BY il.name
+        HAVING count(*) != 1 OR min(ix.name) != 'link_id' OR min(ix.coll) != 'BINARY'
+    """).fetchall()
+    if unique_constraints:
+        raise ValueError(f"Cannot preserve custom unique constraints on links: {unique_constraints}")
+
+    # Save user-defined indexes and triggers as well as the legacy network objects.
+    # SpatiaLite reinstalls its own triggers when the geometry and spatial index are created.
+    objects = conn.execute("""
+        SELECT type, name, sql FROM sqlite_schema
+        WHERE tbl_name = 'links' AND type IN ('index', 'trigger') AND sql IS NOT NULL
+        ORDER BY rowid
+    """).fetchall()
+    conn.execute("CREATE TEMP TABLE legacy_links AS SELECT * FROM main.links")
+    _drop_legacy_table(conn, "links")
+    run_queries_from_sql_file(conn, _SQL / "network/links.sql")
+
+    standard_columns = _columns(conn, "links")
+    for name, data_type, required, default, primary_key, hidden in columns:
+        if hidden or (primary_key and name != "ogc_fid"):
+            raise ValueError(f"Cannot preserve custom column {name!r} on links")
+        if name not in standard_columns:
+            if required or default is not None:
+                raise ValueError(f"Cannot preserve custom constraints on links column {name!r}")
+
+            # Field Editor columns have only a name and declared type.
+            declared_type = escape_identifier(data_type) if data_type else ""
+            add_column(conn, "links", escape_identifier(name), declared_type)
+
+    _restore_rows(conn, "links")
+    spatial_objects = _indexes_and_triggers(conn, "links")
+    for kind, name, sql in objects:
+        if (kind, name) not in spatial_objects:
+            conn.execute(sql)
+
+
 def add_turn_restrictions(conn: sqlite3.Connection) -> None:
     """Add turn restrictions support and the allow_uturns setting."""
     conn.execute("INSERT OR IGNORE INTO about (infoname, infovalue) VALUES ('allow_uturns', '0')")
@@ -186,7 +237,7 @@ def refresh_network_triggers(conn: sqlite3.Connection) -> None:
     run_queries_from_sql_file(conn, network_sql / "network_triggers.sql")
 
 
-_SPATIAL_TRANSIT_TABLES = {"stops", "links", "pattern_mapping"}
+_SPATIAL_TABLES = {"stops", "links", "pattern_mapping"}
 _LEGACY_FARE_ZONE_COLUMNS = frozenset({"fare_zone_id", "transit_zone"})
 
 # The 1.7.2 Coquimbo transit database still has road network objects on links.
@@ -398,7 +449,7 @@ def _drop_legacy_table(conn: sqlite3.Connection, table: str, *, rebuilding: bool
     # SQLite cannot alter foreign keys in place. Stops, links and pattern_mapping
     # have registered geometries, so let SpatiaLite remove their metadata and R-trees
     # with DropTable and recreate them with AddGeometryColumn and CreateSpatialIndex.
-    if table in _SPATIAL_TRANSIT_TABLES:
+    if table in _SPATIAL_TABLES:
         dropped = conn.execute("SELECT DropTable(NULL, ?)", (table,)).fetchone()
         if dropped != (1,):
             raise sqlite3.OperationalError(f"SpatiaLite could not drop {table} for rebuilding")
@@ -445,10 +496,10 @@ def _restore_rows(conn: sqlite3.Connection, table: str) -> None:
     conn.execute(f"INSERT INTO {escape_identifier(table)} ({columns}) SELECT {columns} FROM {source}")
     conn.execute(f"DROP TABLE {source}")
 
-    if table in _SPATIAL_TRANSIT_TABLES:
+    if table in _SPATIAL_TABLES:
         valid = conn.execute("SELECT CheckSpatialIndex(?, 'geometry')", (table,)).fetchone()
         if valid != (1,):
-            raise sqlite3.IntegrityError(f"Invalid spatial index on rebuilt transit table {table}")
+            raise sqlite3.IntegrityError(f"Invalid spatial index on rebuilt table {table}")
 
 
 _RESULT_COLUMNS = (
@@ -478,30 +529,29 @@ def move_results(network: sqlite3.Connection, results: sqlite3.Connection | None
         elif has_rows and results.execute("SELECT 1 FROM results LIMIT 1").fetchone():
             raise ValueError("Result metadata exists in both the project and results databases")
 
+        if has_rows and _columns(network, "results") != set(_RESULT_COLUMNS):
+            raise ValueError("Unexpected columns in the legacy result catalogue")
+
+        # Check before copying rows so we can name missing tables instead of
+        # raising the SQLite insert trigger's generic error. An RC project may
+        # already have a populated catalogue in the results database.
+        catalogue = network if has_rows else results
+        table_names = {name for (name,) in results.execute("SELECT name FROM sqlite_schema WHERE type = 'table'")}
+        missing_tables = [
+            name for (name,) in catalogue.execute("SELECT table_name FROM results") if name not in table_names
+        ]
+        if missing_tables:
+            raise ValueError(f"Result metadata references missing tables: {missing_tables}")
+
         run_queries_from_sql_file(results, _SQL / "results/results_triggers.sql")
         if has_rows:
             _copy_result_metadata(network, results)
-
-        # The insert trigger checks copied rows, but an RC project may already
-        # have a populated catalogue in the results database.
-        missing_tables = results.execute("""
-            SELECT table_name FROM results
-            WHERE NOT EXISTS (
-                SELECT 1 FROM sqlite_schema WHERE type='table' AND name=results.table_name
-            )
-            LIMIT 10
-        """).fetchall()
-        if missing_tables:
-            raise ValueError(f"Result metadata references missing tables: {missing_tables}")
 
     if has_catalogue:
         _drop_legacy_table(network, "results")
 
 
 def _copy_result_metadata(network: sqlite3.Connection, results: sqlite3.Connection) -> None:
-    if _columns(network, "results") != set(_RESULT_COLUMNS):
-        raise ValueError("Unexpected columns in the legacy result catalogue")
-
     columns = ", ".join(_RESULT_COLUMNS)
     placeholders = ", ".join("?" for _ in _RESULT_COLUMNS)
     rows = network.execute(f"SELECT {columns} FROM results")
@@ -524,31 +574,32 @@ def _migrate_matrix_metadata(conn: sqlite3.Connection, folder: Path, backed_up_m
     catalogue = conn.cursor()
     catalogue.row_factory = sqlite3.Row
 
+    updates = []
     for row in catalogue.execute("SELECT * FROM matrices"):
         filename = _validate_matrix_filename(row["file_name"])
-        metadata = {key: row[key] for key in _MATRIX_COLUMNS if row[key] is not None}
-        if not metadata:
-            continue
-
         path = folder / "matrices" / filename
+        if not path.is_file():
+            raise FileNotFoundError(f"Matrix catalogue entry {row['name']!r} references a missing matrix file: {path}")
         if path not in backed_up_matrices:
             raise FileNotFoundError(f"Cannot migrate metadata for a matrix that has not been backed up: {path}")
 
-        missing = _missing_matrix_metadata(path, metadata)
-        if missing:
-            with omx.open_file(path, mode="r+") as matrix:
-                matrix.attrs.update(missing)
+        metadata = {key: row[key] for key in _MATRIX_COLUMNS if row[key] is not None}
+        if metadata and (missing := _missing_matrix_metadata(path, metadata)):
+            updates.append((path, missing))
 
     _drop_legacy_table(conn, "matrices")
+    for path, missing in updates:
+        with omx.open_file(path, mode="r+") as matrix:
+            matrix.attrs.update(missing)
 
 
 def _validate_matrix_filename(filename: str) -> Path:
-    if not isinstance(filename, str) or not filename or any(character in filename for character in "\\:\x00"):
+    if not isinstance(filename, str) or not filename or any(character in filename for character in ":\x00"):
         raise ValueError(f"Invalid matrix filename in the legacy catalogue: {filename!r}")
 
     path = Path(filename)
-    if path.is_absolute() or ".." in path.parts:
-        raise ValueError(f"Matrix filename must be relative to the matrices folder: {filename!r}")
+    if filename != path.name or "\\" in filename or filename == "..":
+        raise ValueError(f"Matrix filename must name a file directly in the matrices folder: {filename!r}")
     if path.suffix.lower() == ".aem":
         raise ValueError(f"Convert the legacy AEM matrix {filename!r} to OMX before upgrading")
 

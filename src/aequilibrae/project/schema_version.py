@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -17,7 +18,7 @@ DATABASE_NAMES = (PROJECT_DATABASE, TRANSIT_DATABASE, RESULTS_DATABASE)
 def check_schema_versions(
     folder: Path, connections: ConnectionClosure, logger: logging.Logger, *, creating: str | None = None
 ) -> None:
-    """Log how to resolve any schema mismatch, or refuse to create a database with a different version.
+    """Log and warn how to resolve a schema mismatch, or refuse to create a database with a different version.
 
     :param creating: Name of the database about to be created, if any.
     :raises RuntimeError: If creating a database would mix schema versions in the scenario.
@@ -49,3 +50,4 @@ def check_schema_versions(
                 f"Cannot create {creating}. All databases in a scenario must use the same schema version. {message}"
             )
         logger.critical(message)
+        warnings.warn(message, UserWarning, stacklevel=2)
