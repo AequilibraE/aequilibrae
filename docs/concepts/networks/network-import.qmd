@@ -159,7 +159,7 @@ from both sources with each simplifier and records per-phase wall time. Re-gener
 `python stress_import.py` followed by `python make_charts.py`.
 
 ::: {.callout-note title="Benchmark environment"}
-Windows 11, 24-core CPU, 205 GB RAM, Python 3.13, osmnx 2.1, geopandas 1.1, pyarrow 24.
+Windows 11, 24-core CPU, 192 GB RAM, Python 3.13, osmnx 2.1, geopandas 1.1, pyarrow 24.
 
 **OpenStreetMap timings were measured against a local Overpass server on the same LAN as the machine running the
 tests** -- effectively a best case for download latency. A public Overpass endpoint is rate-limited and shared, so

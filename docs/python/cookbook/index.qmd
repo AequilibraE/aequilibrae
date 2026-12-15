@@ -1,0 +1,22 @@
+---
+title: "Cookbook"
+description: "Python guides for working with matrices, logging, traffic assignment, and transit skimming in AequilibraE."
+---
+
+::::: {.ae-cards cols="2"}
+::: {.ae-card title="Working with matrices" href="matrices.qmd"}
+Create dense or sparse matrices, select zones, and read and write OMX files.
+:::
+
+::: {.ae-card title="Logging system internals" href="logging.qmd"}
+Trace how messages from Python, Cython, and C++ reach the terminal or QGIS.
+:::
+
+::: {.ae-card title="Traffic assignment procedure" href="assignment-procedure.qmd"}
+Define traffic classes, configure an assignment, and retrieve link flows and skims.
+:::
+
+::: {.ae-card title="Transit skimming" href="transit-skimming.qmd"}
+Calculate travel times, boardings, and transfers between zones, or define a custom skim.
+:::
+:::::

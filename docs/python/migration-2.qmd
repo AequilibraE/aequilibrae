@@ -110,6 +110,18 @@ Before: 1.7.2. After: 2.0.0rc1. Both using Python 3.12.13 and 16 threads.
 
 Times are medians of three measured executions after one untimed warmup, run sequentially on an AMD Ryzen 9 6900HX (8 physical cores, 16 logical CPUs), Windows.
 
+### Iterative proportional fitting
+
+The [IPF update](https://github.com/AequilibraE/aequilibrae/pull/874) landed after 2.0.0rc2.
+Iterative proportional fitting (IPF) now updates row and column factors in a single read-only
+pass over the seed matrix per iteration. It applies the factors once at the end. In the
+[IPF benchmark](../concepts/ipf-benchmark.ipynb), IPF ran about 4 to 7 times faster than in
+1.x for matrices with at least 2,500 zones. This range held both for a single thread and for
+all 24 threads on the test machine.
+
+To get the [balancing factors](examples/distribution_procedures/ipf_core.ipynb) without modifying
+the seed matrix, use `ipf_factors`.
+
 ## API changes
 
 ### Public imports and package structure
@@ -273,7 +285,7 @@ For road assignment, pass the independent `Network` and graph-independent `Traff
 
 Transit graph builders remain distinct from prepared transit graphs. Obtain a builder with `builder = project.transit.create_graph()` and convert it with `builder.to_transit_graph()`. The resulting `aequilibrae.transit.TransitGraph` is used with `TransitClass` and `TransitAssignment`, not the road `Graph` / `TrafficClass` pair. See [route choice and transit assignment migration guide](migration/route-choice-transit.qmd) for changes to transit assignment and route choice.
 
-Network import/export are available through `project.tables.importer.source()`, `.osm()`, `.overture()` and `.gmns()`, and `project.tables.export_to_gmns()`. Replace `project.network.create_from_osm(place_name=...)` with `project.tables.importer.osm(place_name=...)` and `project.network.create_from_gmns(...)` with `project.tables.importer.gmns(...)`. The OSM importer no longer takes `clean`. It also no longer reads the `network.osm` mode and link-type settings or the per-field `osm_source` and `osm_behaviour` settings in `parameters.yml`. Review the new mode filters and imported attributes before rebuilding a network. The top-level `osm` section still configures downloads. Install the optional dependencies for OSM and Overture Maps with `pip install "aequilibrae[create]"`. See [the network import documentation](../technical/network-import.qmd) for source options and [the parameter file documentation](../technical/parameter-file.qmd#parameters_osm) for the download settings. GTFS still uses `project.transit.new_gtfs_builder()`, `load_date()`, optional map matching and `save_to_disk()`. Use `project.transit.export_gtfs()` for GTFS export. For a scenario without a transit database, call `project.scenario.create_transit_database()` before accessing `project.transit`. To reload saved transit graphs, call `project.transit.load(period_ids=[period_id])` and retrieve the builder from `project.transit.graphs[period_id]` rather than importing `TransitGraphBuilder` to call `from_db()`.
+Network import/export are available through `project.tables.importer.source()`, `.osm()`, `.overture()` and `.gmns()`, and `project.tables.export_to_gmns()`. Replace `project.network.create_from_osm(place_name=...)` with `project.tables.importer.osm(place_name=...)` and `project.network.create_from_gmns(...)` with `project.tables.importer.gmns(...)`. The OSM importer no longer takes `clean`. It also no longer reads the `network.osm` mode and link-type settings or the per-field `osm_source` and `osm_behaviour` settings in `parameters.yml`. Review the new mode filters and imported attributes before rebuilding a network. The top-level `osm` section still configures downloads. Install the optional dependencies for OSM and Overture Maps with `pip install "aequilibrae[create]"`. See [the network import documentation](../concepts/network-import.qmd) for source options and [the parameter file documentation](../concepts/parameter-file.qmd#parameters_osm) for the download settings. GTFS still uses `project.transit.new_gtfs_builder()`, `load_date()`, optional map matching and `save_to_disk()`. Use `project.transit.export_gtfs()` for GTFS export. For a scenario without a transit database, call `project.scenario.create_transit_database()` before accessing `project.transit`. To reload saved transit graphs, call `project.transit.load(period_ids=[period_id])` and retrieve the builder from `project.transit.graphs[period_id]` rather than importing `TransitGraphBuilder` to call `from_db()`.
 
 ### Explicit project ownership and parameters
 
@@ -292,7 +304,7 @@ def results_summary(project):
     return project.results.list()
 ```
 
-Existing projects may be using outdated `run/__init__.py` files, check their imports and function signatures and update them if appropriate. See the example projects for the new sample file. See [the run module documentation](../technical/run-module.qmd).
+Existing projects may be using outdated `run/__init__.py` files, check their imports and function signatures and update them if appropriate. See the example projects for the new sample file. See [the run module documentation](../concepts/run-module.qmd).
 
 ### Removed compatibility entry points
 
@@ -328,6 +340,14 @@ The GTFS export code was also overhauled.
 ```python
 transit.export_gtfs("feed.zip", agency_url="https://www.agency.com", agency_timezone="America/Santiago")
 ```
+
+### IPF results and iteration counts
+
+The [IPF update](#iterative-proportional-fitting) after 2.0.0rc2 also changes two results.
+
+- IPF now clears rows whose target total is zero. In 1.x, those rows retained their seed values,
+  so their totals could differ from the targets.
+- `ipf_core` now returns the number of iterations performed. In 1.x, it reported one fewer.
 
 ### Connectivity analysis
 

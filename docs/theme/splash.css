@@ -1,0 +1,82 @@
+/* Landing pages for the standalone docs. The combined site supplies its own theme. */
+.ae-home { padding-top: 0; }
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar { background: var(--graphite); border-bottom: 0; box-shadow: none; }
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .navbar-brand,
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .navbar-title,
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .nav-link,
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .quarto-color-scheme-toggle,
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .quarto-navbar-tools a,
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .aa-DetachedSearchButton,
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .aa-DetachedSearchButtonIcon,
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar #quarto-search.type-overlay .aa-Autocomplete svg.aa-SubmitIcon { color: var(--on-graphite); }
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .quarto-color-scheme-toggle .bi::before { filter: brightness(0) invert(1); }
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .nav-link { opacity: .78; }
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .nav-link:hover,
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .nav-link:focus-visible,
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .nav-link.active,
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .nav-link.show { background: transparent; opacity: 1; color: var(--cobalt-bright); }
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .quarto-color-scheme-toggle:hover,
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .quarto-navbar-tools a:hover,
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .aa-DetachedSearchButton:hover { background: transparent; color: var(--cobalt-bright); }
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .navbar-toggler { border-color: rgba(244, 243, 239, .4); }
+body:has(.ae-home):not(:has(.ae-tabs)) #quarto-header .navbar .navbar-toggler-icon { filter: invert(1) brightness(1.2); }
+
+.ae-home { font-family: var(--font-sans); color: var(--ink); }
+.ae-home h1, .ae-home h2, .ae-home h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -.02em; border: 0; }
+.ae-home p { margin: 0; }
+.ae-wrap { max-width: 1200px; margin: 0 auto; padding-inline: var(--space-6); }
+.ae-eyebrow { font: 400 12px/16px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 12px !important; }
+
+/* Hero */
+.ae-hero { position: relative; overflow: hidden; background: var(--graphite); color: var(--on-graphite); padding: 128px 0 96px; }
+.ae-hero__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: center; }
+.ae-hero__text { position: relative; z-index: 1; }
+.ae-hero .ae-eyebrow { color: var(--graphite-25); }
+.ae-hero h1 { margin: 0 0 24px; color: var(--on-graphite); font-size: clamp(40px, 3.2vw + 20px, 56px); line-height: 1.07; letter-spacing: -.02em; }
+.ae-hero__lede { max-width: 34em; font-size: 18px; line-height: 28px; color: rgba(244, 243, 239, .78); }
+.ae-hero__actions { margin: 32px 0 0; gap: 12px; }
+/* Leaving page (see-it-in-action.qmd): one band down to the footer, with the countdown under the text */
+/* The network fills the right of the band and fades out towards the text and at the band edges */
+.ae-hero__art { position: absolute; top: 0; right: 0; width: 62%; height: 100%; object-fit: cover; pointer-events: none;
+  mask-image: linear-gradient(to right, transparent 8%, #000 62%), linear-gradient(to bottom, transparent 48px, #000 176px), linear-gradient(to top, transparent, #000 96px); mask-composite: intersect; }
+.ae-home .ae-hero .ae-btn--primary { background: var(--on-graphite); color: var(--graphite); }
+.ae-home .ae-hero .ae-btn--primary:hover { background: var(--graphite-25); }
+.ae-btn--outline { background: transparent; color: var(--on-graphite); border-color: rgba(244, 243, 239, .4); }
+.ae-btn--outline:hover { background: rgba(244, 243, 239, .08); border-color: var(--on-graphite); color: var(--on-graphite); }
+.ae-install { position: relative; font-family: var(--font-mono); font-weight: 400; }
+.ae-install__done { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; font-family: var(--font-sans); font-weight: 600; }
+.ae-install.is-copied > * { opacity: 0; }
+.ae-install.is-copied > .ae-install__done { opacity: 1; }
+
+/* Sections */
+.ae-section { padding-top: 88px; }
+.ae-section--modules { padding-block: 80px 96px; }
+.ae-home h2 { margin: 0 0 32px; font-size: 32px; line-height: 38px; color: var(--ink); }
+
+.ae-more { font-weight: 600; color: var(--cobalt-ink); }
+
+/* Section splash pages */
+.ae-hero__note { margin-top: 20px !important; font-size: 14px; line-height: 22px; color: var(--graphite-25); }
+.ae-hero__note a { color: var(--on-graphite); }
+@media (min-width: 901px) { .ae-hero__grid:has(.ae-hero__code) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; } }
+.ae-hero__code { position: relative; z-index: 1; min-width: 0; }
+.ae-hero__code .code-with-filename, .ae-hero__code > div.sourceCode { margin: 0; border-radius: var(--radius-md); box-shadow: var(--shadow-3); overflow: hidden; }
+.ae-hero__code pre { font-size: 13px; line-height: 20px; }
+.ae-section--last { padding-bottom: 96px; }
+.ae-section--modules + .ae-section--last { padding-top: 0; }
+.ae-section > .ae-wrap > p:not(.ae-eyebrow) { max-width: 40em; color: var(--ink-muted); font-size: 17px; line-height: 28px; }
+.ae-steps ol { counter-reset: step; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); margin: 0 0 32px; padding: 0; }
+.ae-steps li { counter-increment: step; margin: 0; padding: var(--space-6); background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); font-size: 17px; line-height: 26px; }
+.ae-steps li::before { content: counter(step); display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 16px; border-radius: 50%; background: var(--cobalt-soft); color: var(--cobalt-ink); font: 600 16px/1 var(--font-mono); }
+
+@media (max-width: 900px) {
+  .ae-steps ol { grid-template-columns: 1fr; }
+  .ae-hero { padding: 112px 0 64px; }
+  .ae-hero__grid { grid-template-columns: 1fr; gap: 32px; }
+  .ae-hero__art { position: static; width: 100vw; height: auto; max-width: none; margin: 0 calc(50% - 50vw) -64px; mask-image: linear-gradient(to bottom, transparent, #000 45%); }
+}
+@media (max-width: 480px) {
+  .ae-wrap { padding-inline: var(--space-4); }
+  .ae-home h2 { font-size: 28px; line-height: 34px; }
+  .ae-section { padding-top: 64px; }
+}

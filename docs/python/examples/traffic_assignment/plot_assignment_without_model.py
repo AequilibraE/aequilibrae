@@ -12,7 +12,7 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Traffic assignment](../../../technical/traffic-assignment.qmd)
+# * [Traffic assignment](../../../concepts/traffic-assignment.qmd)
 # :::
 
 # %% [markdown]
@@ -110,7 +110,7 @@ geom = geom.astype({"node_id": "int64", "lon": "float64", "lat": "float64"}).set
 
 # %% [markdown]
 # Create the network snapshot from the link table.
-# See [Graphs](../../../technical/graphs.qmd) for more information about graphs.
+# See [Graphs](../../../concepts/graphs.qmd) for more information about graphs.
 
 # %%
 network = Network(network.assign(modes="c"), centroids=index, lonlat=geom)

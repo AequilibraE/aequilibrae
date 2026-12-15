@@ -89,9 +89,12 @@ In the following pages, we present the structure of each component of an Aequili
   [public transport database](data-model/transit.qmd)
 - [Parameter file](parameter-file.qmd)
 - [Project components](project-components.qmd)
-- [Matrices](matrices.qmd)
 - [Database upgrades](database-upgrades.qmd)
-- [Logging](logging.qmd)
+
+::: {.ae-related title="Python cookbook"}
+- [Working with matrices](../python/cookbook/matrices.qmd)
+- [Logging system internals](../python/cookbook/logging.qmd)
+:::
 
 ::: {.ae-related title="Examples"}
 - [Avoiding the automatic download of SpatiaLite binaries on Windows](../python/examples/aequilibrae_project/avoiding_spatialite_download.ipynb)

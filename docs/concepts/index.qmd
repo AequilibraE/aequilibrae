@@ -1,0 +1,162 @@
+---
+pagetitle: "Concepts"
+description: "How AequilibraE stores model data, estimates travel demand, and assigns trips to road and transit networks."
+page-layout: custom
+sidebar: false
+---
+
+::: {.ae-home}
+
+<section class="ae-hero py-5" aria-labelledby="hero-title">
+<div class="ae-wrap ae-hero__grid">
+<div class="ae-hero__text">
+<h1 id="hero-title">Concepts</h1>
+<p class="ae-hero__lede">These guides cover how AequilibraE stores model data, modelling assumptions, and software capabilities.</p>
+</div>
+<img class="ae-hero__art" src="images/congestion-map.svg" width="640" height="360" alt="">
+</div>
+</section>
+
+<section class="ae-section ae-section--modules pt-5" aria-labelledby="methods-title">
+<div class="ae-wrap">
+<h2 id="methods-title">Browse by topic</h2>
+
+::::: {.ae-cards}
+::: {.ae-card icon="zone" title="Projects and data" href="project-structure.qmd"}
+Find where a project stores its network, demand matrices, and results.
+
+- [Project structure](project-structure.qmd)
+- [Project database](project-database.qmd)
+- [Project components](project-components.qmd)
+:::
+
+::: {.ae-card icon="network" title="Networks and paths" href="networks.qmd"}
+Build a graph from links and nodes to find routes and calculate travel costs.
+
+- [Network manipulation](networks.qmd)
+- [Graphs](graphs.qmd)
+- [Path computation](path-computation.qmd)
+:::
+
+::: {.ae-card icon="matrix" title="Trip distribution" href="distribution.qmd"}
+Estimate how many trips people make between each pair of zones.
+
+- [Trip distribution methods](distribution.qmd)
+- [Gravity models and matrix adjustment](distribution-classes.qmd)
+:::
+
+::: {.ae-card icon="assignment" title="Traffic assignment" href="traffic-assignment.qmd"}
+Estimate how much traffic each road link carries and how congestion changes travel time.
+
+- [Static traffic assignment](traffic-assignment.qmd)
+- [Assignment algorithms](assignment-algorithms.qmd)
+- [Volume-delay functions](volume-delay-functions.qmd)
+:::
+
+::: {.ae-card icon="route" title="Route choice" href="route-choice.qmd"}
+Identify plausible routes and estimate how likely travelers are to choose each one.
+
+- [Route choice overview](route-choice.qmd)
+- [Choice set generation](choice-set-generation.qmd)
+- [Path-size logit](path-size-logit.qmd)
+:::
+
+::: {.ae-card icon="bus" title="Public transport" href="public-transport.qmd"}
+Import scheduled services, assign passengers to routes, and calculate travel costs between zones.
+
+- [Public transport overview](public-transport.qmd)
+- [Transit assignment graph](transit-graph.qmd)
+- [Hyperpath routing](hyperpath-routing.qmd)
+:::
+:::::
+
+[Define how a model runs](run-module.qmd){.ae-more} · [SimWrapper, zoning, and network examples](other-applications.qmd){.ae-more}
+
+</div>
+</section>
+
+```{=html}
+<style>
+/* Keep individual topic links clickable above the card-wide title link. */
+[aria-labelledby="methods-title"] .ae-card__body a {
+  position: relative;
+  z-index: 1;
+}
+</style>
+```
+
+<section class="py-5 border-top border-bottom" style="background: var(--surface-sunken);" aria-labelledby="validation-title">
+<div class="ae-wrap">
+<h2 id="validation-title">Validation &amp; Correctness</h2>
+
+<div class="d-flex flex-column flex-md-row gap-4 gap-lg-5 align-items-md-center">
+<div style="flex: 2; min-width: 0;">
+<h3 class="mt-0 mb-3">How closely do modeled traffic volumes match the reference flows?</h3>
+<p class="mb-3">We tested AequilibraE 1.7.0 on five public networks. For each link, we compared its traffic volume with the published reference flow and the flow from Quetzal, an independent solver.</p>
+<p class="mb-3">Each dot represents one link. A dot on the diagonal means the two flows match. On both networks shown here, most dots sit near that line.</p>
+
+[See the validation results for all five networks](assignment-validation.qmd){.ae-more}
+
+</div>
+<div style="flex: 3; min-width: 0;">
+
+:::: {.panel-tabset}
+
+#### Chicago Regional
+
+<figure class="m-0">
+<img class="img-fluid rounded border w-100" src="images/assig_validation/ChicagoRegional_flow_dashboard_bfw.png" width="1655" height="1136" loading="lazy" decoding="async" alt="Chicago Regional link flows cluster near the diagonal, with more scatter at lower flows.">
+<figcaption class="mt-2">Chicago Regional link flows after 1,000 biconjugate Frank–Wolfe iterations. <a href="images/assig_validation/ChicagoRegional_flow_dashboard_bfw.png" aria-label="View the Chicago Regional link flow charts at full size">View full size</a></figcaption>
+</figure>
+
+#### Anaheim
+
+<figure class="m-0">
+<img class="img-fluid rounded border w-100" src="images/assig_validation/Anaheim_flow_dashboard_bfw.png" width="1655" height="1136" loading="lazy" decoding="async" alt="Anaheim link flows lie very close to the diagonal in all three comparisons.">
+<figcaption class="mt-2">Anaheim link flows after 1,000 biconjugate Frank–Wolfe iterations. <a href="images/assig_validation/Anaheim_flow_dashboard_bfw.png" aria-label="View the Anaheim link flow charts at full size">View full size</a></figcaption>
+</figure>
+
+::::
+
+</div>
+</div>
+</div>
+</section>
+
+<section class="py-5" aria-labelledby="benchmark-title">
+<div class="ae-wrap">
+<h2 id="benchmark-title">Performance Benchmarking</h2>
+
+<div class="d-flex flex-column flex-md-row gap-4 gap-lg-5 align-items-md-center">
+<div style="flex: 2; min-width: 0;">
+<h3 class="mt-0 mb-3">How fast is assignment?</h3>
+<p class="mb-3">For the Chicago Regional model, on a modern laptop, AequilibraE 1.7.0 took about 7 minutes 22 seconds to run 1,000 iterations across 39,018 links.</p>
+<p class="mb-3">Relative gap measures how close an assignment is to equilibrium. In this run, the biconjugate Frank–Wolfe algorithm brought the gap below 0.0001 in fewer than 200 iterations.</p>
+
+[See the benchmark and hardware details](assignment-validation.qmd#computational-performance){.ae-more}
+
+</div>
+<div class="order-md-first" style="flex: 3; min-width: 0;">
+
+<figure class="m-0">
+<img class="img-fluid rounded border w-100" src="images/assig_validation/ChicagoRegional_aeq_method_convergence_time.png" width="1186" height="886" loading="lazy" decoding="async" alt="Relative gap over time for four assignment algorithms on the Chicago Regional network.">
+<figcaption class="mt-2">The curves show how quickly the relative gap falls for each of the four algorithms. <a href="images/assig_validation/ChicagoRegional_aeq_method_convergence_time.png" aria-label="View the Chicago Regional convergence chart at full size">View full size</a></figcaption>
+</figure>
+
+</div>
+</div>
+</div>
+</section>
+
+<section class="ae-section--last pt-5 border-top" style="background: var(--surface-sunken);" aria-labelledby="references-title">
+<div class="ae-wrap">
+<h2 id="references-title">Referenced and Auditable</h2>
+
+<p style="max-width: 68ch;">The guides cite the research behind each method. You can compare the published algorithm with the source code to check how AequilibraE handles your model.</p>
+
+[Read the theory behind traffic assignment](assignment-algorithms.qmd){.ae-more} · [Read the source code on GitHub](https://github.com/AequilibraE/aequilibrae){.ae-more}
+
+</div>
+</section>
+
+:::

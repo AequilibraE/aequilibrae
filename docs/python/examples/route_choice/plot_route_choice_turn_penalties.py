@@ -11,8 +11,8 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Route choice](../../../technical/route-choice.qmd)
-# * [Turn restrictions](../../../technical/turn-restrictions.qmd)
+# * [Route choice](../../../concepts/route-choice.qmd)
+# * [Turn restrictions](../../../concepts/turn-restrictions.qmd)
 # :::
 
 # %% [markdown]

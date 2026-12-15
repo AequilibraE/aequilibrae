@@ -1,10 +1,11 @@
 ---
 title: "Transit skimming"
 description: "Skimming transit assignment results with predefined and custom graph fields."
+aliases: [/concepts/transit-skimming.html]
 ---
 
 Transit skimming in AequilibraE is incredibly flexible, but more sophisticated use requires a good
-understanding of the structure of the [transit graph](transit-graph.qmd), so we recommend reading that section first.
+understanding of the structure of the [transit graph](../../concepts/transit-graph.qmd), so we recommend reading that section first.
 
 For typical use cases, the method `set_skimming_fields` accepts a set of predefined fields which are
 defined based on the auto-generated link types. These include:

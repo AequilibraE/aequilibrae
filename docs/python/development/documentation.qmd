@@ -9,12 +9,11 @@ In the following sections, we briefly present how the documentation is organised
 
 The documentation sits in the `docs/` folder of the repository, in two parts:
 
-* `docs/technical/`: the methods and the data model, shared by the Python package and the QGIS plugin;
-* `docs/python/`: installation, migration guides, examples, API reference and development.
+* `docs/concepts/`: the methods and the data model, shared by the Python package and the QGIS plugin;
+* `docs/python/`: installation, examples, cookbook, API reference, migration guides and development.
 
-`docs/_quarto.yml` renders both parts on their own, as a check. The
-[AequilibraE/website](https://github.com/AequilibraE/website) repository copies both folders into
-aequilibrae.com, together with the QGIS plugin documentation, and renders them as one site.
+The folders under `docs/concepts/` follow the sidebar groups. The build stages each page at its published path.
+The [AequilibraE/website](https://github.com/AequilibraE/website) repository builds the Concepts, Python, and QGIS pages as one site.
 
 ## Writing pages
 
@@ -24,8 +23,11 @@ front matter. The title is the h1 of the page, so the headings in the body start
 Pages link to each other with relative paths to the `.qmd` file, adding `#section-id` to reach a section:
 
 ```markdown
-See the [traffic assignment procedure](../technical/assignment-procedure.qmd).
+See the [traffic assignment procedure](../cookbook/assignment-procedure.qmd).
 ```
+
+Use the published path for Concepts links. For example, link to `concepts/graphs.qmd` from the project root.
+The source file is in `concepts/path-computation/graphs.qmd`.
 
 Links to the API reference use interlinks, with the public import path of the object:
 
@@ -33,7 +35,7 @@ Links to the API reference use interlinks, with the public import path of the ob
 [](`~aequilibrae.traffic.TrafficAssignment`)
 ```
 
-Everything a page uses, such as images, must live inside `docs/technical/` or `docs/python/` (or be generated into
+Everything a page uses, such as images, must live inside `docs/concepts/` or `docs/python/` (or be generated into
 them), as these are the only two folders the website copies.
 
 ## Docstrings
@@ -75,11 +77,12 @@ python docs/scripts/data_model.py
 
 ## Previewing the documentation
 
-Run the generators above and then preview the documentation:
+Run the generators above. Then stage and preview the documentation:
 
 ```bash
-quarto preview docs
+python docs/scripts/stage_concepts.py
+quarto preview docs/_preview
 ```
 
-The CI renders `docs/` on every pull request, and the website builds a preview of each pull request at
-`/dev/aequilibrae-<PR>/`.
+After you edit the source, stop the preview. Run the staging script and start the preview again.
+The CI renders the staged project. The website builds a preview of each pull request at `/dev/aequilibrae-<PR>/`.

@@ -1,6 +1,7 @@
 ---
 title: "Logging system internals"
 description: "How AequilibraE logs from Python, Cython and C++ code."
+aliases: [/concepts/logging.html]
 ---
 
 AequilibraE implements a custom logging infrastructure designed to handle three specific constraints:
@@ -15,7 +16,7 @@ AequilibraE implements a custom logging infrastructure designed to handle three 
     Routing logs correctly when running inside the QGIS Python environment.
 
 For an example of the logging to the terminal see
-[Logging to terminal](../python/examples/aequilibrae_project/logging_to_terminal.ipynb).
+[Logging to terminal](../examples/aequilibrae_project/logging_to_terminal.ipynb).
 
 ## Python logging
 

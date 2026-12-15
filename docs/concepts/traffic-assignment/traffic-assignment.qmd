@@ -13,8 +13,8 @@ those used to programming, the mechanics of traffic assignment in AequilibraE mi
 part of our audience, so this section of the documentation covers the mechanics
 behind some of these procedures, along with a brief look at their motivation.
 
-In practice, the [assignment procedure](assignment-procedure.qmd) page shows how to set up and run an
-assignment with [](`~aequilibrae.traffic.TrafficAssignment`), and the other pages in this section cover the
+The Python cookbook shows how to [set up and run an assignment](../python/cookbook/assignment-procedure.qmd)
+with [](`~aequilibrae.traffic.TrafficAssignment`). The other pages in this section cover the
 [algorithms](assignment-algorithms.qmd), the [volume-delay functions](volume-delay-functions.qmd) and the
 [validation](assignment-validation.qmd) of the results.
 

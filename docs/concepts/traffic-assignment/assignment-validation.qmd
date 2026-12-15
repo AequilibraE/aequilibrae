@@ -31,7 +31,7 @@ issues with the reference results and welcome further investigations.
 - Nodes: 12,982
 - Zones: 1,790
 
-### biconjugate Frank-Wolfe
+### Biconjugate Frank-Wolfe
 
 ![](images/assig_validation/ChicagoRegional_flow_dashboard_bfw.png){width=590px fig-align="center" fig-alt="Chicago Biconjugate Frank-Wolfe 1000 iterations"}
 
@@ -59,7 +59,7 @@ issues with the reference results and welcome further investigations.
 - Nodes: 1,020
 - Zones: 110
 
-### biconjugate Frank-Wolfe
+### Biconjugate Frank-Wolfe
 
 ![](images/assig_validation/Barcelona_flow_dashboard_bfw.png){width=590px fig-align="center" fig-alt="Barcelona Biconjugate Frank-Wolfe 1000 iterations"}
 
@@ -87,7 +87,7 @@ issues with the reference results and welcome further investigations.
 - Nodes: 1,052
 - Zones: 147
 
-### biconjugate Frank-Wolfe
+### Biconjugate Frank-Wolfe
 
 ![](images/assig_validation/Winnipeg_flow_dashboard_bfw.png){width=590px fig-align="center" fig-alt="Winnipeg Biconjugate Frank-Wolfe 1000 iterations"}
 
@@ -115,7 +115,7 @@ issues with the reference results and welcome further investigations.
 - Nodes: 416
 - Zones: 38
 
-### biconjugate Frank-Wolfe
+### Biconjugate Frank-Wolfe
 
 ![](images/assig_validation/Anaheim_flow_dashboard_bfw.png){width=590px fig-align="center" fig-alt="Anaheim Biconjugate Frank-Wolfe 1000 iterations"}
 
@@ -143,7 +143,7 @@ issues with the reference results and welcome further investigations.
 - Nodes: 24
 - Zones: 24
 
-### biconjugate Frank-Wolfe
+### Biconjugate Frank-Wolfe
 
 ![](images/assig_validation/SiouxFalls_flow_dashboard_bfw.png){width=590px fig-align="center" fig-alt="Sioux Falls Biconjugate Frank-Wolfe 1000 iterations"}
 
@@ -204,8 +204,7 @@ applications.
 
 ## Computational performance
 
-All tests were run on a desktop equipped with an Ryzen 9 6900HX (**14 cores used only**)
-running Windows 11 Pro.
+All tests were run on a modern Laptop, using 14 threads, running Windows 11 Pro.
 
 On this machine, AequilibraE performed 1,000 iterations of
 biconjugate Frank-Wolfe assignment on the Chicago Network in around 442 seconds,
@@ -213,11 +212,6 @@ or around 0.4422s per iteration (other algorithms are as low as 0.42 seconds per
 
 This performance is on par with that of commercial software.
 
-::: {.callout-note}
-The biggest opportunity for performance in AequilibraE right now it to apply
-network contraction hierarchies to the building of the graph, but that is
-still a long-term goal
-:::
 
 ## Want to run your own convergence study?
 
@@ -228,6 +222,9 @@ into your machine.
 
 In the first part of the code, we'll parse TNTP instances to a format AequilibraE can
 understand, and then we'll perform the assignment.
+
+<details>
+<summary>Show the convergence study script</summary>
 
 ```python
 from pathlib import Path
@@ -1091,3 +1088,5 @@ def plot_results() -> None:
                 / f"{model_stub}_aeq_method_convergence_time.png",
             )
 ```
+
+</details>

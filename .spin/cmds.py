@@ -31,12 +31,10 @@ def doctest(*, parent_callback, pytest_args, **kwargs):
         "src/aequilibrae/log.py",
         "src/aequilibrae/parameters.py",
         "src/aequilibrae/transit",
-        "docs/technical/project-components.qmd",
-        "docs/technical/matrices.qmd",
-        "docs/technical/graphs.qmd",
-        "docs/technical/turn-restrictions.qmd",
-        "docs/technical/assignment-procedure.qmd",
-        "docs/technical/transit-skimming.qmd",
+        "docs/concepts/project/project-components.qmd",
+        "docs/concepts/path-computation/graphs.qmd",
+        "docs/concepts/networks/turn-restrictions.qmd",
+        "docs/python/cookbook",
     )
 
     parent_callback(pytest_args=args + tuple(pytest_args), tests=None, **kwargs)

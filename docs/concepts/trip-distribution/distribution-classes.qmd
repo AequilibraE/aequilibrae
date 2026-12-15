@@ -47,13 +47,16 @@ documentation.
 
 ## `Ipf`
 
-IPF is an acronym for Iterative Proportional Fitting, also known as Fratar or Furness. The IPF
-procedure is used to "distribute" future trips based on a growth factor. The procedure can be
-run with or without an AequilibraE model, with the latter using one of AequilibraE matrices
-or NumPy arrays as data input.
+Iterative proportional fitting (IPF), also known as Fratar or Furness, adjusts a seed matrix to
+match target row and column totals. You can use `Ipf` with or without an AequilibraE project.
 
-In the following section, we present the [validation of the results](ipf-benchmark.ipynb) produced with AequilibraE's
-IPF.
+`Ipf` calls `ipf_core` to balance a NumPy array in place. With the [IPF update](https://github.com/AequilibraE/aequilibrae/pull/874)
+added after 2.0.0rc2, each iteration
+updates one factor per row and one per column. The algorithm applies the factors to the matrix
+once, after the last iteration. To get the factors without modifying the seed, use `ipf_factors`.
+
+The [IPF benchmark](ipf-benchmark.ipynb) compares runtimes across implementations, matrix sizes
+and thread counts.
 
 ::: {.ae-related title="See also"}
 - [](`~aequilibrae.distribution.Ipf`): class documentation

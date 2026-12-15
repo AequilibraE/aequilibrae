@@ -13,7 +13,7 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Exporting to GMNS](../../../technical/network-import.qmd)
+# * [Exporting to GMNS](../../../concepts/network-import.qmd)
 # :::
 
 # %% [markdown]

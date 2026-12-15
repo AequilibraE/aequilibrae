@@ -21,7 +21,7 @@ local function card(div)
   end
   table.insert(blocks, pandoc.Div(div.content, pandoc.Attr("", { "ae-card__body" })))
   if a.href then
-    table.insert(blocks, part("ae-card__more", pandoc.Str("Read more \u{2192}")))
+
     div.classes:insert("ae-card--link")
   end
   div.attributes = {}

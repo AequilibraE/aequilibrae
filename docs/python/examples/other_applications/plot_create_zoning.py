@@ -20,7 +20,7 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Accessing project zones](../../../technical/project-components.qmd)
+# * [Accessing project zones](../../../concepts/project-components.qmd)
 # :::
 
 # %% [markdown]

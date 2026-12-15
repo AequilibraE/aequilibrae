@@ -1,6 +1,7 @@
 ---
 title: "Working with matrices"
 description: "In-memory matrices, OMX files and sparse matrices in AequilibraE."
+aliases: [/concepts/matrices.html]
 ---
 
 AequilibraE provides three objects for working with named matrices:
@@ -16,7 +17,7 @@ the zone IDs in row and column order. Use the `from_file()`, `from_dict()` and `
 appropriate object from your source data, or the `AequilibraeMatrix` constructor directly.
 
 These objects replace the previous `AequilibraeMatrix` which mixed both roles. For a migration guide, see
-[Migration guide: matrices](../python/migration/matrices.qmd).
+[Migration guide: matrices](../migration/matrices.qmd).
 
 `AequilibraeMatrix`, `AequilibraeSparseMatrix` and `MatrixStore` implement the `MutableMapping` protocol and behave very
 similarly to a dictionary. You can use mapping operations including `.keys()`, `.values()`, `.items()` and `.update()`.

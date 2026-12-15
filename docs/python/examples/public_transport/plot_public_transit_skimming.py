@@ -14,7 +14,7 @@
 # ::: {.ae-related title="References"}
 # WE HIGHLY RECOMMEND YOU READ THE DOCUMENTATION ON SKIMMING BEFORE PROCEEDING
 #
-# * [Public transport](../../../technical/public-transport.qmd)
+# * [Public transport](../../../concepts/public-transport.qmd)
 # :::
 
 # %% [markdown]

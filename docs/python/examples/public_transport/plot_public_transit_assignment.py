@@ -13,7 +13,7 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Public transport](../../../technical/public-transport.qmd)
+# * [Public transport](../../../concepts/public-transport.qmd)
 # :::
 
 # %% [markdown]

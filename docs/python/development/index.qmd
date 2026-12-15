@@ -186,13 +186,9 @@ As AequilibraE is performance-critical software, changes to its compute-heavy co
 
 ### Documentation
 
-All the AequilibraE documentation is written in [Quarto](https://quarto.org/) Markdown, and the API reference is
-generated from the docstrings with [quartodoc](https://machow.github.io/quartodoc/). To preview it locally, install the
-development group (`python -m pip install --group dev -e ".[create]"`), run the generators and then
-`quarto preview docs`.
-
-More information on writing and contributing to AequilibraE's documentation is available
-[in this page](documentation.qmd).
+AequilibraE uses [Quarto](https://quarto.org/) Markdown. [Quartodoc](https://machow.github.io/quartodoc/)
+builds the API reference from docstrings. To preview the docs locally, follow the
+[documentation build instructions](documentation.qmd#previewing-the-documentation).
 
 ### Working with progress bars
 

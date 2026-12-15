@@ -1,20 +1,266 @@
 ---
-title: Python
-description: How to install and use the AequilibraE Python package.
+pagetitle: "AequilibraE for Python"
+description: "Use AequilibraE to build transport networks, distribute trips, and assign traffic or transit demand in Python."
+page-layout: custom
+sidebar: false
 ---
 
-How to install and use the AequilibraE Python package: working with projects and networks, computing paths, assigning
-traffic and demand, and extending a model with your own code.
+::: {.ae-home}
 
-The methods behind each module, and the structure of an AequilibraE project, are described in the
-[technical documentation](../technical/index.qmd). This section holds what you need to put them to work:
+<section class="ae-hero py-5" aria-labelledby="hero-title">
+<div class="ae-wrap">
+<div class="ae-hero__text">
+<h1 id="hero-title">AequilibraE for Python</h1>
+<p class="ae-hero__lede">Use AequilibraE in Python to model road traffic and public transport. Start with a saved project or pass your own network and demand data to the library.</p>
 
-- [Installation](installation.qmd)
-- [Migrating to AequilibraE 2.0](migration-2.qmd), with the guides for the
-  [matrix](migration/matrices.qmd), [table](migration/tables.qmd),
-  [traffic assignment](migration/traffic-assignment.qmd) and
-  [route choice and transit](migration/route-choice-transit.qmd) APIs
-- [Examples gallery](examples/index.qmd)
-- [API reference](api/index.qmd)
-- [Development](development/index.qmd), including the [documentation](development/documentation.qmd) guide
-- [Support](support.qmd) and the [history](history.qmd) of AequilibraE
+::: {.ae-row .ae-hero__actions}
+<button class="ae-btn ae-btn--accent ae-install" type="button" data-copy="pip install aequilibrae" title="Copy to clipboard"><span class="ae-install__cmd">pip install aequilibrae</span><span class="ae-install__done" aria-hidden="true">Copied</span><svg class="ae-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg></button>
+[Installation guide](installation.qmd){.ae-btn .ae-btn--primary}
+[API reference](api/index.qmd){.ae-btn .ae-btn--outline}
+<span class="visually-hidden" role="status"></span>
+:::
+
+</div>
+</div>
+</section>
+
+<section class="ae-section ae-section--modules pt-5" aria-labelledby="docs-title">
+<div class="ae-wrap">
+<h2 id="docs-title">Python documentation</h2>
+
+::::: {.ae-cards cols="4"}
+::: {.ae-card title="Installation" href="installation.qmd"}
+Install the package and open the Sioux Falls example project.
+:::
+
+::: {.ae-card title="Examples" href="examples/index.qmd"}
+Run notebooks that build networks, find routes, and assign traffic or transit demand.
+:::
+
+::: {.ae-card title="Cookbook" href="cookbook/index.qmd"}
+Work with matrices and logs, run a traffic assignment, or calculate transit skims.
+:::
+
+::: {.ae-card title="API reference" href="api/index.qmd"}
+Look up classes, functions, and their arguments.
+:::
+
+:::::
+
+::::: {.ae-cards}
+::: {.ae-card title="Migrating to 2.0" href="migration-2.qmd"}
+Prepare a 1.x project for the upgrade and adapt your scripts to the 2.0 API.
+:::
+
+::: {.ae-card title="Development" href="development/index.qmd"}
+Build from source, run the tests, or contribute to the documentation.
+:::
+
+::: {.ae-card title="Support and sponsors" href="support.qmd"}
+Ask a modeling question, get paid support, or sponsor development.
+:::
+
+:::::
+
+</div>
+</section>
+
+<section class="py-5 border-top border-bottom" style="background: var(--surface-sunken);" aria-labelledby="python-workflow-title">
+<div class="ae-wrap">
+<h2 id="python-workflow-title">From a model or as a library</h2>
+<p>To try either example, <a href="installation.qmd#installation">install AequilibraE</a>. Both examples use the 2.0 API.</p>
+<div class="d-flex flex-column gap-5">
+
+<div class="d-flex flex-column flex-md-row gap-4 gap-lg-5 align-items-md-center">
+<div style="flex: 2; min-width: 0;">
+<h3 class="mt-0 mb-3">Start with a project</h3>
+<p class="mb-3">An AequilibraE project keeps the network, demand matrices, and results together. The Sioux Falls example estimates traffic on each road link and saves the flows in the project as <code>base_case</code>.</p>
+<p class="mb-3">With an AequilibraE project, setting up an assignment, saving, and viewing results is simple.</p>
+
+[Run the full forecasting example](examples/traffic_assignment/forecasting.ipynb){.ae-more}
+
+</div>
+<div style="flex: 3; min-width: 0;">
+
+<div id="python-assignment-gallery" class="ae-carousel carousel rounded border overflow-hidden" role="region" aria-roledescription="carousel" aria-label="Sioux Falls traffic assignment">
+<div class="carousel-inner" aria-live="polite">
+<div class="carousel-item active" role="group" aria-roledescription="slide" aria-label="1 of 3: Set up">
+<div class="px-3 pt-3"><strong>Set up</strong>
+
+```python
+from aequilibrae.examples import create_example
+from aequilibrae.traffic import TrafficClass
+
+project = create_example("sioux_falls", from_model="sioux_falls")
+network = project.road.build_network()
+demand = project.matrices.get_matrix("demand.omx", subset=["matrix"])
+
+tc_car = TrafficClass(
+    name="car",
+    mode="c",
+    cost="free_flow_time",
+    demand=demand,
+  )
+```
+
+</div>
+</div>
+<div class="carousel-item" role="group" aria-roledescription="slide" aria-label="2 of 3: Run">
+<div class="px-3 pt-3"><strong>Run</strong>
+
+```python
+from aequilibrae.traffic import TrafficAssignment
+from aequilibrae.traffic.vdf import bpr
+
+assignment = TrafficAssignment(network=network, classes=[tc_car])
+link_loads = assignment.execute()
+```
+
+</div>
+</div>
+<div class="carousel-item" role="group" aria-roledescription="slide" aria-label="3 of 3: Inspect and save">
+<div class="px-3 pt-3"><strong>Inspect and save</strong>
+
+```python
+flows = assignment.results()
+convergence = assignment.report()
+configuration = assignment.info()
+
+print(convergence[["iteration", "rgap"]].tail(1))
+assignment.save_results("base_case")
+```
+
+</div>
+</div>
+</div>
+<div class="d-flex align-items-center justify-content-between border-top px-2 py-2">
+<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-target="#python-assignment-gallery" data-bs-slide="prev" aria-label="Previous slide">&#8592;</button>
+<div class="carousel-indicators">
+<button type="button" data-bs-target="#python-assignment-gallery" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Show Set up" title="Set up">1</button>
+<button type="button" data-bs-target="#python-assignment-gallery" data-bs-slide-to="1" aria-label="Show Run" title="Run">2</button>
+<button type="button" data-bs-target="#python-assignment-gallery" data-bs-slide-to="2" aria-label="Show Inspect and save" title="Inspect and save">3</button>
+</div>
+<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-target="#python-assignment-gallery" data-bs-slide="next" aria-label="Next slide">&#8594;</button>
+</div>
+</div>
+
+</div>
+</div>
+
+<div class="d-flex flex-column flex-md-row gap-4 gap-lg-5 align-items-md-center">
+<div style="flex: 2; min-width: 0;">
+<h3 class="mt-0 mb-3">Start with your own data</h3>
+<p class="mb-3">Pass your pandas table of network links and centroids to a Network. This example builds a graph for car routes using free-flow travel time from an in-memory DataFrame.</p>
+<p class="mb-3">The notebook adds a demand matrix and runs the assignment. It returns the link flows and convergence history as pandas DataFrames.</p>
+
+[Run an assignment without a project](examples/traffic_assignment/assignment_without_model.ipynb){.ae-more} · [Network API](api/Network.qmd){.ae-more}
+
+</div>
+<div class="python-network-example" style="flex: 3; min-width: 0;">
+
+```python
+from aequilibrae.routing import Network
+
+network = Network(links, centroids=zone_node_ids)
+car_graph = network.build_graph(mode="c", cost="free_flow_time")
+```
+
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="ae-section--last pt-5" aria-labelledby="more-title">
+<div class="ae-wrap">
+<h2 id="more-title">Methods and source code</h2>
+
+::::: {.ae-cards}
+::: {.ae-card title="Concepts" href="../concepts/index.qmd"}
+See how AequilibraE stores model data and how its algorithms work.
+:::
+
+::: {.ae-card title="Source code" href="https://github.com/AequilibraE/aequilibrae"}
+Read the Python and Cython code on GitHub.
+:::
+
+::: {.ae-card title="AequilibraE for QGIS" href="https://www.aequilibrae.com/latest/qgis/index.html"}
+Open your project in QGIS to edit the network and map the results.
+:::
+
+:::::
+
+</div>
+</section>
+
+:::
+
+```{=html}
+<style>
+.python-network-example div.sourceCode {
+  background: var(--surface-raised);
+  border: 1px solid var(--line-strong);
+}
+.ae-carousel {
+  background: var(--surface-raised);
+}
+.ae-carousel .carousel-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Reserve space for the tallest slide, including wrapped captions or code. */
+.ae-carousel .carousel-item {
+  display: block;
+  grid-area: 1 / 1;
+  float: none;
+  margin: 0;
+  visibility: hidden;
+}
+.ae-carousel .carousel-item.active {
+  visibility: visible;
+}
+.ae-carousel .carousel-indicators {
+  position: static;
+  margin: 0;
+  gap: .25rem;
+}
+.ae-carousel .carousel-indicators button {
+  box-sizing: border-box;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-muted);
+  text-indent: 0;
+  opacity: 1;
+}
+.ae-carousel .carousel-indicators button.active,
+.ae-carousel .carousel-indicators button:hover {
+  border-color: currentColor;
+  color: var(--ink);
+}
+</style>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll(".ae-carousel").forEach((element) => {
+    bootstrap.Carousel.getOrCreateInstance(element, {interval: false});
+  });
+});
+</script>
+<script>
+document.querySelectorAll("[data-copy]").forEach((button) => {
+  const status = document.querySelector(".ae-hero__actions [role=status]");
+  button.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(button.dataset.copy);
+    button.classList.add("is-copied");
+    status.textContent = "Copied to clipboard";
+    setTimeout(() => {
+      button.classList.remove("is-copied");
+      status.textContent = "";
+    }, 1800);
+  });
+});
+</script>
+```

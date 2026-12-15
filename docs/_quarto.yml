@@ -1,10 +1,11 @@
 project:
   type: website
   output-dir: _site
+  # The standalone build stages the grouped Concepts files at these paths.
   render:
     - index.qmd
-    - "technical/**/*.qmd"
-    - "technical/**/*.ipynb"
+    - "concepts/**/*.qmd"
+    - "concepts/**/*.ipynb"
     - "python/**/*.qmd"
     - "python/**/*.ipynb"
   resources:
@@ -21,8 +22,8 @@ website:
   navbar:
     title: "AequilibraE"
     left:
-      - text: "Technical documentation"
-        href: technical/index.qmd
+      - text: "Concepts"
+        href: concepts/index.qmd
       - text: "Python"
         href: python/index.qmd
     right:
@@ -31,82 +32,80 @@ website:
         aria-label: GitHub
   # The website (AequilibraE/website) takes these two sidebars as they are
   sidebar:
-    - id: technical
-      title: "Technical documentation"
+    - id: concepts
+      title: "Concepts"
+      collapse-level: 1
       contents:
         - text: "Overview"
-          href: technical/index.qmd
+          href: concepts/index.qmd
         - section: "The AequilibraE project"
-          href: technical/project-structure.qmd
+          href: concepts/project-structure.qmd
           contents:
-            - technical/project-database.qmd
+            - concepts/project-database.qmd
             - section: "Data model"
               contents:
                 - text: "Network (Project database)"
-                  href: technical/data-model/network.qmd
+                  href: concepts/data-model/network.qmd
                 - text: "Results database"
-                  href: technical/data-model/results.qmd
+                  href: concepts/data-model/results.qmd
                 - text: "Public transport"
-                  href: technical/data-model/transit.qmd
-            - technical/parameter-file.qmd
-            - technical/project-components.qmd
-            - technical/matrices.qmd
-            - technical/database-upgrades.qmd
-            - technical/logging.qmd
-        - technical/run-module.qmd
+                  href: concepts/data-model/transit.qmd
+            - concepts/parameter-file.qmd
+            - concepts/project-components.qmd
+            - concepts/database-upgrades.qmd
+        - concepts/run-module.qmd
         - section: "Networks"
-          href: technical/networks.qmd
+          href: concepts/networks.qmd
           contents:
-            - technical/network-import.qmd
-            - technical/network-consistency.qmd
-            - technical/turn-restrictions.qmd
+            - concepts/network-import.qmd
+            - concepts/network-consistency.qmd
+            - concepts/turn-restrictions.qmd
         - section: "Path computation"
-          href: technical/path-computation.qmd
+          href: concepts/path-computation.qmd
           contents:
-            - technical/graphs.qmd
+            - concepts/graphs.qmd
         - section: "Traffic assignment"
-          href: technical/traffic-assignment.qmd
+          href: concepts/traffic-assignment.qmd
           contents:
-            - technical/assignment-procedure.qmd
-            - technical/assignment-algorithms.qmd
-            - technical/volume-delay-functions.qmd
-            - technical/assignment-validation.qmd
+            - concepts/assignment-algorithms.qmd
+            - concepts/volume-delay-functions.qmd
+            - concepts/assignment-validation.qmd
         - section: "Trip distribution"
-          href: technical/distribution.qmd
+          href: concepts/distribution.qmd
           contents:
-            - technical/distribution-classes.qmd
-            - technical/ipf-benchmark.ipynb
+            - concepts/distribution-classes.qmd
+            - concepts/ipf-benchmark.ipynb
         - section: "Public transport"
-          href: technical/public-transport.qmd
+          href: concepts/public-transport.qmd
           contents:
-            - technical/transit-graph.qmd
-            - technical/hyperpath-routing.qmd
-            - technical/transit-skimming.qmd
+            - concepts/transit-graph.qmd
+            - concepts/hyperpath-routing.qmd
         - section: "Route choice"
-          href: technical/route-choice.qmd
+          href: concepts/route-choice.qmd
           contents:
-            - technical/choice-set-generation.qmd
-            - technical/path-size-logit.qmd
+            - concepts/choice-set-generation.qmd
+            - concepts/path-size-logit.qmd
         - section: "Other applications"
-          href: technical/other-applications.qmd
+          href: concepts/other-applications.qmd
           contents:
-            - technical/simwrapper.qmd
+            - concepts/simwrapper.qmd
     - id: python
       title: "Python"
+      collapse-level: 1
       contents:
         - section: "Get started"
           contents:
             - text: "Overview"
               href: python/index.qmd
             - python/installation.qmd
-            - python/migration-2.qmd
-        - section: "Migration guides"
-          contents:
-            - python/migration/matrices.qmd
-            - python/migration/tables.qmd
-            - python/migration/traffic-assignment.qmd
-            - python/migration/route-choice-transit.qmd
         - python/examples/index.qmd
+        - section: "Cookbook"
+          href: python/cookbook/index.qmd
+          contents:
+            - python/cookbook/matrices.qmd
+            - python/cookbook/logging.qmd
+            - python/cookbook/assignment-procedure.qmd
+            - python/cookbook/transit-skimming.qmd
         - section: "API reference"
           href: python/api/index.qmd
           contents:
@@ -183,6 +182,13 @@ website:
           contents:
             - python/support.qmd
             - python/history.qmd
+        - section: "Migration guides"
+          contents:
+            - python/migration-2.qmd
+            - python/migration/matrices.qmd
+            - python/migration/tables.qmd
+            - python/migration/traffic-assignment.qmd
+            - python/migration/route-choice-transit.qmd
   page-footer:
     left: "© 2026 AequilibraE developers · a product of [Outer Loop Consulting](https://www.outerloop.io)"
     right:
@@ -211,7 +217,7 @@ quartodoc:
   dir: python/api
   title: "API reference"
   renderer:
-    style: markdown
+    style: _renderer.py
     display_name: name
   options:
     include_inherited: false
@@ -313,6 +319,7 @@ format:
     css:
       - theme/tokens.css
       - theme/components.css
+      - theme/splash.css
       - theme/gallery.css
       - theme/docs.css
     respect-user-color-scheme: true
