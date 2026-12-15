@@ -10,7 +10,7 @@ In the following sections, we briefly present how the documentation is organised
 The documentation sits in the `docs/` folder of the repository, in two parts:
 
 * `docs/concepts/`: the methods and the data model, shared by the Python package and the QGIS plugin;
-* `docs/python/`: installation, migration guides, examples, API reference and development.
+* `docs/python/`: installation, examples, cookbook, API reference, migration guides and development.
 
 The folders under `docs/concepts/` follow the sidebar groups. The build stages each page at its published path.
 The [AequilibraE/website](https://github.com/AequilibraE/website) repository builds the Concepts, Python, and QGIS pages as one site.
@@ -23,7 +23,7 @@ front matter. The title is the h1 of the page, so the headings in the body start
 Pages link to each other with relative paths to the `.qmd` file, adding `#section-id` to reach a section:
 
 ```markdown
-See the [traffic assignment procedure](../concepts/assignment-procedure.qmd).
+See the [traffic assignment procedure](../cookbook/assignment-procedure.qmd).
 ```
 
 Use the published path for Concepts links. For example, link to `concepts/graphs.qmd` from the project root.

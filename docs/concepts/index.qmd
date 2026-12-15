@@ -27,7 +27,7 @@ Find where a project stores its network, demand matrices, and results.
 
 - [Project structure](project-structure.qmd)
 - [Project database](project-database.qmd)
-- [Matrices](matrices.qmd)
+- [Project components](project-components.qmd)
 :::
 
 ::: {.ae-card icon="network" title="Networks and paths" href="networks.qmd"}
@@ -66,7 +66,7 @@ Import scheduled services, assign passengers to routes, and calculate travel cos
 
 - [Public transport overview](public-transport.qmd)
 - [Transit assignment graph](transit-graph.qmd)
-- [Transit skimming](transit-skimming.qmd)
+- [Hyperpath routing](hyperpath-routing.qmd)
 :::
 :::::
 

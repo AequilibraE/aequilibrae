@@ -1,6 +1,7 @@
 ---
 title: "Traffic assignment procedure"
 description: "How to create traffic classes, configure a traffic assignment and run it."
+aliases: [/concepts/assignment-procedure.html]
 ---
 
 Along with a network data model, traffic assignment is the most technically challenging portion to
@@ -211,7 +212,7 @@ respectively. The returned dictionary maps traffic class names to `SkimmingOutpu
 Congested time includes link travel time and turn delay, but excludes fixed costs. Assignment cost includes those fixed
 costs, converted to time units with the traffic classes value of time.
 
-See the example [Assigning sparse matrices](../python/examples/traffic_assignment/sparse_matrix_assignment.ipynb)
+See the example [Assigning sparse matrices](../examples/traffic_assignment/sparse_matrix_assignment.ipynb)
 for a more practical explanation of this feature.
 
 ### Volume-delay function
@@ -220,7 +221,7 @@ AequilibraE supports five Volume Delay Functions (VDFs): BPR, BPR2, Conical, INR
 Each VDF has distinct characteristics that make it suitable for different modelling scenarios.
 
 For detailed information on VDF formulations, parameter guidance, and usage recommendations,
-see the dedicated [volume-delay functions](volume-delay-functions.qmd) page, which includes:
+see the dedicated [volume-delay functions](../../concepts/volume-delay-functions.qmd) page, which includes:
 
 * Mathematical formulas and technical descriptions
 * Default parameter values and calibration guidance

@@ -18,7 +18,7 @@
 
 # %% [markdown]
 # ::: {.ae-related title="References"}
-# * [Matrices](../../../concepts/matrices.qmd)
+# * [Matrices](../../cookbook/matrices.qmd)
 # * [IPF benchmark](../../../concepts/ipf-benchmark.ipynb)
 # :::
 

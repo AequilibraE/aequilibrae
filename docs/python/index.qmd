@@ -28,7 +28,7 @@ sidebar: false
 <div class="ae-wrap">
 <h2 id="docs-title">Python documentation</h2>
 
-::::: {.ae-cards}
+::::: {.ae-cards cols="4"}
 ::: {.ae-card title="Installation" href="installation.qmd"}
 Install the package and open the Sioux Falls example project.
 :::
@@ -37,10 +37,17 @@ Install the package and open the Sioux Falls example project.
 Run notebooks that build networks, find routes, and assign traffic or transit demand.
 :::
 
+::: {.ae-card title="Cookbook" href="cookbook/index.qmd"}
+Work with matrices and logs, run a traffic assignment, or calculate transit skims.
+:::
+
 ::: {.ae-card title="API reference" href="api/index.qmd"}
 Look up classes, functions, and their arguments.
 :::
 
+:::::
+
+::::: {.ae-cards}
 ::: {.ae-card title="Migrating to 2.0" href="migration-2.qmd"}
 Prepare a 1.x project for the upgrade and adapt your scripts to the 2.0 API.
 :::

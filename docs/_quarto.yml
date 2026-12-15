@@ -52,9 +52,7 @@ website:
                   href: concepts/data-model/transit.qmd
             - concepts/parameter-file.qmd
             - concepts/project-components.qmd
-            - concepts/matrices.qmd
             - concepts/database-upgrades.qmd
-            - concepts/logging.qmd
         - concepts/run-module.qmd
         - section: "Networks"
           href: concepts/networks.qmd
@@ -69,7 +67,6 @@ website:
         - section: "Traffic assignment"
           href: concepts/traffic-assignment.qmd
           contents:
-            - concepts/assignment-procedure.qmd
             - concepts/assignment-algorithms.qmd
             - concepts/volume-delay-functions.qmd
             - concepts/assignment-validation.qmd
@@ -83,7 +80,6 @@ website:
           contents:
             - concepts/transit-graph.qmd
             - concepts/hyperpath-routing.qmd
-            - concepts/transit-skimming.qmd
         - section: "Route choice"
           href: concepts/route-choice.qmd
           contents:
@@ -103,6 +99,13 @@ website:
               href: python/index.qmd
             - python/installation.qmd
         - python/examples/index.qmd
+        - section: "Cookbook"
+          href: python/cookbook/index.qmd
+          contents:
+            - python/cookbook/matrices.qmd
+            - python/cookbook/logging.qmd
+            - python/cookbook/assignment-procedure.qmd
+            - python/cookbook/transit-skimming.qmd
         - section: "API reference"
           href: python/api/index.qmd
           contents:

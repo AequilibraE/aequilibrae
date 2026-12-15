@@ -27,6 +27,7 @@ Transit assignment models aim to answer questions such as:
 
 ::: {.ae-related title="See also"}
 - [Public transport database](data-model/transit.qmd): database structure
+- [Transit skimming](../python/cookbook/transit-skimming.qmd) in the Python cookbook
 :::
 
 ::: {.ae-related title="Examples"}

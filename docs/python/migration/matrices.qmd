@@ -6,7 +6,7 @@ The matrix API replaces the previous `AequilibraeMatrix` workflow with two objec
 
 Both objects provide dictionary-style access to named matrices. Prefer `AequilibraeMatrix` for calculations. Use `MatrixStore` to inspect or update files and `subset()` to create an independent in-memory working set. Use the `from_*` functions to construct these objects from files, arrays or tabular data.
 
-For general usage, see [the matrices documentation](../../concepts/matrices.qmd).
+For general usage, see [the matrices documentation](../cookbook/matrices.qmd).
 
 ## Replace loading and computational views
 

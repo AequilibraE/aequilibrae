@@ -14,8 +14,8 @@
 # skim the last iteration after the assignment is done.
 
 # %% [markdown]
-# ::: {.ae-related title="Related concepts"}
-# * [Assignment procedure](../../../concepts/assignment-procedure.qmd)
+# ::: {.ae-related title="Python cookbook"}
+# * [Assignment procedure](../../cookbook/assignment-procedure.qmd)
 # :::
 
 # %% [markdown]

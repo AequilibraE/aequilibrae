@@ -69,6 +69,6 @@ assignment.set_algorithm("os")
 assignment.execute()
 ```
 
-Unlike road assignment, transit assignment still uses setters to configure the assignment. See [hyperpath routing](../../concepts/hyperpath-routing.qmd) and [transit skimming](../../concepts/transit-skimming.qmd) for complete examples. If you are migrating a GTFS-based project, also review the import changes in [the 2.0 migration guide](../migration-2.qmd) before deciding whether to rebuild the transit graph.
+Unlike road assignment, transit assignment still uses setters to configure the assignment. See [hyperpath routing](../../concepts/hyperpath-routing.qmd) and [transit skimming](../cookbook/transit-skimming.qmd) for complete examples. If you are migrating a GTFS-based project, also review the import changes in [the 2.0 migration guide](../migration-2.qmd) before deciding whether to rebuild the transit graph.
 
 Transit is slated for an overhaul in an upcoming release.
