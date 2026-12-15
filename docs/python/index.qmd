@@ -75,7 +75,7 @@ Ask a modeling question, get paid support, or sponsor development.
 <div style="flex: 2; min-width: 0;">
 <h3 class="mt-0 mb-3">Start with a project</h3>
 <p class="mb-3">An AequilibraE project keeps the network, demand matrices, and results together. The Sioux Falls example estimates traffic on each road link and saves the flows in the project as <code>base_case</code>.</p>
-<p class="mb-3">Run the three steps in one Python session. The first step creates a <code>sioux_falls</code> folder, so start in a directory where that name is free.</p>
+<p class="mb-3">With an AequilibraE project, setting up an assignment, saving, and viewing results is simple.</p>
 
 [Run the full forecasting example](examples/traffic_assignment/forecasting.ipynb){.ae-more}
 
@@ -95,11 +95,12 @@ project = create_example("sioux_falls", from_model="sioux_falls")
 network = project.road.build_network()
 demand = project.matrices.get_matrix("demand.omx", subset=["matrix"])
 
-# Every Sioux Falls node is a centroid, including through nodes.
-car = TrafficClass(
-    mode="c", cost="free_flow_time", demand=demand,
-    graph_options={"block_centroid_flows": False},
-)
+tc_car = TrafficClass(
+    name="car",
+    mode="c",
+    cost="free_flow_time",
+    demand=demand,
+  )
 ```
 
 </div>
@@ -111,13 +112,8 @@ car = TrafficClass(
 from aequilibrae.traffic import TrafficAssignment
 from aequilibrae.traffic.vdf import bpr
 
-assignment = TrafficAssignment(
-    network=network, project=project, classes=[car],
-    algorithm="bfw", vdf=bpr,
-    name_mapping={"alpha": "b", "beta": "power"},
-    time_field="free_flow_time", capacity_field="capacity",
-)
-assignment.execute(max_iterations=100, rgap=0.001)
+assignment = TrafficAssignment(network=network, classes=[tc_car])
+link_loads = assignment.execute()
 ```
 
 </div>
@@ -154,7 +150,7 @@ assignment.save_results("base_case")
 <div class="d-flex flex-column flex-md-row gap-4 gap-lg-5 align-items-md-center">
 <div style="flex: 2; min-width: 0;">
 <h3 class="mt-0 mb-3">Start with your own data</h3>
-<p class="mb-3">Pass your pandas table of road links and the node IDs for your zones to <code>Network</code>. This example builds a graph for car routes using free-flow travel time.</p>
+<p class="mb-3">Pass your pandas table of network links and centroids to a Network. This example builds a graph for car routes using free-flow travel time from an in-memory DataFrame.</p>
 <p class="mb-3">The notebook adds a demand matrix and runs the assignment. It returns the link flows and convergence history as pandas DataFrames.</p>
 
 [Run an assignment without a project](examples/traffic_assignment/assignment_without_model.ipynb){.ae-more} · [Network API](api/Network.qmd){.ae-more}
@@ -175,32 +171,7 @@ car_graph = network.build_graph(mode="c", cost="free_flow_time")
 </div>
 </section>
 
-<section class="py-5" aria-labelledby="benchmark-title">
-<div class="ae-wrap">
-<h2 id="benchmark-title">Performance Benchmarking</h2>
-
-<div class="d-flex flex-column flex-md-row gap-4 gap-lg-5 align-items-md-center">
-<div style="flex: 2; min-width: 0;">
-<h3 class="mt-0 mb-3">Chicago Regional on a laptop CPU</h3>
-<p class="mb-3">AequilibraE 1.7.0 took about 7 minutes 22 seconds to run 1,000 biconjugate Frank–Wolfe iterations on this 39,018-link network.</p>
-<p class="mb-3">The relative gap fell below 0.0001 in fewer than 200 iterations. A smaller gap means the assignment is closer to equilibrium.</p>
-
-[See the benchmark and hardware details](../concepts/assignment-validation.qmd#computational-performance){.ae-more} · [Rerun the convergence study](../concepts/assignment-validation.qmd#want-to-run-your-own-convergence-study){.ae-more}
-
-</div>
-<div class="order-md-first" style="flex: 3; min-width: 0;">
-
-<figure class="m-0">
-<img class="img-fluid rounded border w-100" src="../concepts/images/assig_validation/ChicagoRegional_aeq_method_convergence_time.png" width="1186" height="886" loading="lazy" decoding="async" alt="Relative gap over time for four assignment algorithms on the Chicago Regional network.">
-<figcaption class="mt-2">Convergence over time for four traffic assignment algorithms. <a href="../concepts/images/assig_validation/ChicagoRegional_aeq_method_convergence_time.png" aria-label="View the Chicago Regional convergence chart at full size">View full size</a></figcaption>
-</figure>
-
-</div>
-</div>
-</div>
-</section>
-
-<section class="ae-section--last pt-5 border-top" style="background: var(--surface-sunken);" aria-labelledby="more-title">
+<section class="ae-section--last pt-5" aria-labelledby="more-title">
 <div class="ae-wrap">
 <h2 id="more-title">Methods and source code</h2>
 
