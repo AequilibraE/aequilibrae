@@ -97,7 +97,10 @@ apparent as we further increase $\alpha$.
 
 The code below allows you to reproduce the same experiment that resulted in the previous figures.
 
-```{.python filename="Hyperpath computation"}
+<details>
+<summary>Show the hyperpath computation script</summary>
+
+```python
 # Let's import some packages
 import matplotlib.pyplot as plt
 import networkx as nx
@@ -234,6 +237,8 @@ plot_shortest_hyperpath(n=10, alpha=0.5, title="Shortest hyperpath - Bell's Netw
 plot_shortest_hyperpath(n=10, alpha=1.0, title="Shortest hyperpath - Bell's Network $\\alpha$=1.0")
 plot_shortest_hyperpath(n=10, alpha=100.0, title="Shortest hyperpath - Bell's Network $\\alpha$=100.0")
 ```
+
+</details>
 
 [^1]: Spiess, H. and Florian, M. (1989) "Optimal strategies: A new assignment model for transit networks".
     Transportation Research Part B: Methodological, 23(2), 83-102.
