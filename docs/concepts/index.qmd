@@ -129,8 +129,8 @@ Import scheduled services, assign passengers to routes, and calculate travel cos
 
 <div class="d-flex flex-column flex-md-row gap-4 gap-lg-5 align-items-md-center">
 <div style="flex: 2; min-width: 0;">
-<h3 class="mt-0 mb-3">How long did the Chicago Regional assignment take?</h3>
-<p class="mb-3">On a Ryzen 9 6900HX, AequilibraE 1.7.0 took about 7 minutes 22 seconds to run 1,000 iterations across 39,018 links.</p>
+<h3 class="mt-0 mb-3">How fast is assignment?</h3>
+<p class="mb-3">For the Chicago Regional model, on a modern laptop, AequilibraE 1.7.0 took about 7 minutes 22 seconds to run 1,000 iterations across 39,018 links.</p>
 <p class="mb-3">Relative gap measures how close an assignment is to equilibrium. In this run, the biconjugate Frank–Wolfe algorithm brought the gap below 0.0001 in fewer than 200 iterations.</p>
 
 [See the benchmark and hardware details](assignment-validation.qmd#computational-performance){.ae-more}
