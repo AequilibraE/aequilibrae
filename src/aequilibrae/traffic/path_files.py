@@ -6,13 +6,16 @@ byte per state plus exceptions that name another incoming link with the iteratio
 After the run, iterations whose weight in the result is zero are dropped. Select link then takes one pass per
 origin for all iterations, with no shortest-path search.
 
-The file keeps the trees, iteration weights and link mapping but not the demand, which is usually most of the data:
-queries take the assignment's demand matrix, checked against the per-origin totals saved here.
+One file holds every class of an assignment: a zip, stored without zip compression, with ``meta.json`` naming
+each class's demand fields and arrays (dtype and shape), and each array compressed with zstd as
+``<class>/<array>.zst``. It keeps the trees, iteration weights and link mapping but not the demand, which is
+usually most of the data: queries take the assignment's demand matrix, checked against the per-origin totals
+saved here.
 """
 
 import json
 import os
-from pathlib import Path
+import zipfile
 
 import numpy as np
 import pandas as pd
@@ -21,49 +24,56 @@ import pyarrow as pa
 from aequilibrae.routing.cython.path_files import select_link_from_trees
 
 CODEC = pa.Codec("zstd", compression_level=3)
-PACKED = ("base", "exception_states", "exception_ranks", "exception_bits")
+FORMAT = 1
 
 
 class PathFileWriter:
-    """Write one class's path file from the trees its AoN workers merged during assignment."""
+    """Write every class's trees, as its AoN workers merged them during assignment, into one path file."""
 
-    def __init__(self, folder, prepared_class, inputs):
-        folder = Path(folder)
-        folder.mkdir(parents=True, exist_ok=True)
-        self.path = folder / f"{prepared_class._id}.npz"
-        self.prepared_class = prepared_class
-        self.inputs = inputs
+    def __init__(self, path):
+        self.path = path
+        self.classes = {}
+
+    def add(self, prepared_class, inputs):
+        self.classes[prepared_class._id] = (prepared_class, inputs)
 
     def save(self, weights, path=None):
         """Write the trees of the iterations with non-zero weight."""
         live = np.flatnonzero(weights > 0)
-        base, offsets, exception_states, exception_ranks, exception_bits = self.inputs.driver.trees.export(live)
-        mapping = self.prepared_class.graph.mapping
-        routing = self.inputs.routing
-        demand = self.prepared_class.configuration.demand
-        arrays = {
-            "weights": weights[live],
-            "iterations": live + 1,
-            "heads": np.asarray(routing.heads, dtype=np.int64),
-            "tails": np.repeat(np.arange(routing.node_count), np.diff(np.asarray(routing.fs, dtype=np.int64))),
-            "expansion_offsets": np.asarray(mapping.expansion_offsets, dtype=np.int64),
-            "expansion_links": np.asarray(mapping.expansion_links, dtype=np.int64),
-            "network_link_ids": np.asarray(mapping.network.link_ids, dtype=np.int64),
-            "network_directions": np.asarray(mapping.network.directions, dtype=np.int64),
-            "zones": np.asarray(demand.index, dtype=np.int64),
-            "demand_totals": _demand_totals(demand),
-            "base": base,
-            "exception_offsets": offsets,
-            "exception_states": exception_states,
-            "exception_ranks": exception_ranks,
-            "exception_bits": exception_bits,
-        }
-        meta = {"class": self.prepared_class._id, "fields": list(demand), "packed": {}}
-        for name in PACKED:
-            array = arrays[name]
-            meta["packed"][name] = [array.dtype.str, list(array.shape)]
-            arrays[name] = np.frombuffer(CODEC.compress(array, asbytes=True), dtype=np.uint8)
-        np.savez(path or self.path, meta=json.dumps(meta), **arrays)
+        classes = {}
+        with zipfile.ZipFile(path or self.path, "w") as archive:
+            for name, (prepared_class, inputs) in self.classes.items():
+                demand = prepared_class.configuration.demand
+                classes[name] = {"fields": list(demand), "arrays": {}}
+                for key, array in _class_arrays(prepared_class, inputs, weights, live).items():
+                    array = np.ascontiguousarray(array)
+                    classes[name]["arrays"][key] = [array.dtype.str, list(array.shape)]
+                    archive.writestr(f"{name}/{key}.zst", CODEC.compress(array, asbytes=True))
+            archive.writestr("meta.json", json.dumps({"format": FORMAT, "classes": classes}))
+
+
+def _class_arrays(prepared_class, inputs, weights, live):
+    base, offsets, exception_states, exception_ranks, exception_bits = inputs.driver.trees.export(live)
+    mapping = prepared_class.graph.mapping
+    routing = inputs.routing
+    demand = prepared_class.configuration.demand
+    return {
+        "weights": weights[live],
+        "iterations": live + 1,
+        "heads": np.asarray(routing.heads, dtype=np.int64),
+        "tails": np.repeat(np.arange(routing.node_count), np.diff(np.asarray(routing.fs, dtype=np.int64))),
+        "expansion_offsets": np.asarray(mapping.expansion_offsets, dtype=np.int64),
+        "expansion_links": np.asarray(mapping.expansion_links, dtype=np.int64),
+        "network_link_ids": np.asarray(mapping.network.link_ids, dtype=np.int64),
+        "network_directions": np.asarray(mapping.network.directions, dtype=np.int64),
+        "zones": np.asarray(demand.index, dtype=np.int64),
+        "demand_totals": _demand_totals(demand),
+        "base": base,
+        "exception_offsets": offsets,
+        "exception_states": exception_states,
+        "exception_ranks": exception_ranks,
+        "exception_bits": exception_bits,
+    }
 
 
 def _dense(core):
@@ -90,23 +100,24 @@ def _demand_rows(matrix):
 
 
 class PathFiles:
-    """One class's path file and its demand: select link on any link sets, without the network or another assignment.
+    """One class from a path file, with its demand: select link on any link sets, without the network or another
+    assignment.
 
     .. code-block:: python
 
-        >>> assignment.execute(max_iterations=50, path_files=folder)  # doctest: +SKIP
-        >>> files = PathFiles(folder / "car.npz", demand)  # doctest: +SKIP
+        >>> assignment.execute(max_iterations=50, path_files=folder / "paths.zip")  # doctest: +SKIP
+        >>> files = PathFiles(folder / "paths.zip", "car", demand)  # doctest: +SKIP
         >>> loads, od = files.select_link({"bridge": [(1234, 1)]})  # doctest: +SKIP
     """
 
-    def __init__(self, path, demand):
-        with np.load(path) as data:
-            self.meta = json.loads(str(data["meta"]))
-            arrays = {name: data[name] for name in data.files if name != "meta"}
-        for name, (dtype, shape) in self.meta["packed"].items():
-            size = int(np.prod(shape)) * np.dtype(dtype).itemsize
-            raw = CODEC.decompress(arrays[name], decompressed_size=size, asbytes=True)
-            arrays[name] = np.frombuffer(raw, dtype=dtype).reshape(shape)
+    def __init__(self, path, class_id, demand):
+        with zipfile.ZipFile(path) as archive:
+            self.meta = json.loads(archive.read("meta.json"))["classes"][class_id]
+            arrays = {}
+            for name, (dtype, shape) in self.meta["arrays"].items():
+                size = int(np.prod(shape)) * np.dtype(dtype).itemsize
+                raw = CODEC.decompress(archive.read(f"{class_id}/{name}.zst"), decompressed_size=size, asbytes=True)
+                arrays[name] = np.frombuffer(raw, dtype=dtype).reshape(shape)
         self.arrays = arrays
         self.fields = self.meta["fields"]
         if not np.array_equal(np.asarray(demand.index), arrays["zones"]) or list(demand) != self.fields:

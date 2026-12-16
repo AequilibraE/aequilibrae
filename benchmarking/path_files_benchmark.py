@@ -4,8 +4,8 @@ select link run during the assignment.
 Each scenario runs in a fresh process, so its peak memory is its own:
 
 - plain: the assignment without path files.
-- files: the assignment with path files. Each class's file is also written after every iteration, untimed, to
-  measure storage as the run goes on. Then select link from the final files, repeated.
+- files: the assignment with path files. The path file is also written after every iteration, untimed, to
+  measure storage by class as the run goes on. Then select link from the final files, repeated.
 - reference: the assignment with select link on, compared with the files' answers.
 
 python benchmarking/path_files_benchmark.py chicago --tntp ../TransportationNetworks --iterations 100 --repeats 3
@@ -158,26 +158,26 @@ def instrument(snapshot_folder=None):
         start = time.perf_counter()
         save(self, weights, path)
         if path is None:
-            record["saves"].append({"class": self.prepared_class._id, "seconds": time.perf_counter() - start})
+            record["saves"].append(time.perf_counter() - start)
 
     report = LinearApproximation._append_convergence_report
 
     def timed_report(self, terminal=False):
         report(self, terminal)
         record["iteration_ends"].append(time.perf_counter() - record["untimed"])
-        if snapshot_folder is None or terminal or not self.path_writers:
+        if snapshot_folder is None or terminal or self.path_writer is None:
             return
         start = time.perf_counter()
         weights = self._weights["result"][1 : self.iter + 1]
-        for name, writer in self.path_writers.items():
-            path = snapshot_folder / f"{name}.npz"
-            writer.save(weights, path)
-            trees = writer.inputs.driver.trees
-            zones = len(writer.prepared_class.configuration.demand.index)
+        path = snapshot_folder / "paths.zip"
+        self.path_writer.save(weights, path)
+        for name, (prepared_class, inputs) in self.path_writer.classes.items():
+            trees = inputs.driver.trees
+            zones = len(prepared_class.configuration.demand.index)
             # The archive keeps a base byte per zone and state, and per exception a state, a rank and its bits.
-            memory = zones * writer.inputs.routing.node_count + trees.exceptions * (5 + 8 * -(-trees.iterations // 64))
+            memory = zones * inputs.routing.node_count + trees.exceptions * (5 + 8 * -(-trees.iterations // 64))
             row = {"class": name, "iteration": self.iter, "live": int((weights > 0).sum())}
-            row.update(exception_count=trees.exceptions, memory=memory, **file_sizes(path))
+            row.update(exception_count=trees.exceptions, memory=memory, **file_sizes(path, name))
             record["storage"].append(row)
         record["untimed"] += time.perf_counter() - start
 
@@ -187,13 +187,18 @@ def instrument(snapshot_folder=None):
     return record
 
 
-def file_sizes(path):
-    """Bytes of a path file: base trees, exceptions, everything else, and the total."""
+def file_sizes(path, name):
+    """Bytes of one class in a path file: base trees, exceptions, everything else, and the total."""
     with zipfile.ZipFile(path) as archive:
-        sizes = {Path(item.filename).stem: item.compress_size for item in archive.infolist()}
+        sizes = {
+            Path(item.filename).stem: item.compress_size
+            for item in archive.infolist()
+            if item.filename.startswith(f"{name}/")
+        }
+    total = sum(sizes.values())
     base = sizes.pop("base")
-    exceptions = sum(sizes.pop(name) for name in EXCEPTIONS)
-    return {"base": base, "exceptions": exceptions, "other": sum(sizes.values()), "total": path.stat().st_size}
+    exceptions = sum(sizes.pop(key) for key in EXCEPTIONS)
+    return {"base": base, "exceptions": exceptions, "other": sum(sizes.values()), "total": total}
 
 
 def busy_links(assignment, count, seed=902):
@@ -210,7 +215,7 @@ def busy_links(assignment, count, seed=902):
 def run_scenario(args, output):
     assignment = chicago(args) if args.model == "chicago" else arkansas(args)
     run = {"max_iterations": args.iterations, "rgap": 1e-12, "cores": args.cores, "log_specification": False}
-    files = output / f"files_{args.repeat}"
+    paths = output / f"paths_{args.repeat}.zip"
     snapshots = Path(tempfile.mkdtemp(prefix="snapshots_", dir=output)) if args.scenario == "files" else None
     record = instrument(snapshots)
     process = psutil.Process()
@@ -223,7 +228,7 @@ def run_scenario(args, output):
         assignment.classes = tuple(replace(c, select_link_sets=sets) for c in assignment.classes)
 
     start = time.perf_counter()
-    assignment.execute(path_files=files if args.scenario == "files" else None, **run)
+    assignment.execute(path_files=paths if args.scenario == "files" else None, **run)
     result["seconds"] = time.perf_counter() - start - record["untimed"]
     memory = process.memory_info()
     result["peak_memory"] = getattr(memory, "peak_wset", memory.rss)
@@ -242,21 +247,22 @@ def run_scenario(args, output):
         shutil.rmtree(snapshots)
         if args.repeat == 0:
             (output / "links.json").write_text(json.dumps(busy_links(assignment, max(SET_COUNTS))))
-        result["final"] = {state._id: file_sizes(files / f"{state._id}.npz") for state in states}
-        result["queries"] = queries(states, files, json.loads((output / "links.json").read_text()))
+        result["final"] = {state._id: file_sizes(paths, state._id) for state in states}
+        result["file"] = paths.stat().st_size
+        result["queries"] = queries(states, paths, json.loads((output / "links.json").read_text()))
         if args.repeat:
-            shutil.rmtree(files)
+            paths.unlink()
     if args.scenario == "reference":
-        result["differences"] = differences(states, output / "files_0", sets)
+        result["differences"] = differences(states, output / "paths_0.zip", sets)
     (output / f"{args.scenario}_{args.repeat}.json").write_text(json.dumps(result))
 
 
-def queries(states, folder, links):
-    """Open each class's file with its demand, then select link for 1, 4 and 16 sets, repeated."""
+def queries(states, path, links):
+    """Open each class with its demand, then select link for 1, 4 and 16 sets, repeated."""
     result = {}
     for state in states:
         start = time.perf_counter()
-        files = PathFiles(folder / f"{state._id}.npz", state.configuration.demand)
+        files = PathFiles(path, state._id, state.configuration.demand)
         timing = {"open": time.perf_counter() - start, "states": files.arrays["base"].shape[1]}
         for count in SET_COUNTS:
             sets = {f"set_{i}": [tuple(link)] for i, link in enumerate(links[:count])}
@@ -270,11 +276,11 @@ def queries(states, folder, links):
     return result
 
 
-def differences(states, folder, sets):
-    """Largest relative difference per class between in-assignment select link and the path files' answer."""
+def differences(states, path, sets):
+    """Largest relative difference per class between in-assignment select link and the path file's answer."""
     result = {}
     for state in states:
-        files = PathFiles(folder / f"{state._id}.npz", state.configuration.demand)
+        files = PathFiles(path, state._id, state.configuration.demand)
         loads, od = files.select_link(sets)
         zone = {z: i for i, z in enumerate(files.arrays["zones"])}
         results = state.results
@@ -332,13 +338,14 @@ def summary(args, output):
     lines.append(row("path files", files))
     if reference:
         lines.append(row(f"select link during assignment, {args.reference_sets} sets", [reference]))
-    saves = {c: [s["seconds"] for r in files for s in r["saves"] if s["class"] == c] for c in classes}
+    saves = [seconds for r in files for seconds in r["saves"]]
     lines += [
         "",
-        "Writing each file after the run (median s): " + ", ".join(f"{c} {np.median(s):.2f}" for c, s in saves.items()),
+        f"Writing the path file after the run (median s): {np.median(saves):.2f}",
         "",
-        "## Storage by class (final files)",
+        "## Storage by class (final file)",
         "",
+        f"One file for all classes: {first['file'] / MB:.1f} MB. "
         f"{first['live']} of {args.iterations} iterations have non-zero weight and are kept.",
         "",
         "| class | base trees MB | exceptions MB | other MB | total MB | KB per kept iteration |",
@@ -362,10 +369,11 @@ def summary(args, output):
         "",
         "## Storage by iteration",
         "",
-        "File size if the run stopped after each iteration, and the merged trees held in memory meanwhile.",
+        "Each class's share of the file if the run stopped after each iteration, and the merged trees held in memory "
+        "meanwhile.",
         "",
         "| after iteration | kept iterations | "
-        + " | ".join(f"{c} file MB | {c} exceptions (k) | {c} in memory MB" for c in classes)
+        + " | ".join(f"{c} in file MB | {c} exceptions (k) | {c} in memory MB" for c in classes)
         + " |",
         "|---|---|" + "---|---|---|" * len(classes),
     ]

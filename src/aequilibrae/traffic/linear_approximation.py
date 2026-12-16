@@ -111,7 +111,7 @@ class LinearApproximation(WorkerThread):
         self.spare_direction: dict[str, AssignmentState] = {}
         self.inputs: dict[str, AssignmentInputs] = {}
         self.path_files = getattr(assig_spec, "path_files", None)
-        self.path_writers: dict[str, PathFileWriter] = {}
+        self.path_writer: PathFileWriter | None = None
         # Weight of each iteration's AoN in the result, for path files. See _track_direction_weights.
         self.aon_weights = None
         self._weights: dict[str, np.ndarray] = {}
@@ -536,7 +536,7 @@ class LinearApproximation(WorkerThread):
         self.threading_threshold = self.assig.threading_threshold
         self.blend_options = {"cores": self.elementwise_cores, "threading_threshold": self.threading_threshold}
 
-        self.path_writers.clear()
+        self.path_writer = None if self.path_files is None else PathFileWriter(self.path_files)
         for c in self.traffic_classes:
             inputs = AssignmentInputs(
                 c.graph,
@@ -552,8 +552,8 @@ class LinearApproximation(WorkerThread):
                 record_trees=self.path_files is not None,
             )
             self.inputs[c._id] = inputs
-            if self.path_files is not None:
-                self.path_writers[c._id] = PathFileWriter(self.path_files, c, inputs)
+            if self.path_writer is not None:
+                self.path_writer.add(c, inputs)
             for results in (c.results, c._aon_results):
                 results.bind(inputs.make_state(self.elementwise_cores, self.threading_threshold), inputs.class_names)
 
@@ -683,8 +683,8 @@ class LinearApproximation(WorkerThread):
             self.signal.emit(["set_text", msg])
 
         self.aon_weights = self._weights["result"][1 : self.iter + 1].copy()
-        for writer in self.path_writers.values():
-            writer.save(self.aon_weights)
+        if self.path_writer is not None:
+            self.path_writer.save(self.aon_weights)
 
         if self.congested_time is not None:
             congested_time = self.congested_time.copy()

@@ -36,9 +36,9 @@ def test_select_link_from_path_files(sioux_falls_single_class, tmp_path, algorit
         assignment.execute(max_iterations=30, rgap=1e-10, cores=2, path_files=path_files)
         return assignment.class_results["car"]
 
-    run({}, tmp_path)
+    run({}, tmp_path / "paths.zip")
     reference = run(SETS)
-    loads, od = PathFiles(tmp_path / "car.npz", matrix).select_link(SETS)
+    loads, od = PathFiles(tmp_path / "paths.zip", "car", matrix).select_link(SETS)
 
     zone = {z: i for i, z in enumerate(matrix.index)}
     for name in SETS:

@@ -402,9 +402,9 @@ class TrafficAssignment(AssignmentBase):
             ``AEQ_ELEMENTWISE_CPUS`` environment variable or ``parameters.yml``, defaulting to at most
             8 threads
 
-            **path_files** (:obj:`str` or :obj:`Path`, `Optional`): Folder for one path file per class, holding
-            every iteration's shortest-path trees and weights. Read them with :class:`PathFiles` for select link
-            on any link set after the run. Node-based graphs only.
+            **path_files** (:obj:`str` or :obj:`Path`, `Optional`): File for every class's shortest-path trees
+            from all iterations, with their weights. Read it with :class:`PathFiles` for select link on any link
+            set after the run. Node-based graphs only.
         """
         defaults = self.parameters["assignment"]["equilibrium"]
         if max_iterations is None:
