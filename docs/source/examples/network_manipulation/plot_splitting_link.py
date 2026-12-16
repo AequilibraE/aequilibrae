@@ -25,7 +25,7 @@ in the database equal. Distance is proportionally computed automatically in the 
 from uuid import uuid4
 from tempfile import gettempdir
 from os.path import join
-from aequilibrae.utils.create_example import create_example
+from aequilibrae.examples import create_example
 from shapely.ops import substring
 import matplotlib.pyplot as plt
 
@@ -39,8 +39,8 @@ project = create_example(fldr)
 # %%
 # We will split link 37 right in the middle.
 # Let's get the link and check its length.
-links = project.network.links
-all_nodes = project.network.nodes
+links = project.tables.links
+all_nodes = project.tables.nodes
 
 link = links.get(37)
 print(link.distance)
@@ -49,21 +49,18 @@ print(link.distance)
 # The idea is basically to copy a link and allocate the appropriate geometries
 # to split the geometry we use Shapely's substring.
 
-new_link = links.copy_link(37)
+new_link_id = links.copy(37)
 
 first_geometry = substring(link.geometry, 0, 0.5, normalized=True)
 second_geometry = substring(link.geometry, 0.5, 1, normalized=True)
 
-link.geometry = first_geometry
-new_link.geometry = second_geometry
-links.save()
+links.update(37, geometry=first_geometry)
+links.update(new_link_id, geometry=second_geometry)
 
 # %%
-# The link objects in memory still don't have their ID fields updated, so we refresh them.
-links.refresh()
-
+# Retrieve the updated immutable records from the database.
 link = links.get(37)
-new_link = links.get(new_link.link_id)
+new_link = links.get(new_link_id)
 print(link.distance, new_link.distance)
 
 # %%

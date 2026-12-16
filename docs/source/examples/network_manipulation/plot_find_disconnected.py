@@ -29,7 +29,7 @@ We use the Nauru example to find disconnected links.
 # .. seealso::
 #     Several functions, methods, classes and modules are used in this example:
 #
-#     * :func:`aequilibrae.paths.results.path_results`
+#     * :func:`aequilibrae.routing.results.path_results`
 
 # %%
 
@@ -40,8 +40,8 @@ from os.path import join
 from datetime import datetime
 import pandas as pd
 import numpy as np
-from aequilibrae.utils.create_example import create_example
-from aequilibrae.paths.results import PathResults
+from aequilibrae.examples import create_example
+from aequilibrae.routing import PathResults
 # sphinx_gallery_thumbnail_path = '../source/_images/disconnected_network.png'
 
 # %%
@@ -52,46 +52,24 @@ fldr = join(gettempdir(), uuid4().hex)
 # Let's use the Nauru example project for display
 project = create_example(fldr, "nauru")
 
-# Let's analyze the mode car or 'c' in our model
+# Let's analyse the mode car or 'c' in our model
 mode = "c"
 
 # %%
-# We need to create the graph, but before that, we need to have at least one centroid in our network.
+# We can create an uncompressed graph without any centroids or changes to the project.
 
-# We get an arbitrary node to set as centroid and allow for the construction of graphs
-nodes = project.network.nodes
-centroid_count = nodes.data.query('is_centroid == 1').shape[0]
-
-if centroid_count == 0:
-    arbitrary_node = nodes.data["node_id"][0]
-    nd = nodes.get(arbitrary_node)
-    nd.is_centroid = 1
-    nd.save()
-
-network = project.network
-network.build_graphs(modes=[mode])
-graph = network.graphs[mode]
-graph.set_blocked_centroid_flows(False)
-
-if centroid_count == 0:
-    # Let's revert to setting up that node as centroid in case we had to do it
-
-    nd.is_centroid = 0
-    nd.save()
+# We get the project nodes for reporting and load an independent network snapshot.
+nodes = project.tables.nodes
+network = project.road.build_network()
+# No centroid changes need reverting: the project nodes have not been modified.
 
 # %%
 # We set the graph for computation
-graph.set_graph("distance")
-graph.set_skimming("distance")
+graph = network.build_graph(mode=mode, cost="distance", skimming=["distance"], block_centroid_flows=False)
 
 # %%
 # Get the nodes that are part of the car network
 missing_nodes = nodes.data.query("modes.str.contains(@mode)")["node_id"].values
-
-# %%
-# And prepare the path computation structure
-res = PathResults()
-res.prepare(graph)
 
 # %%
 # Now we can compute all the path islands we have
@@ -101,10 +79,8 @@ idx_islands = 0
 
 while missing_nodes.shape[0] >= 2:
     print(datetime.now().strftime("%H:%M:%S"), f" - Computing island: {idx_islands}")
-    res.reset()
-    res.compute_path(missing_nodes[0], missing_nodes[1])
-    res.predecessors[graph.nodes_to_indices[missing_nodes[0]]] = 0
-    connected = graph.all_nodes[np.where(res.predecessors >= 0)]
+    res = PathResults(graph, missing_nodes[0], missing_nodes[1])
+    connected = res.node_ids[res.terminal_states != res.search_results.sentinel]
     connected = np.intersect1d(missing_nodes, connected)
     missing_nodes = np.setdiff1d(missing_nodes, connected)
     print(f"    Nodes to find: {missing_nodes.shape[0]:,}")

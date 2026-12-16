@@ -17,17 +17,17 @@ In this example we demonstrate how to use AequilibraE's run module using Sioux F
 # .. seealso::
 #     Several functions, methods, classes and modules are used in this example:
 #
-#     * :attr:`aequilibrae.project.project.Project.run`
+#     * :attr:`aequilibrae.Project.run`
 
 # %%
 
 # Imports
-from uuid import uuid4
-from tempfile import gettempdir
 from os.path import join
+from tempfile import gettempdir
+from uuid import uuid4
 
-from aequilibrae.parameters import Parameters
-from aequilibrae.utils.create_example import create_example
+from aequilibrae.examples import create_example
+
 # sphinx_gallery_thumbnail_path = '../source/_images/data_pipeline.png'
 
 # %%
@@ -43,7 +43,7 @@ project = create_example(folder)
 # in the array, and the number of non-empty pairs in the matrix.
 #
 # Notice that the matrix summary is presented for each matrix core.
-project.run.matrix_summary()
+project.run["matrix_summary"]()
 
 # %%
 # If our matrices folder is empty, instead of a nested dictionary of data,
@@ -54,34 +54,30 @@ project.run.matrix_summary()
 mode = "c"
 
 # %%
-network = project.network
-network.build_graphs(modes=[mode])
-graph = network.graphs[mode]
-graph.set_graph("distance")
-graph.set_skimming("distance")
-graph.set_blocked_centroid_flows(False)
+network = project.road.build_network()
+graph = network.build_graph(mode=mode, cost="distance", skimming=["distance"], block_centroid_flows=False)
 
 # %%
-# With the method ``graph_summary()``, we can check the total number of links, nodes, and zones,
-# as well as the compact number of links and nodes used for computation. If we had more than
-# one graph, its information would be displayed within the nested dictionary.
-
-project.run.graph_summary()
-
-# %%
-# If no graphs have been built, an empty dictionary will be returned.
+# The network mapping describes the source topology.  Building with
+# compact=True can reduce the routing counts without changing the source
+# mapping.
+{
+    "network_num_links": network.mapping.link_count,
+    "network_num_nodes": network.mapping.node_count,
+    "num_zones": graph.num_zones,
+    "graph_num_links": graph.num_links,
+    "graph_num_nodes": graph.num_nodes,
+}
 
 # %%
 # Let's add a ``create_delaunay`` function to our ``run/__init__.py`` file.
 #
 # This function replicates the example in which we :ref:`create Delaunay lines <creating_delaunay_lines>`.
 func_string = """
-def create_delaunay(source: str, name: str, computational_view: str, result_name: str, overwrite: bool=False):\n
+def create_delaunay(project, source: str, name: str, matrix_core: str, result_name: str, overwrite: bool=False):\n
 \tfrom aequilibrae.utils.create_delaunay_network import DelaunayAnalysis\n
-\tproject = get_active_project()\n
 \tmatrix = project.matrices\n
-\tmat = matrix.get_matrix(name)\n
-\tmat.computational_view(computational_view)\n
+\tmat = matrix.get_matrix(name, subset=[matrix_core])\n
 \tda = DelaunayAnalysis(project)\n
 \tda.create_network(source, overwrite)\n
 \tda.assign_matrix(mat, result_name)\n
@@ -95,17 +91,17 @@ with open(join(folder, "run", "__init__.py"), "a") as file:
 # %%
 # Now we add new parameters to our model
 
-p = Parameters()
+p = project.project_parameters
 p.parameters["run"]["create_delaunay"] = {}
 p.parameters["run"]["create_delaunay"]["source"] = "zones"
-p.parameters["run"]["create_delaunay"]["name"] = "demand_omx"
-p.parameters["run"]["create_delaunay"]["computational_view"] = "matrix"
+p.parameters["run"]["create_delaunay"]["name"] = "demand.omx"
+p.parameters["run"]["create_delaunay"]["matrix_core"] = "matrix"
 p.parameters["run"]["create_delaunay"]["result_name"] = "my_run_module_example"
 p.write_back()
 
 # %%
 # And we run the function
-project.run.create_delaunay()
+project.run["create_delaunay"]()
 
 # %%
 # .. note::
@@ -119,7 +115,7 @@ project.run.create_delaunay()
 # Creating Delaunay lines also creates a ``results_database.sqlite`` that contains the
 # result of the all-or-nothing algorithm that generated the output. We can check
 # the existing results in the results_database using the ``results_summary`` method.
-project.run.results_summary()
+project.run["results_summary"]()
 
 # %%
 # Let's check what our Delaunay lines look like!

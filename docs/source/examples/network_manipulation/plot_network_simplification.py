@@ -20,14 +20,15 @@ We use Folium to visualize the resulting network.
 # %%
 
 # Imports
+from os.path import join
+from tempfile import gettempdir
+from uuid import uuid4
+
 import branca
 import folium
-from uuid import uuid4
-from tempfile import gettempdir
-from os.path import join
 
-from aequilibrae.utils.create_example import create_example
-from aequilibrae.project.tools.network_simplifier import NetworkSimplifier
+from aequilibrae.project import NetworkSimplifier
+from aequilibrae.examples import create_example
 
 # sphinx_gallery_thumbnail_path = '../source/_images/plot_net_simplifier.png'
 
@@ -39,65 +40,54 @@ fldr = join(gettempdir(), uuid4().hex)
 project = create_example(fldr, "nauru")
 
 # %%
-# To simplify the network, we need to create a graph. As Nauru doesn't have any centroid in its network
-# we have to create a centroid from an arbitrary node, otherwise we cannot create a graph.
+# To simplify the network, we need to create a compact graph, which requires centroids.
+# As Nauru doesn't have any centroids, we use an arbitrary node as a graph-only centroid.
 
-nodes = project.network.nodes
-centroid_count = nodes.data.query("is_centroid == 1").shape[0]
-
-if centroid_count == 0:
-    arbitrary_node = nodes.data["node_id"][0]
-    nd = nodes.get(arbitrary_node)
-    nd.is_centroid = 1
-    nd.save()
+network = project.road.build_network()
+centroids = network.centroids
+if centroids is None:
+    centroids = network.mapping.node_ids[:1]
 
 # %%
 
-# Let's analyze the mode car or 'c' in our model
+# Let's analyse the mode car or 'c' in our model
 mode = "c"
 
 # %%
 
 # Let's set the graph for computation
-network = project.network
-network.build_graphs(modes=[mode])
-graph = network.graphs[mode]
-graph.set_graph("distance")
-graph.set_skimming("distance")
-graph.set_blocked_centroid_flows(False)
+graph = network.build_graph(
+    mode, "distance", centroids=centroids, skimming=["distance"], compact=True, block_centroid_flows=False
+)
 
 # %%
 
-# Let's revert to setting up that node as centroid in case we had to do it
-if centroid_count == 0:
-    nd.is_centroid = 0
-    nd.save()
+# No centroid changes need reverting: the graph-only centroid was not written to the project.
 
 # %%
 # We check the number of links and nodes our project has initially.
 
-links_before = project.network.links.data
-nodes_before = project.network.nodes.data
+links_before = project.tables.links.data
+nodes_before = project.tables.nodes.data
 
 print("This project initially has {} links and {} nodes".format(links_before.shape[0], nodes_before.shape[0]))
 
 # %%
 # Let's call the ``NetworkSimplifier`` class. Any changes made to the database using this class
 # are permanent. Make sure you have a backup if necessary.
-net = NetworkSimplifier()
+net = NetworkSimplifier(project)
 
 # %%
 # When we choose to simplify the network, we pass a graph object to the function,
 # and the output of this operation is
 
 net.simplify(graph)
-net.rebuild_network()
 
 # %%
 # Let's plot the previous and actual networks!
 
-links_after = net.network.links.data
-nodes_after = net.network.nodes.data
+links_after = net.tables.links.data
+nodes_after = net.tables.nodes.data
 
 # %%
 fig = branca.element.Figure()
@@ -124,13 +114,12 @@ fig
 # Notice that this operation modifies the network in the neighborhood.
 
 net.collapse_links_into_nodes([903])
-net.rebuild_network()
 
 # %%
 # Let's plot the network once again and check the modifications!
 
-links_after = net.network.links.data
-nodes_after = net.network.nodes.data
+links_after = net.tables.links.data
+nodes_after = net.tables.nodes.data
 
 # %%
 fig = branca.element.Figure()

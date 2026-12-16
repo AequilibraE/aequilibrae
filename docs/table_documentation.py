@@ -13,27 +13,29 @@ if str(project_dir) not in sys.path:
 
 class CreateTablesSRC:
     def __init__(self, component: str, tgt_fldr: str):
-        from aequilibrae.project.project import Project
         from aequilibrae.project.database_connection import database_connection
-        from aequilibrae.transit import Transit
+        from aequilibrae import Project
 
         # Create a new project
         self.proj_path = join(gettempdir(), f"aequilibrae_{uuid4().hex[:6]}")
-        self.proj = Project()
-        self.proj.new(self.proj_path)
-        Transit(self.proj)
+        self.proj = Project.create(self.proj_path)
+        self.proj.scenario.create_transit_database()
 
-        self.__folder = "network" if component == "project_database" else "transit"
+        self.__folder = {
+            "project_database": "network",
+            "transit_database": "transit",
+            "results_database": "results",
+        }[component]
+        if self.__folder == "results":
+            self.proj.results_connection
         self.stub = "data_model"
         # Get the appropriate data for the database we are documenting
         self.conn = database_connection(db_type=self.__folder, project_path=self.proj_path)
         self.path = join(
             *Path(realpath(__file__)).parts[:-1],
-            f"../aequilibrae/project/database_specification/{self.__folder}/tables",
+            f"../src/aequilibrae/project/database_specification/{self.__folder}/tables",
         )
-        self.doc_path = str(
-            Path(realpath(__file__)).parent / "source" / "aequilibrae_project" / tgt_fldr
-        )
+        self.doc_path = str(Path(realpath(__file__)).parent / "source" / "aequilibrae_project" / tgt_fldr)
 
         Path(join(self.doc_path, self.stub)).mkdir(exist_ok=True, parents=True)
 
@@ -51,7 +53,7 @@ class CreateTablesSRC:
             reference = f".. _{table_name}_{self.__folder}_data_model:\n"
 
             # Title of the page
-            title = f'**{table_name.replace("_", " ")}** table structure'
+            title = f"**{table_name.replace('_', ' ')}** table structure"
             txt = [reference, title, "=" * len(title), ""]
 
             docstrings = self.__get_docstrings(table_name)
@@ -131,7 +133,11 @@ class CreateTablesSRC:
             return [x.strip() for x in f.readlines()]
 
 
-tables = [("project_database", "project_database"), ("transit_database", "transit_database")]
+tables = [
+    ("project_database", "project_database"),
+    ("transit_database", "transit_database"),
+    ("results_database", "results_database"),
+]
 
 for table, pth in tables:
     s = CreateTablesSRC(table, pth)

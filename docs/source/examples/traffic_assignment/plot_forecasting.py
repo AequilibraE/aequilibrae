@@ -8,15 +8,15 @@ In this example, we present a full forecasting workflow for the Sioux Falls exam
 
 We start creating the skim matrices, running the assignment for the base-year, and then
 distributing these trips into the network. Later, we estimate a set of future demand vectors
-which are going to be the input of a future year assignnment with select link analysis.
+which are going to be the input of a future year assignment with select link analysis.
 """
 # %%
 # .. seealso::
 #     Several functions, methods, classes and modules are used in this example:
 #
-#     * :func:`aequilibrae.paths.graph`
-#     * :func:`aequilibrae.paths.traffic_class.TrafficClass`
-#     * :func:`aequilibrae.paths.traffic_assignment.TrafficAssignment`
+#     * :func:`aequilibrae.routing.graph`
+#     * :func:`aequilibrae.traffic.TrafficClass`
+#     * :func:`aequilibrae.traffic.TrafficAssignment`
 #     * :func:`aequilibrae.distribution.ipf`
 #     * :func:`aequilibrae.distribution.gravity_calibration`
 #     * :func:`aequilibrae.distribution.gravity_application`
@@ -31,7 +31,10 @@ from tempfile import gettempdir
 
 import pandas as pd
 
-from aequilibrae.utils.create_example import create_example
+from aequilibrae.examples import create_example
+from aequilibrae.utils import basic_config
+from aequilibrae.traffic.vdf import bpr
+
 # sphinx_gallery_thumbnail_number = 3
 # %%
 
@@ -39,7 +42,12 @@ from aequilibrae.utils.create_example import create_example
 fldr = join(gettempdir(), uuid4().hex)
 
 project = create_example(fldr)
-logger = project.logger
+
+# %%
+
+# We'll also apply a basic logging configuration.
+
+basic_config()
 
 # %%
 # Traffic assignment with skimming
@@ -47,68 +55,49 @@ logger = project.logger
 # In this step, we'll set the skims for the variable ``free_flow_time``, and execute the
 # traffic assignment for the base-year.
 
-from aequilibrae.paths import TrafficAssignment, TrafficClass
+from dataclasses import replace
+
+from aequilibrae.traffic import TrafficAssignment, TrafficClass
 
 # %%
 
-# We build all graphs
-project.network.build_graphs()
-# We get warnings that several fields in the project are filled with NaNs. 
-# This is true, but we won't use those fields.
-
-# We grab the graph for cars
-graph = project.network.graphs["c"]
-
-# Let's say we want to minimize the free_flow_time
-graph.set_graph("free_flow_time")
-
-# And will skim time and distance while we are at it
-graph.set_skimming(["free_flow_time", "distance"])
-
-# And we will allow paths to be computed going through other centroids/centroid connectors
-# required for the Sioux Falls network, as all nodes are centroids
-graph.set_blocked_centroid_flows(False)
+network = project.road.build_network()
 
 # %%
-# Let's get the demand matrix directly from the project record, and inspect what matrices we have in the project.
+# Let's get the demand matrix directly from its file, and inspect what matrices we have in the project.
 proj_matrices = project.matrices
-proj_matrices.list()
+proj_matrices.get_available_matrices_and_metadata()
 
 # %%
-# We get the demand matrix, and prepare it for computation
-demand = proj_matrices.get_matrix("demand_omx")
-demand.computational_view(["matrix"])
+# Load the demand matrix core for computation.
+demand = proj_matrices.get_matrix("demand.omx", subset=["matrix"])
 
 # %%
 # Let's perform the traffic assignment
 
 # Create the assignment class
-assigclass = TrafficClass(name="car", graph=graph, matrix=demand)
+assigclass = TrafficClass(
+    name="car",
+    mode="c",
+    cost="free_flow_time",
+    demand=demand,
+    skimming=["free_flow_time", "distance"],
+    # Every node in Sioux Falls is a centroid, so paths must pass through centroids.
+    graph_options={"block_centroid_flows": False},
+)
 
-assig = TrafficAssignment()
-
-# We start by adding the list of traffic classes to be assigned
-assig.add_class(assigclass)
-
-# Then we set these parameters, which an only be configured after adding one class to the assignment
-assig.set_vdf("BPR")  # This is not case-sensitive 
-
-# Then we set the volume delay function and its parameters
-assig.set_vdf_parameters({"alpha": "b", "beta": "power"})
-
-# The capacity and free flow travel times as they exist in the graph
-assig.set_capacity_field("capacity")
-assig.set_time_field("free_flow_time")
-
-# And the algorithm we want to use to assign
-assig.set_algorithm("bfw")
-
-# Since we haven't checked the parameters file, let's make sure convergence criteria is good
-assig.max_iter = 1000
-assig.rgap_target = 0.001
-
-# we then execute the assignment
-assig.execute()
+# Configure the VDF, network fields, and assignment algorithm.
+assig = TrafficAssignment(
+    network=network,
+    project=project,
+    classes=[assigclass],
+    vdf=bpr,
+    name_mapping={"alpha": "b", "beta": "power"},
+    capacity_field="capacity",
+    time_field="free_flow_time",
+    algorithm="bfw",
+)
+assig.execute(max_iterations=1000, rgap=0.001)
 
 # %%
 # After finishing the assignment, we can easily see the convergence report.
@@ -162,44 +151,31 @@ import numpy as np
 from aequilibrae.distribution import GravityCalibration
 
 # %%
-# We need the demand matrix and to prepare it for computation
-demand = proj_matrices.get_matrix("demand_omx")
-demand.computational_view(["matrix"])
+# Load the demand matrix core for computation.
+demand = proj_matrices.get_matrix("demand.omx", subset=["matrix"])
 
 # %%
-# We also need the skims we just saved into our project
-imped = proj_matrices.get_matrix("base_year_assignment_skims_car")
-
-# We can check which matrix cores were created for our skims to decide which one to use
-imped.names
-
-# %%
-# Where ``free_flow_time_final`` is actually the congested time for the last iteration
-#
-# But before using the data, let's get some impedance for the intrazonals.
-# Let's assume it is 75% of the closest zone.
+# We also need the skims we just saved into our project. We select the congested-time core.
 imped_core = "free_flow_time_final"
-imped.computational_view([imped_core])
+imped = proj_matrices.get_matrix("base_year_assignment_skims_car.omx", subset=[imped_core])
 
-# If we run the code below more than once, we will be overwriting the diagonal values with non-sensical data
-# so let's zero it first
-np.fill_diagonal(imped.matrix_view, 0)
-
-# We compute it with a little bit of NumPy magic
-intrazonals = np.amin(imped.matrix_view, where=imped.matrix_view > 0, initial=imped.matrix_view.max(), axis=1)
+# Where ``free_flow_time_final`` is the congested time for the last iteration.
+# Use 75% of the closest zone for intrazonal impedance.
+impedance_values = imped[imped_core].copy()
+np.fill_diagonal(impedance_values, 0)
+intrazonals = np.amin(
+    impedance_values, where=impedance_values > 0, initial=impedance_values.max(), axis=1
+)
 intrazonals *= 0.75
+np.fill_diagonal(impedance_values, intrazonals)
 
-# Then we fill in the impedance matrix
-np.fill_diagonal(imped.matrix_view, intrazonals)
-
-# %%
-# Since we are working with an OMX file, we cannot overwrite a matrix on disk. 
-# So let's give it a new name to save.
-imped.save(names=["final_time_with_intrazonals"])
-
-# %%
-# This also updates these new matrices as those being used for computation
-imped.view_names
+# Store the prepared core as a separate project matrix.
+del imped[imped_core]
+imped["final_time_with_intrazonals"] = impedance_values
+proj_matrices.save_matrix(
+    "base_year_assignment_skims_car_intrazonals.omx",
+    matrix=imped,
+)
 
 # %%
 # Let's calibrate our Gravity Model
@@ -210,7 +186,10 @@ for function in ["power", "expo"]:
     # We save the model
     model.save(join(fldr, f"{function}_model.mod"))
 
-    _ = plot_tlfd(gc.result_matrix.matrix_view, imped.matrix_view, f"{function} model")
+    result_core = next(iter(gc.result_matrix))
+    _ = plot_tlfd(
+        gc.result_matrix[result_core], imped["final_time_with_intrazonals"], f"{function} model"
+    )
 
     # We can save the result of applying the model as well
     # We can also save the calibration report
@@ -220,7 +199,7 @@ for function in ["power", "expo"]:
 
 # %%
 # And let's plot a trip length frequency distribution for the demand itself
-plt = plot_tlfd(demand.matrix_view, imped.matrix_view, "demand")
+plt = plot_tlfd(demand["matrix"], imped["final_time_with_intrazonals"], "demand")
 plt.show()
 
 # %%
@@ -238,8 +217,8 @@ from aequilibrae.distribution import Ipf, GravityApplication, SyntheticGravityMo
 # ~~~~~~~~~~~~~~~~~~~~~~
 # 
 # First thing to do is to compute the future vectors from our matrix.
-origins = np.sum(demand.matrix_view, axis=1)
-destinations = np.sum(demand.matrix_view, axis=0)
+origins = np.sum(demand["matrix"], axis=1)
+destinations = np.sum(demand["matrix"], axis=0)
 
 # Then grow them with some random growth between 0 and 10%, and balance them
 orig = origins * (1 + np.random.rand(origins.shape[0]) / 10)
@@ -261,25 +240,26 @@ args = {
     "nan_as_zero": True,
 }
 
-ipf = Ipf(**args)
+ipf = Ipf(project=project, **args)
 ipf.fit()
 
 # %%
-# When saving our vector into the project, we'll get an output that it was recorded
-ipf.save_to_project(name="demand_ipfd_omx", file_name="demand_ipfd.omx")
+# Save the balanced matrix into the project's matrix folder
+ipf.save_to_project(file_name="demand_ipfd.omx")
 
 # %%
 # Impedance
 # ~~~~~~~~~
 # 
 # Let's get the base-year assignment skim for car we created before and prepare it for computation
-imped = proj_matrices.get_matrix("base_year_assignment_skims_car")
-imped.computational_view(["final_time_with_intrazonals"])
+imped = proj_matrices.get_matrix(
+    "base_year_assignment_skims_car_intrazonals.omx", subset=["final_time_with_intrazonals"]
+)
 
 # %%
 # If we wanted the main diagonal to not be considered...
 
-# np.fill_diagonal(imped.matrix_view, np.nan)
+# np.fill_diagonal(imped["final_time_with_intrazonals"], np.nan)
 
 # %%
 # Now we apply the Synthetic Gravity model
@@ -296,59 +276,41 @@ for function in ["power", "expo"]:
         "nan_as_zero": True,
     }
 
-    gravity = GravityApplication(**args)
+    gravity = GravityApplication(project=project, **args)
     gravity.apply()
 
     # We get the output matrix and save it to OMX too,
-    gravity.save_to_project(name=f"demand_{function}_modeled", file_name=f"demand_{function}_modeled.omx")
+    gravity.save_to_project(file_name=f"demand_{function}_modeled.omx")
 
 # %%
-# We update the matrices table/records and verify that the new matrices are indeed there
-proj_matrices.update_database()
-proj_matrices.list()
+# We inspect the matrix files and verify that the new matrices are indeed there
+proj_matrices.get_available_matrices_and_metadata()
 
 # %%
 # Traffic assignment with Select Link Analysis
 # --------------------------------------------
 # We'll perform traffic assignment for the future year.
-logger.info("\n\n\n TRAFFIC ASSIGNMENT FOR FUTURE YEAR WITH SELECT LINK ANALYSIS")
-
-# %%
 # Let's get our future demand matrix, which corresponds to the IPF result we just saved,
 # and see what is the core we ended up getting. It should be ``matrix``.
-demand = proj_matrices.get_matrix("demand_ipfd_omx")
-demand.names
+demand = proj_matrices.get_matrix("demand_ipfd.omx", subset=["matrix"])
+list(demand)
 
 # %%
-# Let's prepare our data for computation
-demand.computational_view("matrix")
+# The selected matrix core is ready for computation.
 
 # %%
 # The future year assignment is quite similar to the one we did for the base-year.
 
 # So, let's create the assignment class
-assigclass = TrafficClass(name="car", graph=graph, matrix=demand)
-
-assig = TrafficAssignment()
-
-# Add at a list of traffic classes to be assigned
-assig.add_class(assigclass)
-
-assig.set_vdf("BPR")
-
-# Set the volume delay function and its parameters
-assig.set_vdf_parameters({"alpha": "b", "beta": "power"})
-
-# Set the capacity and free flow travel times as they exist in the graph
-assig.set_capacity_field("capacity")
-assig.set_time_field("free_flow_time")
-
-# And the algorithm we want to use to assign
-assig.set_algorithm("bfw")
-
-# Once again we haven't checked the parameters file, so let's make sure convergence criteria is good
-assig.max_iter = 500
-assig.rgap_target = 0.00001
+assigclass = TrafficClass(
+    name="car",
+    mode="c",
+    cost="free_flow_time",
+    demand=demand,
+    skimming=["free_flow_time", "distance"],
+    # Every node in Sioux Falls is a centroid, so paths must pass through centroids.
+    graph_options={"block_centroid_flows": False},
+)
 
 # %%
 # Now we select two sets of links to execute select link analysis.
@@ -374,10 +336,20 @@ select_links = {
 # %%
 
 # We call this command on the class we are analyzing with our dictionary of values
-assigclass.set_select_links(select_links)
+assigclass = replace(assigclass, select_link_sets=select_links)
 
-# we then execute the assignment
-assig.execute()
+# Configure the VDF, network fields, and assignment algorithm.
+assig = TrafficAssignment(
+    network=network,
+    project=project,
+    classes=[assigclass],
+    vdf=bpr,
+    name_mapping={"alpha": "b", "beta": "power"},
+    time_field="free_flow_time",
+    capacity_field="capacity",
+    algorithm="bfw",
+)
+assig.execute(max_iterations=500, rgap=0.00001)
 
 # %%
 # To save our select link results, all we need to do is provide it with a name.

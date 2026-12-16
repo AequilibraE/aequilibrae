@@ -24,7 +24,7 @@ what happens to the links.
 from uuid import uuid4
 from tempfile import gettempdir
 from os.path import join
-from aequilibrae.utils.create_example import create_example
+from aequilibrae.examples import create_example
 from shapely.geometry import Point
 import matplotlib.pyplot as plt
 
@@ -39,22 +39,17 @@ project = create_example(fldr)
 # Let's move node one from the upper left corner of the image above, a bit to the left and to the bottom.
 
 # We also add the node we want to move.
-all_nodes = project.network.nodes
-links = project.network.links
+all_nodes = project.tables.nodes
+links = project.tables.links
 node = all_nodes.get(1)
 new_geo = Point(node.geometry.x + 0.02, node.geometry.y - 0.02)
-node.geometry = new_geo
-
-# We can save changes for all nodes we have edited so far.
-node.save()
+all_nodes.update(node.node_id, geometry=new_geo)
+node = all_nodes.get(node.node_id)
 
 # %%
 # If you want to show the path in Python.
 # 
 # We do NOT recommend this, though.... It is very slow for real networks.
-
-# Let's refresh the links in memory for usage
-links.refresh()
 
 # %%
 # Let's access our links data using a context manager instead of directly accessing the DataFrame.

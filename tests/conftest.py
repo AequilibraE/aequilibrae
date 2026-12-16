@@ -3,6 +3,7 @@
 # needing to import them (pytest will automatically discover them).
 
 import faulthandler
+import os
 import shutil
 import zipfile
 from pathlib import Path
@@ -10,16 +11,22 @@ from pathlib import Path
 import pytest
 
 from aequilibrae import Project
-from aequilibrae.project.project_creation import remove_triggers
-from aequilibrae.transit import Transit
-from aequilibrae.utils.create_example import create_example
-from aequilibrae.utils.spatialite_utils import ensure_spatialite_binaries
-from tests.data.reference_files import siouxfalls_project
+from aequilibrae.examples import create_example
+from aequilibrae.project.project_creation import _remove_triggers
+from aequilibrae.transit.transit import Transit
+from aequilibrae.utils import ensure_spatialite_binaries
 
 faulthandler.enable()
 
-DEFAULT_PROJECT = siouxfalls_project
 ensure_spatialite_binaries()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def set_env():
+    import matplotlib
+
+    matplotlib.use("Agg")
+    os.environ["AEQ_SHOW_PROGRESS"] = "0"
 
 
 @pytest.fixture(scope="session")
@@ -34,8 +41,8 @@ def test_data_path():
 
 @pytest.fixture(scope="function")
 def omx_example(test_data_path, tmp_path):
-    file = tmp_path / "test_omx.omx"
-    shutil.copy(test_data_path / "test_omx.omx", file)
+    file = tmp_path / "SiouxFalls2.omx"
+    shutil.copy(test_data_path / "SiouxFalls2.omx", file)
     return file
 
 
@@ -49,7 +56,7 @@ def no_index_omx(test_data_path, tmp_path):
 def cached_model(model_name, cache_pth, test_folder) -> Project:
     source = cache_pth / model_name
     shutil.copytree(source, test_folder, dirs_exist_ok=True)
-    return Project.from_path(test_folder)
+    return Project(test_folder)
 
 
 @pytest.fixture(scope="session")
@@ -88,10 +95,16 @@ def coquimbo_example(cached_coquimbo_example, cache_path, tmp_path) -> Project:
     project.close()
 
 
+@pytest.fixture(scope="function")
+def build_gtfs_project(cached_coquimbo_example, cache_path, tmp_path) -> Project:
+    project = cached_model("coquimbo", cache_path, tmp_path)
+    yield Transit(project)
+    project.close()
+
+
 @pytest.fixture
 def empty_project(tmp_path) -> Project:
-    project = Project()
-    project.new(tmp_path / "p")
+    project = Project.create(tmp_path / "p")
     yield project
     project.close()
 
@@ -104,13 +117,12 @@ def cached_empty_no_triggers_project(cache_path):
 @pytest.fixture
 def empty_no_triggers_project(empty_project, tmp_path) -> Project:
     with empty_project.db_connection as conn:
-        remove_triggers(conn, empty_project.logger, db_type="network")
+        _remove_triggers(conn, db_type="network")
         tables = ["nodes", "links"]
         for tbl in tables:
             conn.execute(f"DELETE FROM {tbl}")
 
-    yield empty_project
-    empty_project.close()
+    return empty_project
 
 
 @pytest.fixture(scope="function")
@@ -129,7 +141,7 @@ def no_triggers_test(test_data_path, tmp_path) -> Project:
 
 @pytest.fixture(scope="session")
 def cached_sioux_falls_single_class(test_data_path, cache_path):
-    zipfile.ZipFile(test_data_path / "sioux_falls_single_class.zip").extractall(cache_path / "sioux_falls_single_class")
+    zipfile.ZipFile(test_data_path / "sioux_falls_single_class.zip").extractall(cache_path)
 
 
 @pytest.fixture(scope="function")
@@ -146,16 +158,6 @@ def triangle_graph_blocking(test_data_path, tmp_path) -> Project:
     project.close()
 
 
-@pytest.fixture
-def build_gtfs_project(coquimbo_example):
-    prj = coquimbo_example
-
-    (coquimbo_example.project_base_path / "public_transport.sqlite").unlink(True)
-    data = Transit(prj)
-    yield data
-    prj.close()
-
-
 @pytest.fixture(scope="session")
 def cached_scenario_example(cache_path):
     sioux_falls = create_example(cache_path / "scenario_project", "sioux_falls")
@@ -166,10 +168,10 @@ def cached_scenario_example(cache_path):
         conn.executemany("INSERT INTO scenarios (scenario_name) VALUES (?)", [("nauru",), ("coquimbo",)])
 
     with nauru.db_connection as conn:
-        conn.execute("DELETE FROM scenarios")
+        conn.execute("DROP TABLE IF EXISTS scenarios")
 
     with coquimbo.db_connection as conn:
-        conn.execute("DELETE FROM scenarios")
+        conn.execute("DROP TABLE IF EXISTS scenarios")
 
     shutil.rmtree(nauru.project_base_path / "run")
     shutil.rmtree(coquimbo.project_base_path / "run")
@@ -178,5 +180,18 @@ def cached_scenario_example(cache_path):
 @pytest.fixture(scope="function")
 def scenario_example(cached_scenario_example, cache_path, tmp_path) -> Project:
     project = cached_model("scenario_project", cache_path, tmp_path)
+    yield project
+    project.close()
+
+
+@pytest.fixture(scope="session")
+def cached_st_varent(test_data_path, cache_path):
+    # Zip includes "St_Varent_issue307/St_Varent" directories.
+    zipfile.ZipFile(test_data_path / "St_Varent_issue307.zip").extractall(cache_path)
+
+
+@pytest.fixture(scope="function")
+def st_varent(cached_st_varent, cache_path, tmp_path) -> Project:
+    project = cached_model("St_Varent_issue307/St_Varent", cache_path, tmp_path)
     yield project
     project.close()

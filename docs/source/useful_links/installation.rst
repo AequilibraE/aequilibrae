@@ -5,13 +5,10 @@
 Installation
 ============
 
-In this section we describe how to install AequilibraE. The recommendations on this page are current 
-as of September 2024.
-
 .. important::
-   Although AequilibraE is under intense development, we try to avoid making
-   breaking changes to the API. In any case, you should check for new features
-   and possible API changes often.
+   AequilibraE 2.0 introduces breaking changes. Before upgrading from 1.x, back up
+   your project and apply all migrations in 1.7.2. Follow the
+   :doc:`2.0 migration guide <../aequilibrae2_0>` and test on a copy of your project.
 
 .. index:: installation
 
@@ -28,6 +25,8 @@ Installation
 .. admonition:: Python installations from the Windows store are NOT SUPPORTED
 
   The Windows App Store ships a version of Python that contains an sqlite dll that does not support the loading of extensions. This means that Spatialite will not be loaded, and therefore AequilibraE will not work properly.
+
+.. _macos_compilation:
 
 macOS
 ^^^^^

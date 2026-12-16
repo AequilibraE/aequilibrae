@@ -11,13 +11,29 @@ defined based on the auto-generated link types. These include:
   - continuous: `'trav_time'`, `'on_board_trav_time'`, `'dwelling_time'`, `'egress_trav_time'`, `'access_trav_time'`,
     `'walking_trav_time'`, `'transfer_time'`, `'in_vehicle_trav_time'`, and `'waiting_time'`.
 
+Each transit class accepts either an ``AequilibraeMatrix`` or an ``AequilibraeSparseMatrix``
+containing exactly one demand matrix, with finite, non-negative float64 values. Use
+``matrix.subset(["pt"])`` to select a matrix before constructing the class if needed.
+Skims are always dense ``AequilibraeMatrix`` objects using the demand's zone index.
+
+
+.. testsetup::
+
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    _transit_docs_tmp = TemporaryDirectory()
+    project_path = str(Path(_transit_docs_tmp.name) / "coquimbo")
 
 .. doctest::
 
-    >>> from aequilibrae.paths import TransitAssignment, TransitClass
+    >>> import numpy as np
+    >>> from aequilibrae.matrix import AequilibraeMatrix
+    >>> from aequilibrae.transit import TransitAssignment, TransitClass
+    >>> from aequilibrae.examples import create_example
 
     >>> project = create_example(project_path, "coquimbo")
-    >>> data = Transit(project)
+    >>> data = project.transit
 
     >>> graph = data.create_graph(
     ...     with_outer_stop_transfers=False,
@@ -25,7 +41,7 @@ defined based on the auto-generated link types. These include:
     ...     blocking_centroid_flows=False,
     ...     connector_method="overlapping_regions",
     ... )
-    >>> project.network.build_graphs()
+    >>> network = project.road.build_network()
 
     >>> graph.create_line_geometry(method="direct", graph="c")
 
@@ -34,11 +50,8 @@ defined based on the auto-generated link types. These include:
     >>> # We mock a demand matrix
     >>> num_zones = len(transit_graph.centroids)
 
-    >>> mat = AequilibraeMatrix()
-    >>> mat.create_empty(zones=num_zones, matrix_names=["pt"], memory_only=True)
-    >>> mat.index = transit_graph.centroids[:]
-    >>> mat.matrices[:, :, 0] = np.full((num_zones, num_zones), 1.0)
-    >>> mat.computational_view()
+    >>> mat = AequilibraeMatrix(index=transit_graph.centroids, index_name="zones")
+    >>> mat["pt"] = np.full((num_zones, num_zones), 1.0)
 
     >>> # We can now execute the assignment, and we will use some of the default skimming fields
     >>> skim_cols = ["trav_time", "boardings", "in_vehicle_trav_time", "egress_trav_time", "access_trav_time"]
@@ -53,7 +66,6 @@ defined based on the auto-generated link types. These include:
     >>> assig.set_skimming_fields(skim_cols) # Skimming must be set after a transit assignment class is added
 
     >>> assig.set_algorithm("os")
-    >>> assigclass.set_demand_matrix_core("pt")
 
     >>> assig.execute() # doctest: +SKIP
 
@@ -67,10 +79,10 @@ One example is skimming travel time in rail only.
 
 .. doctest::
 
-    >>> from aequilibrae.paths import TransitAssignment, TransitClass
+    >>> from aequilibrae.transit import TransitAssignment, TransitClass
 
     >>> project = create_example(f"{project_path}v2", "coquimbo")
-    >>> data = Transit(project)
+    >>> data = project.transit
 
     >>> graph = data.create_graph(
     ...     with_outer_stop_transfers=False,
@@ -78,7 +90,7 @@ One example is skimming travel time in rail only.
     ...     blocking_centroid_flows=False,
     ...     connector_method="overlapping_regions",
     ... )
-    >>> project.network.build_graphs()
+    >>> network = project.road.build_network()
 
     >>> graph.create_line_geometry(method="direct", graph="c")
 
@@ -98,11 +110,8 @@ One example is skimming travel time in rail only.
     >>> # We mock a demand matrix
     >>> num_zones = len(transit_graph.centroids)
 
-    >>> mat = AequilibraeMatrix()
-    >>> mat.create_empty(zones=num_zones, matrix_names=["pt"], memory_only=True)
-    >>> mat.index = transit_graph.centroids[:]
-    >>> mat.matrices[:, :, 0] = np.full((num_zones, num_zones), 1.0)
-    >>> mat.computational_view()
+    >>> mat = AequilibraeMatrix(index=transit_graph.centroids, index_name="zones")
+    >>> mat["pt"] = np.full((num_zones, num_zones), 1.0)
 
     >>> # We can now execute the assignment, and we will use some of the default skimming fields
     >>> skim_cols = ["trav_time", "boardings", "in_vehicle_trav_time", "egress_trav_time", "access_trav_time"]
@@ -118,7 +127,6 @@ One example is skimming travel time in rail only.
     >>> assig.set_skimming_fields(["rail_trav_time"])  # doctest: +SKIP
 
     >>> assig.set_algorithm("os")
-    >>> assigclass.set_demand_matrix_core("pt")
 
     >>> assig.execute() # doctest: +SKIP
 

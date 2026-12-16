@@ -1,0 +1,87 @@
+--@ The links table holds the links in the transit network for each period.
+--@
+--@ The fields a_node and b_node identify the end nodes of a transit link.
+--@ Preserve both endpoints when rebuilding links. Unlike the road network,
+--@ the transit network does not derive them from geometry editing triggers.
+--@
+--@ The **modes** field is a concatenation of all the ids (mode_id) of the modes allowed
+--@ on each link, and map directly to the mode_id field in the **Modes** table. A mode
+--@ can only be added to a link if it exists in the **Modes** table.
+--@
+--@ The **link_type** corresponds to the *link_type* field from the *link_types* table.
+--@ As it is the case for modes, a link_type can only be assigned to a link if it exists
+--@ in the **link_types** table.
+--@
+--@ The **distance** field holds the link length in metres.
+--@
+--@ The table is indexed on **link_id** and **period_id** together, and on
+--@ **a_node** and **b_node** separately. **ogc_fid** is the primary key.
+
+-- The old stop_id reference targeted stops.stop, an external GTFS code that
+-- need not be unique. Link rows now reference the internal stops.stop_id.
+CREATE TABLE IF NOT EXISTS links (
+    ogc_fid       INTEGER CONSTRAINT links_pk PRIMARY KEY,
+    link_id       INTEGER CONSTRAINT links_id_required NOT NULL,
+    period_id     INTEGER CONSTRAINT links_period_id_required NOT NULL,
+    a_node        INTEGER,
+    b_node        INTEGER,
+    direction     INTEGER CONSTRAINT links_direction_required NOT NULL DEFAULT 0,
+    distance      NUMERIC,
+    modes         TEXT CONSTRAINT links_modes_required NOT NULL,
+    link_type     TEXT,
+    line_id       TEXT,
+    stop_id       TEXT,
+    line_seg_idx  INTEGER,
+    trav_time     NUMERIC CONSTRAINT links_trav_time_required NOT NULL,
+    freq          NUMERIC CONSTRAINT links_freq_required NOT NULL,
+    o_line_id     TEXT,
+    d_line_id     TEXT,
+    transfer_id   TEXT,
+    CONSTRAINT links_type_fk FOREIGN KEY (link_type) REFERENCES link_types(link_type)
+        ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT links_stop_fk FOREIGN KEY (stop_id) REFERENCES stops(stop_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT links_integer_id CHECK (TYPEOF(link_id) == 'integer'),
+    CONSTRAINT links_id_period_unique UNIQUE (link_id, period_id) ON CONFLICT ABORT,
+    CONSTRAINT links_positive_id CHECK (link_id > 0),
+    CONSTRAINT links_integer_a_node CHECK (TYPEOF(a_node) == 'integer'),
+    CONSTRAINT links_integer_b_node CHECK (TYPEOF(b_node) == 'integer'),
+    CONSTRAINT links_integer_direction CHECK (TYPEOF(direction) == 'integer'),
+    CONSTRAINT links_nonempty_modes CHECK (LENGTH(modes) > 0),
+    CONSTRAINT links_direction_length CHECK (LENGTH(direction) == 1)
+);
+
+--#
+SELECT AddGeometryColumn('links', 'geometry', 4326, 'LINESTRING', 'XY', 1);
+
+--#
+CREATE UNIQUE INDEX idx_link ON links (link_id, period_id);
+--#
+CREATE INDEX idx_period_links ON links (period_id);
+
+--#
+SELECT CreateSpatialIndex('links', 'geometry');
+
+--#
+CREATE INDEX idx_link_anode ON links (a_node);
+--#
+CREATE INDEX idx_link_bnode ON links (b_node);
+--#
+CREATE INDEX idx_link_modes ON links (modes);
+--#
+CREATE INDEX idx_link_link_type ON links (link_type);
+--#
+CREATE INDEX idx_links_a_node_b_node ON links (a_node, b_node);
+
+-- Preserve existing attribute documentation rather than replacing it with defaults.
+-- INSERT OR REPLACE INTO 'attributes_documentation' (name_table, attribute, description)
+--     VALUES ('links','name', 'Name of the street/link');
+-- INSERT OR REPLACE INTO 'attributes_documentation' (name_table, attribute, description)
+--     VALUES ('links','speed_*', 'Directional speeds (if allowed)');
+-- INSERT OR REPLACE INTO 'attributes_documentation' (name_table, attribute, description)
+--     VALUES ('links','capacity_*', 'Directional link capacities (if allowed)');
+-- INSERT OR REPLACE INTO 'attributes_documentation' (name_table, attribute, description)
+--     VALUES ('links','travel_time_*', 'Directional free-flow travel time (if allowed)');
+-- INSERT OR REPLACE INTO 'attributes_documentation' (name_table, attribute, description)
+--     VALUES ('links','period_start', 'Graph start time');
+-- INSERT OR REPLACE INTO 'attributes_documentation' (name_table, attribute, description)
+--     VALUES ('links','period_end', 'Graph end period');

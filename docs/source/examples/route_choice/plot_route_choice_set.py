@@ -16,7 +16,7 @@ a city in La Serena Metropolitan Area in Chile.
 # .. seealso::
 #     Several functions, methods, classes and modules are used in this example:
 #
-#     * :func:`aequilibrae.paths.route_choice`
+#     * :func:`aequilibrae.route_choice.route_choice`
 
 # %%
 
@@ -27,7 +27,7 @@ from os.path import join
 
 import folium
 import numpy as np
-from aequilibrae.utils.create_example import create_example
+from aequilibrae.examples import create_example
 
 # sphinx_gallery_thumbnail_path = '../source/_images/plot_route_choice_set.png'
 
@@ -46,32 +46,30 @@ od_pairs_of_interest = [(71645, 79385), (77011, 74089)]
 nodes_of_interest = (71645, 74089, 77011, 79385)
 
 # %%
-# Let's build all graphs
-project.network.build_graphs()
-# We get warnings that several fields in the project are filled with NaNs.
+# Load the network snapshot
+network = project.road.build_network()
+# Several fields in the project are filled with NaNs.
 # This is true, but we won't use those fields.
 
 # %%
-# We grab the graph for cars
-graph = project.network.graphs["c"]
+# Build the car graph with distance as the cost field.
+graph = network.build_graph(mode="c", cost="distance", centroids=np.array(nodes_of_interest), compact=True)
 
-# we also see what graphs are available
-project.network.graphs.keys()
-
-graph.set_graph("distance")
+# Available network modes:
+network.modes
 
 # We set the nodes of interest as centroids to make sure they are not simplified away when we create the network
-graph.prepare_graph(np.array(nodes_of_interest))
+graph.centroids
 
 # %%
 # Route Choice class
 # ------------------
 # Here we'll construct and use the Route Choice class to generate our route sets
-from aequilibrae.paths import RouteChoice
+from aequilibrae.route_choice import RouteChoice
 
 # %% 
-# This object construct might take a minute depending on the size of the graph due to the construction of the
-# compressed link to network link mapping that's required. This is a one time operation per graph and is cached.
+# Graph construction has already prepared the compressed-link to network-link mapping.
+# RouteChoice reuses that mapping and snapshots the routing costs.
 rc = RouteChoice(graph)
 
 # %%
@@ -111,7 +109,7 @@ choice_set = rc.get_results()
 # We get the data we will use for the plot: links, nodes and the route choice set
 plot_routes = choice_set[(choice_set["origin id"] == 77011)]["route set"].values
 
-links = project.network.links.data
+links = project.tables.links.data
 
 # For ease of plot, we create a GeoDataFrame for each route in the choice set
 route_1 = links[links.link_id.isin(np.absolute(plot_routes[0]))]
@@ -120,7 +118,7 @@ route_3 = links[links.link_id.isin(np.absolute(plot_routes[2]))]
 route_4 = links[links.link_id.isin(np.absolute(plot_routes[3]))]
 route_5 = links[links.link_id.isin(np.absolute(plot_routes[4]))]
 
-nodes = project.network.nodes.data
+nodes = project.tables.nodes.data
 nodes = nodes[nodes["node_id"].isin([77011, 74089])]
 
 # %%

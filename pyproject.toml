@@ -1,5 +1,9 @@
 [build-system]
-requires = ["setuptools", "cython", "wheel"]
+build-backend = "mesonpy"
+requires = ["meson-python>=0.15.0", "ninja", "cython>=3.1", "cysignals"]
+
+[tool.meson-python.args]
+setup = ['--vsenv']
 
 [project]
 authors = [{ name = "Pedro Camargo", email = "pedro@outerloop.io" }]
@@ -19,7 +23,7 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering",
 ]
-dynamic = ["version"]
+dynamic = ["version", "license", "license-files"]
 description = "A package for transportation modeling"
 maintainers = [{ name = "AequilibraE contributors" }]
 name = "aequilibrae"
@@ -27,9 +31,10 @@ readme = "README.md"
 requires-python = ">=3.11" # match classifiers above and ruff version below
 
 dependencies = [
+  "cysignals",
   "geopandas",
   "numpy>=2.4.6",
-  "openmatrix",
+  "openmatrix>=0.4.0b1",
   "pandas>=3.0",
   "pyaml",
   "pyarrow",
@@ -37,14 +42,29 @@ dependencies = [
   "requests",
   "rtree",
   "scipy>=1.4",
-  "shapely>=2.0",
+  "shapely>=2.1",
   "tqdm",
+  "numexpr",
 ]
 
-license = "LicenseRef-AequilibraE"
-license-files = ["LICENSE.TXT"]
-
 [project.optional-dependencies]
+
+create = [
+  "osmnx>=2.1,<3",
+  "pyrosm>=0.6.2",
+  "neatnet>=0.1.6",
+  "overturemaps>=1.0"
+]
+
+[dependency-groups]
+build = [
+  "meson-python>=0.15.0",
+  "ninja",
+  "cython>=3.1",
+  "cysignals",
+  "build",
+  "spin>=0.19",
+]
 
 docs = [
   "enum34",
@@ -63,7 +83,6 @@ docs = [
 ]
 
 tests = [
-  "setuptools",
   "codecov",
   "pytest",
   "pytest-xdist",
@@ -71,48 +90,50 @@ tests = [
   "pytest-subtests",
   "pytest-random-order",
   "pytest-benchmark",
+  "threadpoolctl",
   "seaborn",
   "coveralls",
-  "ruff==0.14.8",
+  "ruff==0.16.1",
+  "cython-lint==0.22.0",
   "wheel",
 ]
 
-# Build system requirement should match
-build = ["setuptools", "cython", "wheel"]
+dev = [
+  { include-group = "build" },
+  { include-group = "tests" },
+  { include-group = "docs" },
+  "ipython",
+  "scipy-stubs",
+]
 
-dev = ['aequilibrae[build, tests, docs]']
+[tool.uv.extra-build-dependencies]
+sphinx-autodoc-annotation = ["setuptools"]
 
 # CLIs
 [project.scripts]
 aeq = "aequilibrae.project.tools.cli:cli"
 aeq-sim = "aequilibrae.utils.simwrapper.generate_simwrapper_config:main"
 
-[tool.pytest.ini_options]
-addopts = "--benchmark-skip"
+[tool.spin]
+package = "aequilibrae"
 
-[tool.setuptools.dynamic]
-version = { attr = "aequilibrae.version" }
+[tool.spin.commands]
+Build = ["spin.cmds.meson.build", "spin.cmds.pip.install", "spin.cmds.build.sdist", "spin.cmds.build.wheel"]
+Checks = ["spin.cmds.meson.test", ".spin/cmds.py:lint", ".spin/cmds.py:doctest"]
+Environments = ["spin.cmds.meson.python", "spin.cmds.meson.ipython", "spin.cmds.meson.shell", "spin.cmds.meson.run"]
+Documentation = ["spin.cmds.meson.docs"]
+Debugging = ["spin.cmds.meson.gdb", "spin.cmds.meson.lldb"]
+Introspection = ["spin.cmds.meta.introspect"]
 
-[tool.setuptools.package-dir]
-aequilibrae = "aequilibrae"
-
-[tool.setuptools.package-data]
-    "aequilibrae.reference_files"= ["spatialite.sqlite", "nauru.zip", "sioux_falls.zip", "coquimbo.zip"]
-    "aequilibrae.paths"= ["cython/*.pxi", "cython/*.pyx", "cython/*.pxd"]
-    "aequilibrae.distribution"= ["cython/*.pyx"]
-    "aequilibrae.matrix"= ["*.pyx", "*.pxd"]
-    "aequilibrae"= ["./parameters.yml"]
-    "aequilibrae.project"= [
-        "database_specification/network/tables/*.*",
-        "database_specification/network/triggers/*.*",
-        "database_specification/network/migrations/*.*",
-        "database_specification/transit/tables/*.*",
-        "database_specification/transit/triggers/*.*",
-        "database_specification/transit/migrations/*.*",
-    ]
+[tool.spin.kwargs]
+"spin.cmds.meson.build" = { meson_args = ["--vsenv", "-Dbuildtype=release"] }
+"spin.cmds.meson.test" = { n_jobs = "8", pytest_args = [
+  "--random-order-bucket=global", "--random-order", "--durations=50",
+] }
+".spin/cmds.py:doctest" = { n_jobs = "1", pytest_args = [] }
 
 [tool.ruff]
-lint.select = ["B", "C", "E", "F", "W"]
+lint.select = ["B", "C", "E", "F", "I", "RUF022", "TID252", "W"]
 lint.ignore = ["B017"]
 exclude = [
     ".idea",
@@ -151,7 +172,18 @@ exclude = [
     ".venv312",
 ]
 line-length = 120
-target-version = "py310"
+target-version = "py311"
+src = ["src"]
+extend-exclude = ["build-install"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["aequilibrae"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["TID252"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 20
@@ -164,7 +196,7 @@ show_missing = true
 directory = "coverage_html_report"
 
 [tool.cibuildwheel]
-build = ["cp310-*", "cp311-*", "cp312-*", "cp313-*", "cp314-*"]
+build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*"]
 
 # We do not build wheels for old versions of Python, for 32-bit in either Linux or Windows, or for macOS
 skip = ["cp36-*", "cp37-*", "cp38-*", "cp39-*", "*-win32", "*-manylinux_i686", "*-musllinux*", "*-s390x-*", "*-ppc64le-*", "*-macosx*"]
@@ -176,7 +208,7 @@ manylinux-pypy_aarch64-image = "manylinux_2_28"
 
 [tool.cibuildwheel.linux]
 archs = ["auto"]
-build = ["cp310-*", "cp311-*", "cp312-*", "cp313-*", "cp314-*"]
+build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*"]
 repair-wheel-command = "auditwheel repair -w {dest_dir} {wheel} "
 
 [tool.cibuildwheel.macos]
@@ -186,3 +218,6 @@ repair-wheel-command = "delocate-wheel -vv --require-archs {delocate_archs} -w {
 
 [tool.cython-lint]
 max-line-length = 120
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib --benchmark-skip"
