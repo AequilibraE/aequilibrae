@@ -41,23 +41,18 @@ def matrix_summary(project):
     return res
 
 
-def graph_summary(project):
-    """
-    Compute summary statistics about the graphs built within the supplied project.
-
-    If no graphs have been built an empty dictionary will be returned.
-    """
-    graphs = project.tables.graphs
-
+def graph_summary(project, graph=None):
+    """Return the full and prepared graph counts, or an empty dictionary without a supplied graph."""
+    if graph is None:
+        return {}
     return {
-        k: {
-            "num_links": v.num_links,
-            "num_nodes": v.num_nodes,
-            "num_zones": v.num_zones,
-            "compact_num_links": v.compact_num_links,
-            "compact_num_nodes": v.compact_num_nodes,
+        graph.mode: {
+            "num_links": graph.mapping.network.link_count,
+            "num_nodes": graph.mapping.network.node_count,
+            "num_zones": graph.num_zones,
+            "compact_num_links": graph.num_links,
+            "compact_num_nodes": graph.num_nodes,
         }
-        for k, v in graphs.items()
     }
 
 

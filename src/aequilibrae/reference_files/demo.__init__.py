@@ -15,8 +15,6 @@ State within this module should be avoided as this file may be run multiple time
 
 import numpy as np
 
-from aequilibrae.routing.graph import Graph
-
 
 def matrix_summary(project):
     """
@@ -49,11 +47,11 @@ def graph_summary(project, graph=None):
         return {}
     return {
         graph.mode: {
-            "num_links": graph.mapping.network.link_count if isinstance(graph, Graph) else graph.num_links,
-            "num_nodes": graph.mapping.network.node_count if isinstance(graph, Graph) else graph.num_nodes,
+            "num_links": graph.mapping.network.link_count,
+            "num_nodes": graph.mapping.network.node_count,
             "num_zones": graph.num_zones,
-            "compact_num_links": graph.num_links if isinstance(graph, Graph) else graph.compact_num_links,
-            "compact_num_nodes": graph.num_nodes if isinstance(graph, Graph) else graph.compact_num_nodes,
+            "compact_num_links": graph.num_links,
+            "compact_num_nodes": graph.num_nodes,
         }
     }
 

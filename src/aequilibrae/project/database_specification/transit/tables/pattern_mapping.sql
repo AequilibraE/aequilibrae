@@ -11,12 +11,13 @@
 --@ **dir** indicates the direction of travel for a trip
 
 CREATE TABLE IF NOT EXISTS pattern_mapping (
-	pattern_id  INTEGER    NOT NULL,
-	seq         INTEGER    NOT NULL,
-	link        INTEGER    NOT NULL,
-	dir         INTEGER    NOT NULL,
-	PRIMARY KEY(pattern_id, "seq"),
-	FOREIGN KEY(pattern_id) REFERENCES routes (pattern_id) deferrable initially deferred
+    pattern_id INTEGER CONSTRAINT pattern_mapping_pattern_id_required NOT NULL,
+    seq        INTEGER CONSTRAINT pattern_mapping_seq_required NOT NULL,
+    link       INTEGER CONSTRAINT pattern_mapping_link_required NOT NULL,
+    dir        INTEGER CONSTRAINT pattern_mapping_dir_required NOT NULL,
+    CONSTRAINT pattern_mapping_pk PRIMARY KEY (pattern_id, "seq"),
+    CONSTRAINT pattern_mapping_pattern_fk FOREIGN KEY (pattern_id) REFERENCES routes(pattern_id)
+        DEFERRABLE INITIALLY DEFERRED
 );
 
 --#

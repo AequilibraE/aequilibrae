@@ -16,17 +16,21 @@ Before upgrading from 1.x
    the backup for use with 1.x, database downgrades are not supported.
 2. **Apply all 1.7.2 migrations.** Install AequilibraE 1.7.2, the final 1.x
    release. Open the project in 1.7.2 and run ``project.upgrade()`` on the
-   root scenario, then select and upgrade each scenario you plan to keep.
-   In 1.7.2, ``upgrade()`` acts on the current scenario. AequilibraE 2.0 only
-   supports upgrades from 1.7.2 with all its migrations applied.
+   root scenario, then select and upgrade each registered scenario you plan to
+   keep. Upgrade or unregister every registered scenario before migrating to
+   2.0. Unregistered scenarios are not supported. In 1.7.2, ``upgrade()`` acts
+   on the current scenario. When upgrading from 1.x, AequilibraE 2.0 requires
+   1.7.2 with all its migrations applied. It also supports projects from the
+   2.0 release candidates.
 3. **Check legacy matrices while you still have 1.x.** Convert any ``.aem``
    files you want to keep to OMX using the 1.x API. Check that the 1.x project
    matrix catalogue points to the new ``.omx`` filenames and that the listed
-   files exist. The 2.0 migrations transfer matrix metadata to the OMX files
+   files exist directly in the ``matrices`` folder, not in subfolders.
+   The 2.0 migrations transfer matrix metadata to the OMX files
    and move result metadata to ``results_database.sqlite``. If an OMX file
    already has an attribute that conflicts with the catalogue, resolve the
    conflict before upgrading. Keep ``results_database.sqlite`` for any scenario
-   with saved result metadata. A database rollback cannot restore replaced OMX
+   with saved result metadata. A database rollback cannot restore edited OMX
    files, so keep the original backup. Update any scripts that query the old
    ``matrices`` or ``results`` tables in ``project_database.sqlite``. See
    :doc:`matrix_api_migration` for the conversion and the new file access
@@ -35,7 +39,9 @@ Before upgrading from 1.x
    and convergence reports from 1.x. Compare them with the results of your
    rewritten workflows before replacing production outputs. For GTFS models,
    also check whether to re-import the feed. See `Changes in Behaviour`_.
-   Close the project in 1.7.2 before applying the 2.0 migrations.
+   Close the project before applying the 2.0 migration. In 2.0, run
+   ``Project.upgrade(project_path)`` on the root project folder. This upgrades
+   the root and all registered scenarios together. See :ref:`database_migration`.
 
 When beginning the process of upgrading code, start with rewriting scripts with
 `Public imports and package structure`_ and `Project creation and lifetime`_.
@@ -129,7 +135,7 @@ Project tables and database editing
 * A consistent table API provides immutable records, direct insert/update/delete methods and atomic bulk operations
   for network tables, zones, periods, turns and result metadata. Spatial tables accept Shapely geometry.
 * Nested transactions use savepoints, allowing a failed batch to roll back without discarding unrelated outer edits.
-  Database migrations use the same managed connections.
+  Database migrations back up the project files and use transactions without opening the project.
 * Network triggers improve endpoint lookup and cascading updates, keeping link geometry, node attributes and turn
   restrictions consistent during editing. Trigger suspension is available within managed transactions.
 
@@ -677,7 +683,7 @@ Changes in behaviour and corrections include:
 
 - **Fares** are stored as published: a free fare keeps its price of zero, empty ``transfers`` (unlimited transfers),
   ``transfer_duration`` (no time limit) and ``payment_method`` are stored as NULL rather than zero, and fare zone IDs
-  are text. Transit migration 008 declares ``fare_rules.contains`` as text, though zone IDs that earlier imports
+  are text. The 2.0 project migration declares ``fare_rules.contains`` as text, though zone IDs that earlier imports
   turned into numbers (such as ``07`` into ``7``) cannot be recovered.
 
 - **Non-ASCII characters** are kept. Every character outside ASCII was removed from the feed before, so

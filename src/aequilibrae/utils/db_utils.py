@@ -52,7 +52,10 @@ class _AequilibraEConnection(Connection):
 
 
 class NestedTransactionManager:
-    """Manage a SQLite connection and provide nested transaction contexts."""
+    """Manage a SQLite connection and provide nested transaction contexts.
+
+    :param exclusive: Hold an exclusive SQLite lock from opening the connection until it closes.
+    """
 
     def __init__(
         self,
@@ -60,6 +63,7 @@ class NestedTransactionManager:
         *,
         spatial: bool = False,
         open_close: bool = False,
+        exclusive: bool = False,
     ) -> None:
         if not isinstance(path, (str, PathLike)):
             raise TypeError("NestedTransactionManager requires a database path")
@@ -70,6 +74,7 @@ class NestedTransactionManager:
 
         self.__path = path
         self.__spatial = spatial
+        self.__exclusive = exclusive
         self.__open_close = open_close
         self.__connection: Connection | None = None
         self.__savepoint_id = 0
@@ -78,8 +83,7 @@ class NestedTransactionManager:
         if not self.__open_close:
             self.__connection = self.__open()
 
-    @staticmethod
-    def __configure(connection: Connection) -> None:
+    def __configure(self, connection: Connection) -> None:
         """Configure a newly managed connection."""
         if not isinstance(connection, Connection):
             raise TypeError("expected a sqlite3.Connection")
@@ -87,6 +91,13 @@ class NestedTransactionManager:
             raise ValueError("connections must not already be in a transaction")
         connection.isolation_level = None
         _enable_foreign_keys(connection)
+
+        if self.__exclusive:
+            # Acquire the lock before the first read. Exclusive locking mode retains it
+            # after COMMIT, so we can take a SQLite backup outside a write transaction.
+            connection.execute("PRAGMA locking_mode = EXCLUSIVE")
+            connection.execute("BEGIN EXCLUSIVE")
+            connection.execute("COMMIT")
 
     def __open(self) -> Connection:
         """Open and configure a connection owned by this manager."""
@@ -204,7 +215,8 @@ class NestedTransactionManager:
             raise
 
     def _exit_transaction(self, savepoint: str | None, exc_type: type[BaseException] | None) -> bool:
-        assert self.__stack.pop() == savepoint, "tried to exit a different transaction than was on top of the stack"
+        current = self.__stack.pop()
+        assert current == savepoint, "tried to exit a different transaction than was on top of the stack"
         connection = self._connection
 
         try:
@@ -328,10 +340,12 @@ class ConnectionClosure:
             raise RuntimeError("This scenario already has a results database")
 
         from aequilibrae.project.project_creation import initialize_tables
+        from aequilibrae.project.schema_version import check_schema_versions
 
         path = Path(path)
         if path.exists():
             raise FileExistsError(f"results database already exists: {path}")
+        check_schema_versions(path.parent, self, logger, creating=path.name)
         try:
             path.touch()
             self.__results_connection = NestedTransactionManager(path, spatial=True)
@@ -352,11 +366,13 @@ class ConnectionClosure:
             raise RuntimeError("This scenario already has a transit database")
 
         from aequilibrae.project.project_creation import initialize_tables
+        from aequilibrae.project.schema_version import check_schema_versions
         from aequilibrae.reference_files import spatialite_database
 
         path = Path(path)
         if path.exists():
             raise FileExistsError(f"transit database already exists: {path}")
+        check_schema_versions(path.parent, self, logger, creating=path.name)
         try:
             shutil.copyfile(spatialite_database, path)
             self.__transit_connection = NestedTransactionManager(path, spatial=True)

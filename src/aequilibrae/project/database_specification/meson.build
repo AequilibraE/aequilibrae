@@ -4,6 +4,7 @@ pkgs = [
   'network',
   'transit',
   'results',
+  'project_migrations',
 ]
 
 foreach pkg : pkgs

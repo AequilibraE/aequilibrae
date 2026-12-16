@@ -6,7 +6,7 @@
 --@ **agency_id** identifies the agency/agencies for the specified fare zone
 
 CREATE TABLE IF NOT EXISTS fare_zones (
-	transit_fare_zone    TEXT    NOT NULL,
-	agency_id            INTEGER NOT NULL,
-	FOREIGN KEY(agency_id) REFERENCES agencies(agency_id) deferrable initially deferred
+    transit_fare_zone TEXT    CONSTRAINT fare_zones_transit_fare_zone_required NOT NULL,
+    agency_id         INTEGER CONSTRAINT fare_zones_agency_id_required NOT NULL,
+    CONSTRAINT fare_zones_agency_fk FOREIGN KEY (agency_id) REFERENCES agencies(agency_id) DEFERRABLE INITIALLY DEFERRED
 );

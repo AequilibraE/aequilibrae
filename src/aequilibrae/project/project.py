@@ -2,7 +2,6 @@ import functools
 import logging
 import os
 import shutil
-import warnings
 from pathlib import Path
 from types import TracebackType
 from typing import NoReturn
@@ -15,15 +14,15 @@ from aequilibrae.parameters import Parameters
 from aequilibrae.project.about import About
 from aequilibrae.project.data.matrices import Matrices
 from aequilibrae.project.data.results import Results
-from aequilibrae.project.project_cleaning import clean
 from aequilibrae.project.project_creation import initialize_tables
 from aequilibrae.project.road_network import RoadNetwork
 from aequilibrae.project.scenario import Scenario
+from aequilibrae.project.schema_version import check_schema_versions
 from aequilibrae.project.tables import Tables
 from aequilibrae.project.tools.migration_manager import MigrationManager
 from aequilibrae.reference_files import demo_init_py, spatialite_database
 from aequilibrae.transit.transit import Transit
-from aequilibrae.utils.db_utils import ConnectionClosure, NestedTransactionManager, commit_and_close
+from aequilibrae.utils.db_utils import NestedTransactionManager, commit_and_close
 from aequilibrae.utils.logging_utils import default_log_file_config
 from aequilibrae.utils.model_run_utils import import_file_as_module
 
@@ -77,8 +76,8 @@ class Project:
 
         self.activate()
 
+        check_schema_versions(base_path, self.scenario.connections, logger)
         logger.info(f"Opened project on {self.project_base_path}")
-        clean(self)
 
     @classmethod
     def open(cls, project_path: os.PathLike | str) -> "Project":
@@ -198,7 +197,6 @@ class Project:
             return
 
         if self.db_connection.is_open():
-            clean(self)
             self.__dict__.pop("project_parameters", None)
 
         logger.info(f"Closed project on {self.project_base_path}")
@@ -226,37 +224,21 @@ class Project:
         allows the user to read the log or clear it"""
         return Log(self.project_base_path)
 
-    def upgrade(self, ignore_project: bool = False, ignore_transit: bool = False, ignore_results: bool = False):
+    @staticmethod
+    def upgrade(project_path: os.PathLike | str) -> Path | None:
+        """Find and apply all applicable migrations to a closed project and its scenarios.
+
+        Back up the databases and matrix files before migrating the originals.
+        Apply OMX edits during each migration and validate all scenarios before committing database changes.
+
+        :param project_path: Path to the root project folder.
+        :returns: The backup folder, or None if the project is already up to date.
         """
-        Find and apply all applicable migrations.
+        active = get_active_project(must_exist=False)
+        if active is not None and active.root_scenario.base_path.resolve() == Path(project_path).resolve():
+            raise RuntimeError("Close the project before upgrading")
 
-        Each database upgrade is applied within a single transaction.
-
-        Optionally ignore specific databases. This is useful when a database is known to be incompatible with some
-        migrations but you'd still like to upgrade the others. Take care when ignoring a database. For a particular
-        version of AequilibraE, it is assumed that all migrations have been applied successfully or the project was
-        created with the latest schema, skipping/ignoring migrations will likely lead to issues/broken assumptions.
-
-        If skipping a specific migration is required, use the ``aequilibrae.project.tools.MigrationManager`` object
-        directly. Consult it's documentation page for details. Take care when skipping migrations.
-
-        :Arguments:
-            **ignore_project** (:obj:`bool`, optional): Ignore the project database. No direct migrations will be
-                  applied. Defaults to False.
-            **ignore_transit** (:obj:`bool`, optional): Ignore the transit database. No direct migrations will be
-                  applied. Defaults to False.
-            **ignore_results** (:obj:`bool`, optional): Ignore the results database. No direct migrations will be
-                  applied. Defaults to False.
-        """
-
-        logger.info("Starting database upgrades")
-        if any((ignore_project, ignore_transit, ignore_results)):
-            warnings.warn("Take care when ignoring a database during an upgrade.", stacklevel=2)
-
-        project_path = self._project_database_path if not ignore_project else None
-        tph = self._transit_database_path if self._transit_database_path.exists() and not ignore_transit else None
-        rph = self._results_database_path if self._results_database_path.exists() and not ignore_results else None
-        _upgrade(project_path=project_path, results_path=rph, transit_path=tph)
+        return MigrationManager().upgrade(project_path)
 
     @functools.cached_property
     def project_parameters(self) -> Parameters:
@@ -355,6 +337,7 @@ class Project:
 
         self.__dict__.pop("project_parameters", None)
         default_log_file_config(self.scenario.log_handler)
+        check_schema_versions(self.scenario.base_path, self.scenario.connections, logger)
         if previous_scenario is not self.root_scenario and previous_scenario is not self.scenario:
             previous_scenario.close()
 
@@ -460,24 +443,3 @@ class Project:
     def __repr__(self):
         cls = self.__class__
         return f"<{cls.__module__}.{cls.__qualname__} object at {hex(id(self))}, {self.project_base_path}>"
-
-
-def _upgrade(
-    project_path: Path | None = None,
-    transit_path: Path | None = None,
-    results_path: Path | None = None,
-):
-    closure = ConnectionClosure(db_path=project_path, results_path=results_path, transit_path=transit_path)
-    try:
-        if not closure.has_db_connection:
-            logger.warning("Ignoring project database during upgrade")
-        else:
-            MigrationManager(MigrationManager.network_migration_file).upgrade(closure)
-
-        if not closure.has_transit_connection:
-            logger.warning("Ignoring transit database during upgrade")
-        else:
-            MigrationManager(MigrationManager.transit_migration_file).upgrade(closure)
-        logger.info("Completed database upgrades")
-    finally:
-        closure.close()

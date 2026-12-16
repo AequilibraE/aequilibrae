@@ -6,9 +6,10 @@
 --@ The **infovalue** field holds the information to add
 
 
-CREATE TABLE  if not exists about (infoname  TEXT UNIQUE NOT NULL,
-                                   infovalue TEXT
-                                  );
+CREATE TABLE IF NOT EXISTS about (
+    infoname  TEXT CONSTRAINT about_infoname_unique UNIQUE CONSTRAINT about_infoname_required NOT NULL,
+    infovalue TEXT
+);
 --#
 INSERT INTO 'about' (infoname) VALUES('model_name');
 
