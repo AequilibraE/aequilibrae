@@ -1,5 +1,3 @@
-"""Select link from path files must match select link run during the assignment."""
-
 import numpy as np
 import pytest
 

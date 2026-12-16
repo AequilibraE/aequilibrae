@@ -15,8 +15,6 @@ cdef extern from "path_files.hpp" namespace "aequilibrae::paths::cpp::routing" n
         void init(size_t zones, size_t states) except +
         size_t zone_count()
         size_t state_count()
-        size_t iteration_count()
-        size_t exception_count()
         void next_iteration() except +
         void export_origin(
             size_t origin, const vector[size_t] &iterations, uint8_t *base_out, CppOriginTrees &out,

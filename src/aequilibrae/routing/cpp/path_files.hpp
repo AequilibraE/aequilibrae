@@ -35,39 +35,25 @@ inline std::size_t bit_count(std::uint64_t word) noexcept {
 #endif
 }
 
-// One origin's trees: exceptions to its base byte per state, each another
-// incoming link with the iterations (one bit each) that used it.
 struct OriginTrees {
-  std::vector<std::uint32_t> states; // ascending, a state's exceptions together
+  std::vector<std::uint32_t> states;
   std::vector<std::uint8_t> ranks;
-  std::vector<std::uint64_t> bits; // [exceptions, words]
+  std::vector<std::uint64_t> bits;
 };
 
-// Every origin's trees from all iterations so far, merged as AoN workers
-// record them. A state off an iteration's tree reads as the base link there:
-// no demand passes it, so any link will do.
+// Each origin's trees from all iterations: a base link per state, and
+// exceptions naming another link with the iterations (one bit each) using it.
 class TreeArchive {
 public:
   void init(std::size_t zones, std::size_t states) {
     states_ = states;
-    words_ = 1;
-    iterations_ = 0;
     base_.assign(zones * states, no_rank);
     origins_.assign(zones, OriginTrees{});
   }
 
   std::size_t zone_count() const noexcept { return origins_.size(); }
   std::size_t state_count() const noexcept { return states_; }
-  std::size_t iteration_count() const noexcept { return iterations_; }
 
-  std::size_t exception_count() const noexcept {
-    std::size_t count = 0;
-    for (const auto &o : origins_)
-      count += o.states.size();
-    return count;
-  }
-
-  // Called before each iteration's searches; widens the bits every 64.
   void next_iteration() {
     if (++iterations_ <= words_ * 64)
       return;
@@ -80,7 +66,6 @@ public:
     }
   }
 
-  // This iteration's tree of one origin; one thread adds each origin.
   void add(std::size_t origin, const std::uint8_t *tree) {
     auto *base = base_.data() + origin * states_;
     auto &o = origins_[origin];
@@ -106,7 +91,6 @@ public:
       else
         added.emplace_back(static_cast<std::uint32_t>(s), rank);
     };
-    // Eight states at a time, visiting only those that differ from the base.
     std::size_t s = 0;
     for (; s + 8 <= states_; s += 8) {
       std::uint64_t t, b;
@@ -145,15 +129,15 @@ public:
     o = std::move(merged);
   }
 
-  // One origin's trees from the given iterations, which become bits 0, 1, ...
-  // The base becomes the link most of them use at each state.
+  // Keeps the given iterations as bits 0, 1, ... and makes each state's base
+  // the link most of them use.
   void export_origin(std::size_t origin,
                      const std::vector<std::size_t> &iterations,
                      std::uint8_t *base_out, OriginTrees &out) const {
     const auto *base = base_.data() + origin * states_;
     std::copy_n(base, states_, base_out);
     const auto &o = origins_[origin];
-    const auto words = std::max<std::size_t>(1, (iterations.size() + 63) / 64);
+    const auto words = (iterations.size() + 63) / 64;
     std::vector<std::uint64_t> bits, unused(words, 0);
     out = OriginTrees{};
 
@@ -208,20 +192,18 @@ public:
 
 private:
   std::size_t states_ = 0, words_ = 1, iterations_ = 0;
-  std::vector<std::uint8_t> base_; // [zones, states]
+  std::vector<std::uint8_t> base_;
   std::vector<OriginTrees> origins_;
 };
 
-// A tree is one byte per state: the position of the state's incoming link
-// among all links entering it, or no_rank when no demand passes through it.
+// A tree is one byte per state: the position of its incoming link among the
+// links entering it, or no_rank where no demand passes.
 struct TreeRecorder {
   std::size_t state_count = 0;
-  const std::uint8_t *link_ranks = nullptr; // [links]
-  TreeArchive *archive = nullptr;           // null when off
+  const std::uint8_t *link_ranks = nullptr;
+  TreeArchive *archive = nullptr;
 };
 
-// Node routing only: a state is a node, and its parent is its link's tail.
-// row is the worker's scratch [states].
 template <typename Cost, typename DemandRow>
 void record_tree(const SearchResults<Cost> &results, const DemandRow &demand,
                  const TreeRecorder &recorder, std::uint8_t *row,
@@ -234,7 +216,6 @@ void record_tree(const SearchResults<Cost> &results, const DemandRow &demand,
     if (std::none_of(values, values + demand.field_count,
                      [](auto value) { return value != 0; }))
       continue;
-    // Walk up to the root or to a state an earlier destination marked.
     auto state = results.terminal_states[demand.destination(entry)];
     if (state == invalid_state)
       continue;
@@ -246,42 +227,38 @@ void record_tree(const SearchResults<Cost> &results, const DemandRow &demand,
   recorder.archive->add(origin, row);
 }
 
-// One origin's trees from every iteration share a base byte per state. An
-// exception lists another incoming link with the iterations that used it; the
-// base link covers every other iteration.
 struct PathFileTrees {
   std::size_t state_count = 0;
   std::size_t link_count = 0;
   std::size_t word_count = 0;
-  const std::int64_t *tails = nullptr;             // [links]
-  const std::int64_t *in_offsets = nullptr;        // [states + 1]
-  const std::int64_t *in_links = nullptr;          // [links], grouped by head
-  const std::uint8_t *base = nullptr;              // [zones, states]
-  const std::int64_t *exception_offsets = nullptr; // [zones + 1]
-  const std::uint32_t *exception_states = nullptr; // sorted within an origin
+  const std::int64_t *tails = nullptr;
+  const std::int64_t *in_offsets = nullptr;
+  const std::int64_t *in_links = nullptr;
+  const std::uint8_t *base = nullptr;
+  const std::int64_t *exception_offsets = nullptr;
+  const std::uint32_t *exception_states = nullptr;
   const std::uint8_t *exception_ranks = nullptr;
-  const std::uint64_t *exception_bits = nullptr; // [exceptions, words]
-  const std::uint64_t *live = nullptr;           // [words]
-  const double *weights = nullptr;               // [words * 64]
+  const std::uint64_t *exception_bits = nullptr;
+  const std::uint64_t *live = nullptr;
+  const double *weights = nullptr;
 };
 
 struct PathFileDemand {
   std::size_t field_count = 0;
   std::size_t entry_count = 0;
-  const std::int64_t *offsets = nullptr;      // [zones + 1]
-  const std::int64_t *destinations = nullptr; // [entries]
-  const double *values = nullptr;             // [entries, fields]
+  const std::int64_t *offsets = nullptr;
+  const std::int64_t *destinations = nullptr;
+  const double *values = nullptr;
 };
 
 struct PathFileSelection {
   std::size_t set_count = 0;
-  const std::uint8_t *members = nullptr; // [sets, links]
+  const std::uint8_t *members = nullptr;
 };
 
 class PathFileWorker {
 public:
-  std::vector<double> loads; // [sets, links, fields]
-  // Selected OD pairs: set, demand entry and the share of its demand.
+  std::vector<double> loads;
   std::vector<std::uint32_t> od_sets;
   std::vector<std::int64_t> od_entries;
   std::vector<double> od_shares;
@@ -293,9 +270,6 @@ public:
     fields_ = field_count;
     links_ = trees.link_count;
     loads.assign(set_count * links_ * fields_, 0.0);
-    od_sets.clear();
-    od_entries.clear();
-    od_shares.clear();
     entry_start_.assign(states, 0);
     entry_end_.assign(states, 0);
     indegree_.assign(states, 0);
@@ -305,7 +279,6 @@ public:
     scratch_.assign(words_, 0);
   }
 
-  // Adds this origin's selected OD pairs and loads to this worker's tables.
   void run_origin(const PathFileTrees &trees, const PathFileDemand &demand,
                   const PathFileSelection &selection, std::size_t origin) {
     const auto states = trees.state_count;
@@ -351,7 +324,6 @@ private:
     return total;
   }
 
-  // Entries of a state are contiguous: its base link, then its exceptions.
   void build_entries(const PathFileTrees &trees, const std::uint8_t *base,
                      std::size_t origin) {
     entries_.clear();
@@ -382,9 +354,8 @@ private:
     }
   }
 
-  // Kahn's order over the union of all iterations' trees. Each single tree is
-  // acyclic, but two iterations can point states at each other: then a state
-  // is forced in early and the marking pass repeats until it is stable.
+  // Kahn's order over all iterations' trees. Two iterations can point states
+  // at each other: then a state is forced in and marking repeats until stable.
   bool order_states(std::size_t origin) {
     for (const auto s : states_) {
       indegree_[s] = static_cast<std::int64_t>(entry_end_[s] - entry_start_[s]);
@@ -397,7 +368,6 @@ private:
     for (const auto s : states_)
       for (auto e = entry_start_[s]; e < entry_end_[s]; ++e)
         children_[child_offsets_[entries_[e].tail]++] = s;
-    // Shift back so child_offsets_[t] is again the start of t's children.
     for (std::size_t s = child_offsets_.size() - 1; s > 0; --s)
       child_offsets_[s] = child_offsets_[s - 1];
     child_offsets_[0] = 0;
@@ -418,7 +388,6 @@ private:
       }
       if (order_.size() == states_.size() + 1)
         break;
-      // Prefer a state one of whose parents is already ordered.
       auto pick = invalid_state;
       for (const auto s : states_)
         if (indegree_[s] > 0 &&
@@ -465,8 +434,6 @@ private:
     }
   }
 
-  // Selected demand of each destination, then its loads along the selected
-  // iterations' paths, splitting the iteration bits where paths diverge.
   void load(const PathFileTrees &trees, const PathFileDemand &demand,
             std::size_t origin, std::size_t set) {
     const auto *base = trees.base + origin * trees.state_count;

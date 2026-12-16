@@ -28,7 +28,7 @@ template <typename T> struct AoNWorkerView {
   AoNWorkspace<T> workspace;
   LoadingOutputs<T> loading;
   SelectLinkLoadingOutputsView<T> selected_loading;
-  std::uint8_t *tree = nullptr; // [states] scratch for path files
+  std::uint8_t *tree = nullptr;
   // Unlike the borrowed buffers, this scalar lives in the worker table itself.
   // Origin calls take that table entry by reference so additions persist.
   T turn_cost_total = 0;

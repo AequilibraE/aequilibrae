@@ -1,7 +1,6 @@
 import logging
 import socket
 from collections.abc import Mapping
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Optional, overload
 
 import numpy as np
@@ -402,9 +401,8 @@ class TrafficAssignment(AssignmentBase):
             ``AEQ_ELEMENTWISE_CPUS`` environment variable or ``parameters.yml``, defaulting to at most
             8 threads
 
-            **path_files** (:obj:`str` or :obj:`Path`, `Optional`): File for every class's shortest-path trees
-            from all iterations, with their weights. Read it with :class:`PathFiles` for select link on any link
-            set after the run. Node-based graphs only.
+            **path_files** (:obj:`str` or :obj:`Path`, `Optional`): Zip file to save every class's shortest-path
+            trees in, for select link after the run with :class:`PathFiles`. Node-based graphs only.
         """
         defaults = self.parameters["assignment"]["equilibrium"]
         if max_iterations is None:
@@ -433,7 +431,7 @@ class TrafficAssignment(AssignmentBase):
         fields = self._validate_network_configuration(network)
 
         self.max_iter = max_iterations
-        self.path_files = None if path_files is None else Path(path_files)
+        self.path_files = path_files
         self.rgap_target = float(rgap)
         self.bfw_conjugacy = bfw_conjugacy.lower()
         self.steps_below_needed_to_terminate = steps_below_needed_to_terminate

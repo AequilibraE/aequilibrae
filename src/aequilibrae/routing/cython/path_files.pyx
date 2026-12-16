@@ -1,5 +1,4 @@
 # cython: language_level=3
-"""Path-file trees: merged during assignment, then select link over them, one pass per origin for all iterations."""
 
 import numpy as np
 
@@ -10,28 +9,14 @@ from libcpp.vector cimport vector
 
 
 cdef class TreeArchive:
-    """Every origin's shortest-path trees from all iterations so far, merged by the AoN workers as they search."""
-
     def __init__(self, size_t zones, size_t states, int cores):
         self.archive.init(zones, states)
         self.cores = cores
 
-    @property
-    def iterations(self):
-        return self.archive.iteration_count()
-
-    @property
-    def exceptions(self):
-        return self.archive.exception_count()
-
     def export(self, iterations):
-        """The trees of the given iterations (zero-based), which become bits 0, 1, ...
-
-        Returns the base [zones, states], exception offsets per origin, and exception states, ranks and bits.
-        """
         cdef vector[size_t] chosen = [int(i) for i in iterations]
         cdef size_t zones = self.archive.zone_count(), states = self.archive.state_count()
-        cdef size_t words = max(1, (chosen.size() + 63) // 64)
+        cdef size_t words = (chosen.size() + 63) // 64
         cdef vector[CppOriginTrees] trees
         cdef CppTreeArchive *archive = &self.archive
         cdef Py_ssize_t origin
@@ -82,7 +67,6 @@ def select_link_from_trees(
     const uint8_t[:, ::1] members,
     int cores,
 ):
-    """Return the selected OD pairs (set, demand entry, share of its demand) and link loads [sets, links, fields]."""
     cdef CppPathFileTrees trees
     cdef CppPathFileDemand demand
     cdef CppPathFileSelection selection

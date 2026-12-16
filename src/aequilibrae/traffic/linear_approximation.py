@@ -10,7 +10,7 @@ from scipy.optimize import root_scalar
 
 from aequilibrae.routing.cython.parallel_numpy import linear_combination_1d, sum_a_times_b_minus_c
 from aequilibrae.traffic.assignment_context import AssignmentInputs, AssignmentState
-from aequilibrae.traffic.path_files import PathFileWriter
+from aequilibrae.traffic.path_files import save_path_files
 
 if TYPE_CHECKING:
     from aequilibrae.traffic.assignment_context import PreparedTrafficClass
@@ -110,11 +110,6 @@ class LinearApproximation(WorkerThread):
         self.previous_step_direction: dict[str, AssignmentState] = {}
         self.spare_direction: dict[str, AssignmentState] = {}
         self.inputs: dict[str, AssignmentInputs] = {}
-        self.path_files = getattr(assig_spec, "path_files", None)
-        self.path_writer: PathFileWriter | None = None
-        # Weight of each iteration's AoN in the result, for path files. See _track_direction_weights.
-        self.aon_weights = None
-        self._weights: dict[str, np.ndarray] = {}
         self.blend_options = {"cores": self.elementwise_cores, "threading_threshold": self.threading_threshold}
 
     def calculate_conjugate_stepsize(self):
@@ -479,11 +474,6 @@ class LinearApproximation(WorkerThread):
             self.step_direction_flow += self.preload
 
     def _track_direction_weights(self):
-        """Apply this iteration's direction step to vectors of AoN weights, exactly as to the loads.
-
-        The result is then a known mix of every iteration's AoN. The convergence report cannot rebuild it:
-        an FW step and a CFW step with zero conjugate weight log the same betas but rotate buffers differently.
-        """
         w = self._weights
         aon = np.zeros(self.max_iter + 1)
         aon[self.iter] = 1.0
@@ -536,7 +526,6 @@ class LinearApproximation(WorkerThread):
         self.threading_threshold = self.assig.threading_threshold
         self.blend_options = {"cores": self.elementwise_cores, "threading_threshold": self.threading_threshold}
 
-        self.path_writer = None if self.path_files is None else PathFileWriter(self.path_files)
         for c in self.traffic_classes:
             inputs = AssignmentInputs(
                 c.graph,
@@ -549,11 +538,9 @@ class LinearApproximation(WorkerThread):
                 field_values=c.fields.__getitem__,
                 skim_fields=c.configuration.skimming,
                 cost_name=c.configuration.cost,
-                record_trees=self.path_files is not None,
+                record_trees=self.assig.path_files is not None,
             )
             self.inputs[c._id] = inputs
-            if self.path_writer is not None:
-                self.path_writer.add(c, inputs)
             for results in (c.results, c._aon_results):
                 results.bind(inputs.make_state(self.elementwise_cores, self.threading_threshold), inputs.class_names)
 
@@ -682,9 +669,9 @@ class LinearApproximation(WorkerThread):
             msg = f"Equilibrium Assignment - Iteration: {self.iter}/{self.max_iter} - RGap: {self.rgap:.6}"
             self.signal.emit(["set_text", msg])
 
-        self.aon_weights = self._weights["result"][1 : self.iter + 1].copy()
-        if self.path_writer is not None:
-            self.path_writer.save(self.aon_weights)
+        if self.assig.path_files is not None:
+            weights = self._weights["result"][1 : self.iter + 1]
+            save_path_files(self.assig.path_files, self.traffic_classes, self.inputs, weights)
 
         if self.congested_time is not None:
             congested_time = self.congested_time.copy()

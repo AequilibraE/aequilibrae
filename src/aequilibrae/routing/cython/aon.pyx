@@ -265,16 +265,11 @@ cdef class PreparedAoN:
             self.__prepare_tree_recorder()
 
     def __prepare_tree_recorder(self):
-        """Each origin's tree as one byte per state: its incoming link's position at its head."""
-        if not isinstance(self.context, NodeBasedContext):
-            raise NotImplementedError("Path files need node-based routing")
         heads = np.asarray(self.context.heads, dtype=np.int64)
         by_head = np.argsort(heads, kind="stable")
         starts = np.searchsorted(heads[by_head], np.arange(self.context.node_count))
         ranks = np.empty(heads.size, dtype=np.int64)
         ranks[by_head] = np.arange(heads.size) - starts[heads[by_head]]
-        if ranks.size and ranks.max() >= 255:
-            raise ValueError("Path files need fewer than 255 links entering each node")
         self.link_ranks_buffer = ranks.astype(np.uint8)
         self.tree_rows_buffer = np.empty((self.worker_views.size(), self.context.state_count), dtype=np.uint8)
         self.trees = TreeArchive(self.zone_count, self.context.state_count, self.cores)
