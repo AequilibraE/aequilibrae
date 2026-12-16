@@ -94,7 +94,7 @@ void load_selected_paths(const SearchResults<Cost> &results,
     return;
   }
 
-  std::fill_n(loading.state_loads, loading.state_count * classes, T{0});
+  clear_state_loads<DemandRow>(results, loading);
   bool has_selected_demand = false;
 
   for (std::size_t entry = 0; entry < query.entry_count(); ++entry) {
