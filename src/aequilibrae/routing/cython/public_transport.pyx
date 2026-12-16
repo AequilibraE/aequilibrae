@@ -344,7 +344,8 @@ class HyperpathGenerating:
         """
         Saves the assignment results to results_database.sqlite
 
-        Method fails if table exists
+        If the requested name is taken, the result is saved under a randomised
+        name and a warning is logged.
 
         :Arguments:
             **table_name** (:obj:`str`): Name of the table to hold this assignment result.

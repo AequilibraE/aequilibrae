@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from dataclasses import asdict
 
 import pandas as pd
 import pytest
@@ -64,12 +65,9 @@ def test_create_stores_non_finite_report_values_as_null(results):
     assert record.procedure_report == '{"convergence": {"rgap": [null, 0.5], "alpha": [0.25, null]}}'
 
 
-def test_create_validates_input_and_does_not_replace_resources(results):
-    table, results_connection = results
-    table.create("existing", assignment_frame())
+def test_create_validates_input(results):
+    table, _ = results
 
-    with pytest.raises(ValueError, match="already exists"):
-        table.create("existing", assignment_frame())
     with pytest.raises(TypeError, match="pandas DataFrame"):
         table.create("not_a_frame", {"value": [1]})
 
@@ -77,8 +75,57 @@ def test_create_validates_input_and_does_not_replace_resources(results):
     with pytest.raises(ValueError, match="collides"):
         table.create("collision", colliding_index)
 
-    assert results_connection.execute("SELECT count(*) FROM existing").fetchone()[0] == 2
     assert "collision" not in table
+
+
+@pytest.mark.parametrize("requested_name", ["existing", "EXISTING"])
+def test_create_keeps_both_results_on_name_conflict(results, requested_name, caplog):
+    table, conn = results
+    original_name = "existing"
+    original_data = assignment_frame()
+    new_data = original_data * 2
+
+    original_record = table.create(original_name, original_data, description="Original")
+    new_record = table.create(requested_name, new_data, description="New")
+    saved_name = new_record.table_name
+
+    assert saved_name.casefold() != original_name.casefold()
+    expected_warning = f"Result name {requested_name!r} already exists! Saved new result as {saved_name!r}"
+    assert expected_warning in caplog.messages
+
+    assert asdict(table.get(original_name)) == asdict(original_record)
+    assert new_record.description == "New"
+    pd.testing.assert_frame_equal(table.get_results(original_name), original_data.reset_index())
+    pd.testing.assert_frame_equal(table.get_results(saved_name), new_data.reset_index())
+
+    table_names = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert table_names == {"results", original_name, saved_name}
+
+    for name in (original_name, saved_name):
+        assert conn.execute("SELECT 1 FROM pragma_index_list(?)", (name,)).fetchone() is not None
+
+
+def test_create_uses_alternate_name_when_only_metadata_conflicts(results):
+    table, conn = results
+    original = table.create("flows", assignment_frame())
+    conn.execute("DROP TABLE flows")
+
+    record = table.create("flows", assignment_frame() * 2)
+
+    assert record.table_name != "flows"
+    assert asdict(table.get("flows")) == asdict(original)
+    assert not table.table_exists("flows")
+    assert table.table_exists(record.table_name)
+
+
+def test_create_rolls_back_data_table_if_metadata_fails(results):
+    table, conn = results
+
+    with pytest.raises(TypeError, match="not JSON serializable"):
+        table.create("flows", assignment_frame(), procedure_report={"invalid": object()})
+
+    assert conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall() == [("results",)]
+    assert len(table) == 0
 
 
 def test_delete_requires_absent_data_and_delete_result_removes_both(results):

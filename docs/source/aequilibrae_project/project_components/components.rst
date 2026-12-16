@@ -345,6 +345,7 @@ otherwise, provide ``index_name`` explicitly.
     # We can add a new matrix
     >>> demand = matrices.get_matrix("demand_mc.omx", subset=["car", "trucks"])
     >>> matrices.save_matrix("demand_copy.omx", demand)
+    'demand_copy.omx'
     
     # If you're unsure if you have a matrix in your project, you can check if it exists.
     # This function will return `True` or `False`.

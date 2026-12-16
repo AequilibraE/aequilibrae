@@ -1,8 +1,7 @@
 import logging
 import socket
 from collections.abc import Mapping
-from os import path
-from typing import TYPE_CHECKING, Literal, Optional, overload
+from typing import TYPE_CHECKING, Any, Literal, Optional, overload
 
 import numpy as np
 import pandas as pd
@@ -543,10 +542,12 @@ class TrafficAssignment(AssignmentBase):
         logger.info("Traffic Assignment specification")
         logger.info(self._config)
 
-    def save_results(self, table_name: str, keep_zero_flows=True, project=None) -> None:
-        """Saves the assignment results to results_database.sqlite
+    def save_results(self, table_name: str, keep_zero_flows=True, project=None) -> Any:
+        """
+        Save the assignment results to results_database.sqlite.
 
-        Method fails if table exists
+        If the requested name is taken, the result is saved under a randomised
+        name and a warning is logged.
 
         :Arguments:
             **table_name** (:obj:`str`): Name of the table to hold this assignment result
@@ -555,6 +556,8 @@ class TrafficAssignment(AssignmentBase):
 
             **project** (:obj:`Project`, *Optional*): Project we want to save the results to.
             Defaults to the explicitly supplied constructor project
+
+        :returns: The result metadata record, including the actual table name.
         """
 
         df = self.results()
@@ -648,7 +651,11 @@ class TrafficAssignment(AssignmentBase):
         }
 
     def save_skims(self, matrix_name: str, which_ones="final", format="omx", project=None) -> list[str]:
-        """Saves the skims (if any) to the project's matrix folder
+        """
+        Saves the skims (if any) to the project's matrix folder.
+
+        If the requested name is taken, the result is saved under a randomised
+        name and a warning is logged.
 
         :Arguments:
             **matrix_name** (:obj:`str`): Base file name for the matrices, suffixed with each traffic class ID
@@ -667,51 +674,38 @@ class TrafficAssignment(AssignmentBase):
         """
         if which_ones not in ("final", "blended", "all"):
             raise ValueError("which_ones must be final, blended or all")
-        file_names = []
+
         mat_format = format.lower()
         if mat_format != "omx":
             raise ValueError("Only OMX matrix files are supported")
 
         project = self._resolve_project(project)
-
         mats = project.matrices
+        file_names = []
 
         for cls in self._class_states:
             file_name = f"{matrix_name}_{cls.configuration.name}.{mat_format}"
 
-            export_name = mats.folder / file_name
-
-            if path.isfile(export_name):
-                raise FileExistsError(f"{file_name} already exists. Choose a different name or matrix format")
-
-            avg_skims = {} if cls.results.skims is None else cls.results.skims.matrices
+            blended = cls.results.skims
             final = cls.congested_skims if cls.congested_skims is not None else cls._aon_results.skims
-            last_skims = {} if final is None else final.matrices
 
-            names = []
-            if which_ones in ["final", "all"]:
-                for core in last_skims:
-                    names.append(f"{core}_final")
-
-            if which_ones in ["blended", "all"]:
-                for core in avg_skims:
-                    names.append(f"{core}_blended")
-
-            if not names:
-                continue
-            # Assembling a single final skim file can be done like this
-            # We will want only the time for the last iteration and the distance averaged out for all iterations
+            # Assemble a single skim file, for example with time from the last iteration
+            # and distance averaged across all iterations.
             output_matrices = {}
-            if which_ones in ["final", "all"]:
-                output_matrices.update({f"{core}_final": values for core, values in last_skims.items()})
-            if which_ones in ["blended", "all"]:
-                output_matrices.update({f"{core}_blended": values for core, values in avg_skims.items()})
+            if which_ones in ("final", "all") and final is not None:
+                output_matrices.update({f"{core}_final": values for core, values in final.matrices.items()})
+            if which_ones in ("blended", "all") and blended is not None:
+                output_matrices.update({f"{core}_blended": values for core, values in blended.matrices.items()})
+
+            if not output_matrices:
+                continue
+
             out_skims = AequilibraeMatrix(index=cls.configuration.demand.index)
             out_skims.update(output_matrices)
             description = f"Skimming for assignment procedure. Class {cls.configuration.name}"
             out_skims.metadata["description"] = description
 
-            mats.save_matrix(
+            saved_name = mats.save_matrix(
                 file_name=file_name,
                 matrix=out_skims,
                 procedure_id=self.procedure_id,
@@ -719,7 +713,7 @@ class TrafficAssignment(AssignmentBase):
                 procedure="Traffic Assignment",
                 description=description,
             )
-            file_names.append(file_name)
+            file_names.append(saved_name)
 
         return file_names
 
@@ -766,31 +760,28 @@ class TrafficAssignment(AssignmentBase):
             description=description,
         )
 
-    def save_select_link_matrices(self, matrix_name: str, project=None) -> None:
+    def save_select_link_matrices(self, matrix_name: str, project=None) -> str | None:
         """
-        Saves the Select Link matrices for each TrafficClass in the current TrafficAssignment class
-        into OMX format.
+        Saves the Select Link matrices for each TrafficClass in the current
+        TrafficAssignment class into OMX format.
+
+        If the requested name is taken, the result is saved under a randomised
+        name and a warning is logged.
 
         :Arguments:
-            **name** (:obj:`str`): name of the matrices
+            **matrix_name** (:obj:`str`): Requested file name without the .omx extension.
 
             **project** (:obj:`Project`, *Optional*): Project we want to save the results to.
             Defaults to the explicitly supplied constructor project
+
+        :returns: The saved file name, or None if there were no matrices to save.
         """
         project = self._resolve_project(project)
 
-        mats = project.matrices
-
-        file_name = f"{matrix_name}.omx"
-
-        export_name = mats.folder / file_name
-
-        if path.isfile(export_name):
-            raise FileExistsError(f"{file_name} already exists. Choose a different name or matrix format")
-
         selected_classes = [cls for cls in self._class_states if cls.results.select_link_od is not None]
         if not selected_classes:
-            return
+            return None
+
         centroids = selected_classes[0].configuration.demand.index
         matrices = {}
         for cls in selected_classes:
@@ -803,16 +794,22 @@ class TrafficAssignment(AssignmentBase):
                     # Classes share the export's centroid order, so sparse
                     # coordinates do not need remapping.
                     matrices[key] = matrix.copy()
+
         if not matrices:
-            return
+            return None
+
         out_skims = AequilibraeSparseMatrix(index=centroids)
         out_skims.update(matrices)
-        out_skims.metadata["description"] = f"Select link matrix from procedure ID {self.procedure_id}_sl."
-        out_skims.save_as_omx(export_name)
+
+        return project.matrices.save_matrix(
+            file_name=f"{matrix_name}.omx",
+            matrix=out_skims,
+            description=f"Select link matrix from procedure ID {self.procedure_id}_sl.",
+        )
 
     def save_select_link_results(self, name: str) -> None:
         """
-        Saves both the Select Link matrices and flow results at the same time, using the same name.
+        Save both the Select Link matrices and flow results with the same requested base name.
 
         :Arguments:
             **name** (:obj:`str`): name of the matrices

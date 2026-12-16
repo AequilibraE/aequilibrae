@@ -139,9 +139,11 @@ class TransitAssignment(AssignmentBase):
         logger.info(self._config)
 
     def save_results(self, table_name: str, keep_zero_flows=True, project=None) -> None:
-        """Saves the assignment results to results_database.sqlite
+        """
+        Saves the assignment results to results_database.sqlite
 
-        Method fails if table exists
+        If the requested name is taken, the result is saved under a randomised
+        name and a warning is logged.
 
         :Arguments:
             **table_name** (:obj:`str`): Name of the table to hold this assignment result

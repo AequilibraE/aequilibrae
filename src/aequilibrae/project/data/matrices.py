@@ -2,6 +2,7 @@ import logging
 import os
 import uuid
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, Sequence, overload
 
 import openmatrix as omx
@@ -138,23 +139,25 @@ class Matrices:
     def save_matrix(
         self,
         file_name: str,
-        matrix: AequilibraeMatrix | MatrixStore,
+        matrix: AequilibraeMatrix | AequilibraeSparseMatrix | MatrixStore,
         *,
         procedure: str | None = None,
         procedure_id: str | None = None,
         timestamp: str | None = None,
         description: str | None = None,
-    ):
+    ) -> str:
         """
         Export a matrix and its metadata to a new OMX file.
 
-        File system operations cannot be rolled back as part of the database transaction.
-        Supplied metadata overrides the exported attributes without changing the source matrix.
+        If the requested name is taken, the matrix is saved under a randomised
+        name in the same directory and a warning is logged. Supplied metadata
+        overrides the exported attributes.
 
         :Arguments:
             **file_name** (:obj:`str`): OMX file name relative to the project's matrix directory.
 
-            **matrix** (:obj:`AequilibraeMatrix` or :obj:`MatrixStore`): Matrix to export.
+            **matrix** (:obj:`AequilibraeMatrix`, :obj:`AequilibraeSparseMatrix`, or
+            :obj:`MatrixStore`): Matrix to export.
 
             **procedure** (:obj:`str`, *Optional*): Producing procedure name.
 
@@ -165,32 +168,44 @@ class Matrices:
             **description** (:obj:`str`, *Optional*): Human-readable description.
 
         Omitted metadata retains the source matrix's corresponding attributes.
-        """
-        path = self.folder / file_name
-        suffix = path.suffix
-        if suffix != ".omx":
-            raise ValueError("Only OMX (.omx) matrices are supported")
-        if path.exists():
-            raise FileExistsError(f"There is already a matrix of name ({file_name}). It must be unique.")
 
-        temporary = path.with_name(f".{path.stem}.{uuid.uuid4().hex}.tmp{suffix}")
-        try:
-            matrix.save_as_omx(temporary)
-            metadata = {
-                key: value
-                for key, value in {
-                    "procedure": procedure,
-                    "procedure_id": procedure_id,
-                    "timestamp": timestamp,
-                    "description": description,
-                }.items()
-                if value is not None
-            }
-            if metadata:
-                with omx.open_file(temporary, mode="a") as exported:
-                    exported.attrs.update(metadata)
-            os.replace(temporary, path)
-        except BaseException:
-            if temporary.exists():
-                temporary.unlink()
-            raise
+        :returns: The OMX file name actually used.
+        """
+        requested_name = Path(file_name)
+        destination = self.folder / requested_name
+        if destination.suffix != ".omx":
+            raise ValueError("Only OMX (.omx) matrices are supported")
+
+        metadata = {
+            "procedure": procedure,
+            "procedure_id": procedure_id,
+            "timestamp": timestamp,
+            "description": description,
+        }
+        metadata_overrides = {key: value for key, value in metadata.items() if value is not None}
+
+        # Stage on the destination filesystem, out of the matrix catalogue until export is complete.
+        with TemporaryDirectory(dir=destination.parent, prefix=".aeq-") as staging_directory:
+            staged_path = Path(staging_directory) / f"matrix_{uuid.uuid4().hex}.omx"
+            matrix.save_as_omx(staged_path)
+
+            if metadata_overrides:
+                with omx.open_file(staged_path, mode="a") as exported:
+                    exported.attrs.update(metadata_overrides)
+
+            # Check after export to catch files created while it was in progress.
+            # The check and rename are not atomic together.
+            saved_name = requested_name
+            if os.path.lexists(destination):
+                saved_name = requested_name.with_name(staged_path.name)
+                while os.path.lexists(self.folder / saved_name):
+                    saved_name = requested_name.with_name(f"matrix_{uuid.uuid4().hex}.omx")
+
+            staged_path.rename(self.folder / saved_name)
+
+        if saved_name != requested_name:
+            logger.warning(
+                "Matrix file %r already exists! Saved new matrix as %r", str(requested_name), str(saved_name)
+            )
+
+        return str(saved_name)

@@ -56,8 +56,11 @@ class Results(NonSpatialProjectTable):
         """
         Create one table and its metadata record.
 
+        If the requested name is taken, the table is kept under a randomised
+        name and a warning is logged.
+
         :Arguments:
-            **table_name** (:obj:`str`): Unique SQLite table name.
+            **table_name** (:obj:`str`): Requested SQLite table name.
 
             **data** (:obj:`pandas.DataFrame`): Result values to persist.
 
@@ -88,35 +91,53 @@ class Results(NonSpatialProjectTable):
         """
         if not isinstance(data, pd.DataFrame):
             raise TypeError("data must be a pandas DataFrame")
-        if table_name in self or self.table_exists(table_name):
-            raise ValueError(f"A result record or table named {table_name!r} already exists")
+
+        requested_table = escape_identifier(table_name)
+        staged_name = f"{table_name}_{uuid.uuid4().hex}"
+        staged_table = escape_identifier(staged_name)
 
         frame, index_names = format_dataframe(data, include_index=index)
-        table = escape_identifier(table_name)
+        column_types = df_sqlite_types(frame, dtype or {})
+        escaped_columns = {column: escape_identifier(column) for column in column_types}
 
-        columns_to_types = df_sqlite_types(frame, dtype or {})
-        columns_to_escaped = {col: escape_identifier(col) for col in columns_to_types.keys()}
+        # Match the row values to the order of the SQL columns.
+        frame = frame[list(column_types)]
 
-        # Reorder to match
-        frame = frame[list(columns_to_types.keys())]
-
-        definitions = ", ".join(f"{columns_to_escaped[column]} {dtype}" for column, dtype in columns_to_types.items())
-        placeholders = ",".join("?" for _ in columns_to_types)
-        insert_sql = f"INSERT INTO {table} ({','.join(columns_to_escaped.values())}) VALUES ({placeholders})"
+        definitions = ", ".join(f"{escaped_columns[column]} {sql_type}" for column, sql_type in column_types.items())
+        insert_columns = ", ".join(escaped_columns.values())
+        placeholders = ", ".join("?" for _ in column_types)
+        insert_sql = f"INSERT INTO {staged_table} ({insert_columns}) VALUES ({placeholders})"
 
         with self._connection.transaction() as conn:
-            conn.execute(f"CREATE TABLE {table} ({definitions})")
+            conn.execute(f"CREATE TABLE {staged_table} ({definitions})")
             conn.executemany(insert_sql, frame.itertuples(index=False, name=None))
 
             if index:
                 index_columns = ", ".join(escape_identifier(col) for col in index_names)
-                index_name = escape_identifier(f"aeq_{table_name}_idx")
+                index_name = escape_identifier(f"aeq_{staged_name}_idx")
+                conn.execute(_CREATE_INDEX_SQL.format(index=index_name, table=staged_table, columns=index_columns))
 
-                conn.execute(_CREATE_INDEX_SQL.format(index=index_name, table=table, columns=index_columns))
+            # Check after acquiring SQLite's write lock. Schema identifiers are case-insensitive.
+            name_conflict = conn.execute(
+                """
+                SELECT 1 FROM sqlite_master
+                WHERE name = ? COLLATE NOCASE AND type IN ('table', 'view', 'index')
+                UNION ALL
+                SELECT 1 FROM results
+                WHERE table_name = ? COLLATE NOCASE
+                LIMIT 1
+                """,
+                (table_name, table_name),
+            ).fetchone()
 
-        try:
+            if name_conflict is None:
+                conn.execute(f"ALTER TABLE {staged_table} RENAME TO {requested_table}")
+                saved_name = table_name
+            else:
+                saved_name = staged_name
+
             self.insert(
-                table_name=table_name,
+                table_name=saved_name,
                 procedure=procedure,
                 procedure_id=procedure_id,
                 procedure_report=json.dumps(_non_finite_to_none(procedure_report), allow_nan=False),
@@ -126,15 +147,12 @@ class Results(NonSpatialProjectTable):
                 year=year,
                 reference_table=reference_table,
             )
-        except BaseException as primary:
-            try:
-                with self._connection.transaction() as conn:
-                    conn.execute(f"DROP TABLE {table}")
-            except BaseException as cleanup:
-                primary.add_note(f"unregistered result table {table_name!r} remains: {cleanup!r}")
-            raise
+            record = self.get(saved_name)
 
-        return self.get(table_name)
+        if name_conflict is not None:
+            logger.warning("Result name %r already exists! Saved new result as %r", table_name, saved_name)
+
+        return record
 
     def get_results(self, table_name: str) -> pd.DataFrame:
         """Read a result table into a DataFrame.

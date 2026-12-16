@@ -125,13 +125,18 @@ def test_save_matrix_persists_metadata_without_changing_source(matrix_table, sou
         "description": "Exported demand",
     }
 
-    matrix_table.save_matrix("exported.omx", source_matrix, **metadata)
+    requested_name = "exported.omx"
+    saved_name = matrix_table.save_matrix(requested_name, source_matrix, **metadata)
 
-    assert matrix_table.get_available_matrices_and_metadata()["exported.omx"] == metadata
+    assert saved_name == requested_name
+    assert not list(matrix_table.folder.glob(".aeq-*"))
+    assert matrix_table.get_available_matrices_and_metadata()[saved_name] == metadata
+
     assert set(source_matrix.metadata) == set(original_metadata)
     for key, value in original_metadata.items():
         np.testing.assert_equal(source_matrix.metadata[key], value)
-    with matrix_table.get_matrix("exported.omx") as exported:
+
+    with matrix_table.get_matrix(saved_name) as exported:
         np.testing.assert_array_equal(exported["demand"], source_matrix["demand"])
         assert exported.matrix_metadata("demand")["purpose"] == "work"
 
@@ -220,25 +225,54 @@ def test_create_rejects_other_formats(matrix_table, source_matrix, extension):
     assert f"demand{extension}" not in matrix_table.get_available_matrices_and_metadata()
 
 
-def test_create_does_not_overwrite_existing_file(matrix_table, source_matrix):
-    path = matrix_table.folder / "demand.omx"
-    path.write_bytes(b"existing")
-    with pytest.raises(FileExistsError):
-        matrix_table.save_matrix(path.name, source_matrix)
-    assert path.read_bytes() == b"existing"
+@pytest.mark.parametrize("during_export", [False, True], ids=["existing", "created-during-export"])
+def test_save_matrix_preserves_existing_file(matrix_table, source_matrix, during_export, monkeypatch, caplog):
+    requested_path = matrix_table.folder / "demand.omx"
+    existing_content = b"existing"
+    description = "New export"
+
+    if during_export:
+        save_as_omx = source_matrix.save_as_omx
+
+        def export_then_create_conflict(staged_path):
+            assert staged_path != requested_path
+            assert not requested_path.exists()
+
+            save_as_omx(staged_path)
+            requested_path.write_bytes(existing_content)
+
+        monkeypatch.setattr(source_matrix, "save_as_omx", export_then_create_conflict)
+    else:
+        requested_path.write_bytes(existing_content)
+
+    saved_name = matrix_table.save_matrix(requested_path.name, source_matrix, description=description)
+
+    assert saved_name != requested_path.name
+    assert requested_path.read_bytes() == existing_content
+    expected_warning = f"Matrix file {requested_path.name!r} already exists! Saved new matrix as {saved_name!r}"
+    assert expected_warning in caplog.messages
+    assert not list(matrix_table.folder.glob(".aeq-*"))
+
+    with matrix_table.get_matrix(saved_name) as exported:
+        np.testing.assert_array_equal(exported["demand"], source_matrix["demand"])
+        assert exported.metadata["description"] == description
 
 
 def test_create_removes_partial_export(matrix_table, source_matrix, monkeypatch):
-    def fail(path):
-        path.write_bytes(b"partial")
+    requested_name = "demand.omx"
+
+    def fail_export(staged_path):
+        staged_path.write_bytes(b"partial")
         raise OSError("export failed")
 
-    monkeypatch.setattr(source_matrix, "save_as_omx", fail)
+    monkeypatch.setattr(source_matrix, "save_as_omx", fail_export)
+
     with pytest.raises(OSError, match="export failed"):
-        matrix_table.save_matrix("demand.omx", source_matrix)
-    assert not (matrix_table.folder / "demand.omx").exists()
-    assert not list(matrix_table.folder.glob(".demand.*.tmp.omx"))
-    assert "demand" not in matrix_table.get_available_matrices_and_metadata()
+        matrix_table.save_matrix(requested_name, source_matrix)
+
+    assert not (matrix_table.folder / requested_name).exists()
+    assert not list(matrix_table.folder.glob(".aeq-*"))
+    assert requested_name not in matrix_table.get_available_matrices_and_metadata()
 
 
 @pytest.mark.parametrize("subset", [None, ["demand"]])
