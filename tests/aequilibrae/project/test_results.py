@@ -100,13 +100,16 @@ def test_delete_requires_absent_data_and_delete_result_removes_both(results):
 
 def test_clear_update_and_sync_reconcile_metadata_and_data(results):
     table, results_connection = results
+    table.create("existing_result", assignment_frame(), description="Keep this metadata")
     table.create("result_with_missing_data", assignment_frame())
     results_connection.execute("DROP TABLE result_with_missing_data")
+    results_connection.execute("CREATE VIEW result_with_missing_data AS SELECT * FROM existing_result")
     results_connection.execute("CREATE TABLE orphan (link_id INTEGER, value REAL)")
 
     table.sync()
 
     assert "result_with_missing_data" not in table
+    assert table.get("existing_result").description == "Keep this metadata"
     assert "orphan" in table
     assert table.get("orphan").procedure == ""
     assert "results" not in table

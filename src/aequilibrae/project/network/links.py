@@ -1,5 +1,6 @@
 import logging
-from typing import Any, Mapping
+from collections.abc import Iterator, Mapping
+from typing import Any
 
 import pandas as pd
 
@@ -50,7 +51,7 @@ class Links(SpatialProjectTable):
             raise ValueError("for links either a_node and b_node, or geometry must be provided")
         return super()._prepare_insert(values=values)
 
-    def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> list[tuple[Any, ...]]:
+    def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> Iterator[tuple[Any, ...]]:
         if not (("a_node" in value_columns and "b_node" in value_columns) or "geometry" in value_columns):
             raise ValueError("for links either a_node and b_node, or geometry must be provided")
         return super()._prepare_rows(frame=frame, value_columns=value_columns)

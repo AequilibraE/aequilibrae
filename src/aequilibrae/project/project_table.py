@@ -375,7 +375,7 @@ class ProjectTable(ABC):
             conn.executemany(self._update_statement(columns), rows)
 
         self._invalidate()
-        return len(rows)
+        return len(frame)
 
     def delete_from(self, keys: list[Any], allow_missing: bool = False) -> int:
         """
@@ -401,7 +401,7 @@ class ProjectTable(ABC):
                 )
 
         with self._connection.transaction() as conn:
-            conn.executemany(self._delete_sql, [(key,) for key in keys])
+            conn.executemany(self._delete_sql, ((key,) for key in keys))
 
         self._invalidate()
         return len(keys)
@@ -419,13 +419,13 @@ class ProjectTable(ABC):
         row.update((column, value) for column, value in values.items() if value is not None)
         return row
 
-    def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> list[tuple[Any, ...]]:
-        """Convert DataFrame records into SQLite parameter rows."""
+    def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> Iterator[tuple[Any, ...]]:
+        """Iterate over DataFrame records as SQLite parameter rows."""
         if self.key not in frame.columns:
             raise ValueError(f"table key ({self.key}) not found in dataframe columns ({frame.columns})")
 
         frame = frame[list(value_columns)].fillna(self.defaults)
-        return list(frame.itertuples(index=False, name=None))
+        return frame.itertuples(index=False, name=None)
 
     def _insert_statement(self, columns: tuple[str, ...]) -> str:
         """Return the INSERT statement for a column shape."""
@@ -479,7 +479,7 @@ class ProjectTable(ABC):
 
                 # Only a shorter final batch needs a different statement.
                 if len(batch) < batch_size:
-                    values = ",".join("(?)" for _ in range(batch_size))
+                    values = ",".join("(?)" for _ in range(len(batch)))
                     sql = self._non_existant_id_sql.format(values=values)
 
                 with closing(conn.execute(sql, batch)) as cursor:
@@ -569,7 +569,7 @@ class SpatialProjectTable(ProjectTable):
     def _database_value(self, value: Any) -> Any:
         return value.wkb if isinstance(value, BaseGeometry) else value
 
-    def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> list[tuple[Any, ...]]:
+    def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> Iterator[tuple[Any, ...]]:
         """Convert bulk geometry values to WKB for SQLite bindings."""
         if "geometry" in value_columns:
             frame = frame.to_wkb()
