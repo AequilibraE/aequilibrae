@@ -16,8 +16,8 @@ Serena Metropolitan Area in Chile.
 # .. seealso::
 #     Several functions, methods, classes and modules are used in this example:
 #
-#     * :func:`aequilibrae.paths.graph`
-#     * :func:`aequilibrae.paths.route_choice`
+#     * :func:`aequilibrae.routing.graph`
+#     * :func:`aequilibrae.route_choice.route_choice`
 #     * :func:`aequilibrae.matrix.aequilibrae_matrix`
 
 # %%
@@ -27,7 +27,8 @@ from uuid import uuid4
 from tempfile import gettempdir
 from os.path import join
 
-from aequilibrae.utils.create_example import create_example
+from aequilibrae.examples import create_example
+from aequilibrae.utils import basic_config
 
 # sphinx_gallery_thumbnail_path = '../source/_images/plot_route_choice_assignment.png'
 
@@ -39,17 +40,10 @@ fldr = join(gettempdir(), uuid4().hex)
 project = create_example(fldr, "coquimbo")
 
 # %%
-import logging
-import sys
 
-# %%
+# We'll also apply a basic logging configuration.
 
-# When the project opens, we can tell the logger to direct all messages to the terminal as well
-logger = project.logger
-stdout_handler = logging.StreamHandler(sys.stdout)
-formatter = logging.Formatter("%(asctime)s;%(levelname)s ; %(message)s")
-stdout_handler.setFormatter(formatter)
-logger.addHandler(stdout_handler)
+basic_config()
 
 # %%
 # Model parameters
@@ -73,27 +67,21 @@ beta = 1.1
 nodes_of_interest = (71645, 74089, 77011, 79385)
 
 # %%
-# Let's build all graphs
-project.network.build_graphs()
-# We get warnings that several fields in the project are filled with NaNs.
+# Let's load the source network snapshot
+network = project.road.build_network()
+# Several fields in the project are filled with NaNs.
 # This is true, but we won't use those fields.
 
 # %%
-# We also see what graphs are available
-project.network.graphs.keys()
+# We also see what modes are available
+network.modes
 
 # %%
-# We grab the graph for cars
-graph = project.network.graphs["c"]
-
-# Let's say that utility is just a function of distance, so we build our 'utility' field as distance * theta
-graph.network = graph.network.assign(utility=graph.network.distance * theta)
-
-# Prepare the graph with all nodes of interest as centroids
-graph.prepare_graph(np.array(nodes_of_interest))
-
-# And set the cost of the graph the as the utility field just created
-graph.set_graph("utility")
+# Add the utility field to the source network before graph preparation.
+network.links["utility"] = network.links.distance * theta
+graph = network.build_graph(
+    mode="c", cost="utility", centroids=np.array(nodes_of_interest), compact=True
+)
 
 # %%
 # Mock demand matrix
@@ -101,14 +89,9 @@ graph.set_graph("utility")
 # We'll create a mock demand matrix with demand 1 for every zone and prepare it for computation.
 from aequilibrae.matrix import AequilibraeMatrix
 
-names_list = ["demand", "5x demand"]
-
-mat = AequilibraeMatrix()
-mat.create_empty(zones=graph.num_zones, matrix_names=names_list, memory_only=True)
-mat.index = graph.centroids[:]
-mat.matrices[:, :, 0] = np.full((graph.num_zones, graph.num_zones), 10.0)
-mat.matrices[:, :, 1] = np.full((graph.num_zones, graph.num_zones), 50.0)
-mat.computational_view()
+mat = AequilibraeMatrix(index=graph.centroids, index_name="zones")
+mat["demand"] = np.full((graph.num_zones, graph.num_zones), 10.0)
+mat["5x demand"] = np.full((graph.num_zones, graph.num_zones), 50.0)
 
 # %%
 # Create plot function
@@ -121,7 +104,7 @@ def plot_results(link_loads):
 
     link_loads = link_loads[link_loads["demand_tot"] > 0]
     max_load = link_loads["demand_tot"].max()
-    links = project.network.links.data
+    links = project.tables.links.data
     loaded_links = links.merge(link_loads, on="link_id", how="inner")
 
     loads_lyr = folium.FeatureGroup("link_loads")
@@ -142,11 +125,11 @@ def plot_results(link_loads):
 # Route Choice class
 # ------------------
 # Here we'll construct and use the Route Choice class to generate our route sets
-from aequilibrae.paths import RouteChoice
+from aequilibrae.route_choice import RouteChoice
 
 # %%
-# This object construct might take a minute depending on the size of the graph due to the construction of the compressed
-# link to network link mapping that's required. This is a one time operation per graph and is cached.
+# Graph construction has already prepared the compressed-link to network-link mapping.
+# RouteChoice reuses that mapping and snapshots the routing costs.
 rc = RouteChoice(graph)
 
 # Let's check the default parameters for the Route Choice class
@@ -154,7 +137,7 @@ print(rc.default_parameters)
 
 # %%
 # Let's add the demand. If it's not provided, link loading cannot be performed.
-rc.add_demand(mat)
+rc.set_demand(mat)
 
 # %%
 # It is highly recommended to set either ``max_routes`` or ``max_depth`` to prevent runaway results.
@@ -210,14 +193,14 @@ sl = rc.get_select_link_loading_results()
 sl
 
 # %%
-# We can also access the OD matrices for this link loading. These matrices are sparse and can be converted to
-# SciPy sparse matrices for ease of use. They're stored in a dictionary where the key is the matrix name concatenated
-# with the select link set name via an underscore.
+# We can also access the OD matrices for this link loading. These labelled matrices contain SciPy CSR arrays
+# for ease of use. They're stored in a dictionary keyed by select link set name, with demand fields
+# inside each matrix.
 rc.get_select_link_od_matrix_results()
 
 # %%
 od_matrix = rc.get_select_link_od_matrix_results()["sl1"]["demand"]
-od_matrix.to_scipy().toarray()
+od_matrix.toarray()
 
 # %%
 project.close()

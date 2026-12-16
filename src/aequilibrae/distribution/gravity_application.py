@@ -1,0 +1,299 @@
+import logging
+from datetime import datetime
+from time import perf_counter
+from uuid import uuid4
+
+import numpy as np
+import pandas as pd
+
+from aequilibrae.distribution.ipf import Ipf
+from aequilibrae.distribution.synthetic_gravity_model import SyntheticGravityModel
+from aequilibrae.matrix.aequilibrae_matrix import AequilibraeMatrix
+from aequilibrae.parameters import Parameters
+
+logger = logging.getLogger(__name__)
+
+
+class GravityApplication:
+    """Applies a synthetic gravity model.
+
+    Model is an instance of SyntheticGravityModel class.
+
+    Impedance is an instance of AequilibraeMatrix.
+
+    Vectors are a pandas DataFrame.
+
+    .. code-block:: python
+
+        >>> import pandas as pd
+        >>> from aequilibrae.distribution import SyntheticGravityModel, GravityApplication
+
+        >>> project = create_example(project_path)
+
+        # We define the model we will use
+        >>> model = SyntheticGravityModel()
+
+        # Before adding a parameter to the model, you need to define the model functional form
+        # You can select one of GAMMA, EXPO or POWER.
+        >>> model.function = "GAMMA"
+
+        # Only the parameter(s) applicable to the chosen functional form will have any effect
+        >>> model.alpha = 0.1
+        >>> model.beta = 0.0001
+
+        # We load the impedance matrix
+        >>> matrix = project.matrices.get_matrix("skims.omx", subset=["distance_blended"])
+
+        # We create the vectors we will use
+        >>> query = "SELECT zone_id, population, employment FROM zones;"
+        >>> with project.db_connection as conn:
+        ...     df = pd.read_sql(query, conn)
+        >>> df.sort_values(by="zone_id", inplace=True)
+        >>> df.set_index("zone_id", inplace=True)
+
+        # You create the vectors you would have
+        >>> df = df.assign(productions=df.population * 3.0)
+        >>> df = df.assign(attractions=df.employment * 4.0)
+        >>> vectors = df[["productions", "attractions"]]
+
+        # Balance the vectors
+        >>> vectors["attractions"] *= vectors["productions"].sum() / vectors["attractions"].sum()
+
+        # Create the problem object
+        >>> args = {"impedance": matrix,
+        ...         "vectors": vectors,
+        ...         "row_field": "productions",
+        ...         "model": model,
+        ...         "column_field": "attractions",
+        ...         "nan_as_zero":True
+        ...         }
+        >>> gravity = GravityApplication(**args)
+
+        # Solve and save the outputs
+        >>> gravity.apply()
+        >>> gravity.output.save_as_omx(project_path / 'matrices' / 'gravity_omx.omx')
+
+        >>> project.close()
+    """
+
+    def __init__(self, project=None, **kwargs):
+        """
+        Instantiates the IPF problem
+
+        :Arguments:
+            **model** (:obj:`SyntheticGravityModel`): Synthetic gravity model to apply
+
+            **impedance** (:obj:`AequilibraeMatrix`): Impedance matrix to be used
+
+            **vectors** (:obj:`pd.DataFrame`): Dataframe with data for row and column totals
+
+            **row_field** (:obj:`str`): Field name that contains the data for the row totals
+
+            **column_field** (:obj:`str`): Field name that contains the data for the column totals
+
+            **project** (:obj:`Project`, *Optional*): The Project supplying parameters and result ownership.
+
+            **core_name** (:obj:`str`, *Optional*): Name for the output matrix core. Defaults to "gravity"
+
+            **parameters** (:obj:`str`, *Optional*): Convergence parameters. Defaults to those in the parameter file
+
+            **nan_as_zero** (:obj:`bool`, *Optional*): If NaN values should be treated as zero. Defaults to ``True``
+
+        :Results:
+            **output** (:obj:`AequilibraeMatrix`): Result Matrix
+
+            **report** (:obj:`list`): Iteration and convergence report
+
+            **error** (:obj:`str`): Error description
+        """
+
+        self.project = project
+        self.__required_parameters = ["max trip length"]
+        self.__required_model = ["function", "parameters"]
+
+        self.parameters = kwargs.get("parameters", self.__get_parameters())
+
+        self.vectors = kwargs.get("vectors")
+        self.rows_ = kwargs.get("row_field", None)
+
+        self.cols_ = kwargs.get("column_field", None)
+
+        self.impedance: AequilibraeMatrix | None = kwargs.get("impedance")  # type:
+        self.model = kwargs.get("model")  # type: SyntheticGravityModel
+        self.core_name: str = kwargs.get("output_core", "gravity")
+        self.nan_as_zero = kwargs.get("nan_as_zero", False)
+        self.output = None  # type: AequilibraeMatrix
+        self.gap = np.inf
+        self.procedure_date = ""
+        self.procedure_id = ""
+        self.__ipf = None  # type: Ipf
+
+    def apply(self):
+        """Runs the Gravity Application instance as instantiated
+
+        Resulting matrix is the *output* class member
+        """
+        self.__check_data()
+        self.procedure_id = uuid4().hex
+        self.procedure_date = str(datetime.today())
+        t = perf_counter()
+        max_cost = self.parameters["max trip length"]
+
+        # We create the output
+        assert self.impedance is not None
+        self.output = AequilibraeMatrix(index=self.impedance.index, index_name=self.impedance.index_name)
+
+        value = self.impedance[self.impedance_core]
+        if self.nan_as_zero:
+            value = np.nan_to_num(value)
+
+        self.output[self.core_name] = value
+
+        # We apply the function
+        self.__apply_function()
+
+        # We zero those cells that have a trip length above the limit
+        if max_cost > 0:
+            values = self.output[self.core_name]
+            self.output[self.core_name] = (values < max_cost) * values
+
+        # We adjust the total of the self.output
+        values = self.output[self.core_name]
+        total_factor = np.nansum(self.vectors[self.rows_]) / np.nansum(values)
+        self.output[self.core_name] = values * total_factor
+
+        # And adjust with a fratar
+        self.__ipf = Ipf(
+            matrix=self.output,
+            vectors=self.vectors,
+            column_field=self.cols_,
+            row_field=self.rows_,
+            nan_as_zero=self.nan_as_zero,
+        )
+
+        # We use the model application parameters in case they were provided
+        # not the standard way of using this tool)
+        for p in self.__ipf.parameters:
+            if p in self.parameters:
+                self.__ipf.parameters[p] = self.parameters[p]
+
+        # apply Fratar
+        self.__ipf.fit()
+        self.output = self.__ipf.output
+        self.gap = self.__ipf.gap
+
+        self.report.extend(self.__ipf.report[1:] + ["", ""])
+        values = self.output[self.core_name]
+        self.report.append("Total of matrix: " + "{:15,.4f}".format(float(np.nansum(values))))
+        intrazonals = float(np.nansum(np.diagonal(values)))
+        self.report.append("Intrazonal flow: " + "{:15,.4f}".format(intrazonals))
+        self.report.append(f"Running time: {round(perf_counter() - t, 3)}")
+
+    def save_to_project(self, file_name: str, project=None) -> None:
+        """Saves the matrix output to the project file
+
+        :Arguments:
+            **file_name** (:obj:`str`): Name for the OMX matrix file
+
+            **project** (:obj:`Project`, *Optional*): Project we want to save the results to.
+            Defaults to the explicitly supplied constructor project
+        """
+
+        project = self.project if project is None else project
+        if project is None:
+            raise ValueError("An explicit project is required")
+        project.matrices.save_matrix(
+            file_name,
+            self.output,
+            procedure="Synthetic gravity trip distribution",
+            procedure_id=self.procedure_id,
+            timestamp=self.procedure_date,
+            description=f"Synthetic gravity trip distribution. {self.model.function}",
+        )
+
+    def __get_parameters(self):
+        par = self.project.parameters if self.project else Parameters().parameters
+        para = par["distribution"]["ipf"].copy()
+        para.update(par["distribution"]["gravity"])
+        return para
+
+    def __check_data(self):
+        self.report = ["  #####    GRAVITY APPLICATION    #####  ", ""]
+
+        if not isinstance(self.model, SyntheticGravityModel):
+            self.error_free = False
+            raise TypeError("Model is not an instance of SyntheticGravityModel")
+
+        self.report.append("Model specification:")
+        self.report.append("    Function: " + self.model.function)
+        if self.model.alpha is not None:
+            self.report.append("    alpha: " + str(self.model.alpha))
+
+        if self.model.beta is not None:
+            self.report.append("    beta: " + str(self.model.beta))
+
+        self.report.append("")
+
+        # check dimensions
+        # check data types
+        if not isinstance(self.vectors, pd.DataFrame):
+            raise TypeError("Row vector needs to be a Pandas DataFrame")
+
+        if not isinstance(self.impedance, AequilibraeMatrix):
+            raise TypeError("Impedance matrix needs to be an instance of AequilibraeMatrix")
+
+        if not np.array_equal(self.impedance.index, self.vectors.index):
+            raise ValueError("Indices from vectors do not match those from seed matrix")
+
+        if len(self.impedance) != 1:
+            raise ValueError("Impedance matrix must contain exactly one named matrix")
+        self.impedance_core = next(iter(self.impedance))
+
+        # check balancing:
+        sum_rows = np.nansum(self.vectors[self.rows_])
+        sum_cols = np.nansum(self.vectors[self.cols_])
+        if abs(sum_rows - sum_cols) > self.parameters["balancing tolerance"]:
+            raise ValueError("Vectors are not balanced")
+        else:
+            # guarantees that they are precisely balanced
+            self.vectors[self.cols_] = self.vectors[self.cols_] * (sum_rows / sum_cols)
+
+        self.__check_parameters()
+
+    def __check_parameters(self):
+        # Check if parameters are configured properly
+        for p in self.__required_parameters:
+            if p not in self.parameters:
+                self.error = "Parameters error. It needs to be a dictionary with the following keys: "
+                for t in self.__required_parameters:
+                    self.error = self.error + t + ", "
+                break
+
+    def __apply_function(self):
+        assert (
+            self.impedance is not None
+            and self.output is not None
+            and self.vectors is not None
+            and self.model is not None
+        )
+        impedance = self.impedance[self.impedance_core]
+        output = self.output[self.core_name]
+        for i in range(self.vectors.shape[0]):
+            p = self.vectors[self.rows_].values[i]
+            a = self.vectors[self.cols_].to_numpy()
+
+            if self.model.function == "EXPO":
+                output[i, :] = np.exp(-self.model.beta * impedance[i, :]) * p * a
+
+            elif self.model.function == "POWER":
+                output[i, :] = (np.power(impedance[i, :], -self.model.alpha) * p * a)[:]
+            elif self.model.function == "GAMMA":
+                output[i, :] = (
+                    np.power(impedance[i, :], self.model.alpha) * np.exp(-self.model.beta * impedance[i, :]) * p * a
+                )[:]
+
+        # Deals with infinite and NaNs
+        infinite = np.isinf(output).astype(int)
+        non_inf = np.ones_like(output) - infinite
+        output[:] = output * non_inf
+        output[:] = np.nan_to_num(output)

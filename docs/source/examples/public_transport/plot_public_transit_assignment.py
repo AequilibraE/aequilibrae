@@ -18,11 +18,11 @@ We use data from Coquimbo, a city in La Serena Metropolitan Area in Chile.
 # .. seealso::
 #     Several functions, methods, classes and modules are used in this example:
 #
-#     * :func:`aequilibrae.transit.transit`
-#     * :func:`aequilibrae.transit.transit_graph_builder`
-#     * :func:`aequilibrae.paths.traffic_class.TransitClass`
-#     * :func:`aequilibrae.paths.traffic_assignment.TransitAssignment`
-#     * :func:`aequilibrae.matrix.aequilibrae_matrix`
+#     * :attr:`aequilibrae.Project.transit`
+#     * ``project.transit.create_graph()``
+#     * :class:`aequilibrae.transit.TransitClass`
+#     * :class:`aequilibrae.transit.TransitAssignment`
+#     * :class:`aequilibrae.matrix.AequilibraeMatrix`
 
 # %%
 
@@ -31,8 +31,7 @@ from uuid import uuid4
 from os.path import join
 from tempfile import gettempdir
 
-from aequilibrae.transit import Transit
-from aequilibrae.utils.create_example import create_example
+from aequilibrae.examples import create_example
 # sphinx_gallery_thumbnail_path = '../source/_images/transit/hyperpath_bell_n_10_alpha_100d0.png'
 
 # %%
@@ -42,8 +41,8 @@ fldr = join(gettempdir(), uuid4().hex)
 project = create_example(fldr, "coquimbo")
 
 # %%
-# Let's create our ``Transit`` object.
-data = Transit(project)
+# Let's access our project's transit gateway.
+data = project.transit
 
 # %%
 # Graph building
@@ -65,16 +64,15 @@ graph.vertices.drop(columns="geometry")
 graph.edges
 
 # %%
-# The graphs also also stored in the ``Transit.graphs`` dictionary. They are keyed by the 'period_id' they 
+# The graphs are also stored in the ``project.transit.graphs`` dictionary. They are keyed by the 'period_id' they
 # were created for. A graph for a different 'period_id' can be created by providing ``period_id=`` in the 
-# ``Transit.create_graph`` call. You can view previously created periods with the ``Periods`` object.
-periods = project.network.periods
+# ``project.transit.create_graph`` call. You can view previously created periods with the ``Periods`` object.
+periods = project.tables.periods
 periods.data
 
 # %%
 # Connector project matching
 # --------------------------
-project.network.build_graphs()
 
 # %%
 # Now we'll create the line strings for the access connectors, this step is optional but provides more accurate distance 
@@ -106,12 +104,12 @@ data.load()
 # 
 # Reading back into AequilibraE
 # -----------------------------
-# You can create back in a particular graph via it's 'period_id'.
-from aequilibrae.transit.transit_graph_builder import TransitGraphBuilder
+# You can retrieve a reloaded graph via its 'period_id'.
+period_id = periods.default_period.period_id
 
 # %%
 
-graph_db = TransitGraphBuilder.from_db(project, periods.default_period.period_id)
+graph_db = data.graphs[period_id]
 graph_db.vertices.drop(columns="geometry")
 
 # %%
@@ -134,27 +132,20 @@ from aequilibrae.matrix import AequilibraeMatrix
 # %%
 zones_in_the_model = len(transit_graph.centroids)
 
-names_list = ['pt']
-
-mat = AequilibraeMatrix()
-mat.create_empty(zones=zones_in_the_model,
-                 matrix_names=names_list,
-                 memory_only=True)
-mat.index = transit_graph.centroids[:]
-mat.matrices[:, :, 0] = np.full((zones_in_the_model, zones_in_the_model), 1.0)
-mat.computational_view()
+mat = AequilibraeMatrix(index=transit_graph.centroids, index_name="zones")
+mat["pt"] = np.full((zones_in_the_model, zones_in_the_model), 1.0)
 
 # %%
 # Hyperpath generation/assignment
 # -------------------------------
 # We'll create a ``TransitAssignment`` object as well as a ``TransitClass``
-from aequilibrae.paths import TransitAssignment, TransitClass
+from aequilibrae.transit import TransitAssignment, TransitClass
 
 # %%
 # Create the assignment class
 assigclass = TransitClass(name="pt", graph=transit_graph, matrix=mat)
 
-assig = TransitAssignment()
+assig = TransitAssignment(project=project)
 
 assig.add_class(assigclass)
 
@@ -166,9 +157,7 @@ assig.set_frequency_field("freq")
 assig.set_algorithm("os")
 
 # %%
-# When there's multiple matrix cores we'll also need to set the core to use for the demand as we can only assign one
-# at a time.
-assigclass.set_demand_matrix_core("pt")
+# Each transit class requires exactly one demand matrix. Use mat.subset(["pt"]) if the input contains more.
 
 # %%
 # Let's perform the assignment for the transit classes added
