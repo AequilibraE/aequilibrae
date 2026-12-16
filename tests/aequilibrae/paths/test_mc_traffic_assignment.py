@@ -40,11 +40,26 @@ def test_execute_and_save_results(assignment_setup):
     assignment = assignment_setup
     assignment.execute(max_iterations=20, cores=1)
     assert set(assignment.class_results) == {"car", "truck", "motorcycle"}
-    assignment.save_results("save_to_database")
-    assignment.save_skims(matrix_name="my_skims", which_ones="all")
 
-    with pytest.raises(ValueError):
-        assignment.save_results("save_to_database")
+    project = assignment.project
+    requested_table = "save_to_database"
+    skim_base_name = "my_skims"
 
-    with pytest.raises(FileExistsError):
-        assignment.save_skims(matrix_name="my_skims", which_ones="all")
+    original_result = assignment.save_results(requested_table)
+    original_skims = assignment.save_skims(skim_base_name, which_ones="all")
+
+    repeat_result = assignment.save_results(requested_table)
+    repeat_skims = assignment.save_skims(skim_base_name, which_ones="all")
+
+    assert original_result.table_name == requested_table
+    assert repeat_result.table_name != requested_table
+    assert project.results.table_exists(original_result.table_name)
+    assert project.results.table_exists(repeat_result.table_name)
+
+    assert set(original_skims) == {"my_skims_car.omx", "my_skims_truck.omx", "my_skims_motorcycle.omx"}
+    assert len(repeat_skims) == len(original_skims)
+    assert len(set(repeat_skims)) == len(repeat_skims)
+    assert set(repeat_skims).isdisjoint(original_skims)
+
+    for file_name in original_skims + repeat_skims:
+        assert project.matrices.file_exists(file_name)

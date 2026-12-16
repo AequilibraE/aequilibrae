@@ -112,11 +112,13 @@ def test_execute_and_save_results(configuration, file_logging):
     assert bfw25_rgap < assignment.rgap_target
     assert cfw25_iters < fw25_iters
 
-    assignment.save_results("save_to_database")
+    requested_table = "save_to_database"
+    assignment.save_results(requested_table)
     assignment.save_skims(matrix_name="all_skims", which_ones="all")
 
-    with pytest.raises(ValueError):
-        assignment.save_results("save_to_database")
+    repeat_record = assignment.save_results(requested_table)
+
+    assert repeat_record.table_name != requested_table
 
     num_cores = assignment.cores
     log_ = Path(project.path_to_file).parent / "aequilibrae.log"

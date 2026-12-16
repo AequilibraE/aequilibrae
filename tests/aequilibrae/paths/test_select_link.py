@@ -70,23 +70,29 @@ def test_multiple_link_sets(select_link_setup):
         np.testing.assert_allclose(selected.toarray(), od_mask)
         np.testing.assert_allclose(results.select_link_loading[key], link_loading)
 
-    # Test if files are saved in the right place
-    assignment.save_select_link_results("select_link_analysis")
+    # Check that the table and matrix file are saved under the requested name.
+    base_name = "select_link_analysis"
+    requested_file = f"{base_name}.omx"
+    assignment.save_select_link_results(base_name)
 
     matrices = project.matrices
-    assert "select_link_analysis.omx" in matrices.get_available_matrices_and_metadata()
+    assert requested_file in matrices.get_available_matrices_and_metadata()
+    assert base_name in project.results
 
-    # Test if matrices are with the correct shape and are not empty
-    sla = matrices.get_matrix("select_link_analysis.omx")
+    # Check that the matrices are non-empty and cover all zones.
     num_zones = len(assignclass.demand.index)
-    for mat in sla:
-        m = sla[mat]
-        assert m.sum() > 0 and m.shape == (num_zones, num_zones)
+    with matrices.get_matrix(requested_file) as saved:
+        for matrix_name in saved:
+            values = saved[matrix_name]
+            assert values.sum() > 0
+            assert values.shape == (num_zones, num_zones)
 
-    sla.close()
+    repeat_file = assignment.save_select_link_matrices(base_name)
 
-    results = project.results.list()["table_name"].to_list()
-    assert "select_link_analysis" in results
+    assert repeat_file is not None
+    assert repeat_file != requested_file
+    with matrices.get_matrix(repeat_file) as saved:
+        assert len(saved) == len(assignclass.select_link_sets)
 
 
 def test_equals_demand_one_origin(select_link_setup):
