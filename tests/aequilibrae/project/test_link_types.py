@@ -1,3 +1,4 @@
+import sqlite3
 from dataclasses import FrozenInstanceError
 from string import ascii_letters, ascii_lowercase, ascii_uppercase
 
@@ -88,3 +89,9 @@ def test_available_ids(link_types):
     assert set(link_types.available_ids(full_list=ascii_lowercase)) == set(ascii_lowercase) - {"y", "z"}
     assert set(link_types.available_ids(full_list=ascii_uppercase)) == set(ascii_uppercase)
     assert set(link_types.available_ids(full_list=[])) == set()
+
+
+def test_available_ids_batches_to_sqlite_variable_limit(link_types):
+    link_types._connection._connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 3)
+
+    assert link_types.available_ids(full_list="yazaba") == ["a", "a", "b", "a"]

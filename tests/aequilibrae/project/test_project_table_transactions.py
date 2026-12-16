@@ -74,6 +74,16 @@ def test_bulk_insert_generates_numeric_keys_without_mutating_the_frame(things):
     assert table.data.to_dict("list") == {"thing_id": [1, 2], "value": [10, 20]}
 
 
+def test_find_missing_batches_to_sqlite_variable_limit(things):
+    table, project_connection = things
+    table.insert_from(pd.DataFrame({"thing_id": [1, 2, 3, 5], "value": [10, 20, 30, 50]}))
+    project_connection._connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 3)
+
+    keys = [1, 2, 3, 9, 5, 8, 9, 7]
+    assert table.find_missing(keys) == [9, 8, 9, 7]
+    assert table.find_missing(keys, fetch_limit=3) == [9, 8, 9]
+
+
 def test_update_from_uses_the_key_column(things):
     table, _ = things
     table.insert_from(pd.DataFrame({"thing_id": [1, 2], "value": [10, 20]}))

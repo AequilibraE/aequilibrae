@@ -1,3 +1,4 @@
+import sqlite3
 from random import randint
 
 import geopandas as gpd
@@ -61,6 +62,21 @@ def test_delete(sioux_falls_test):
 
     with pytest.raises(ValueError, match="links has no record with link_id=10"):
         _ = links.get(10)
+
+
+def test_bulk_delete_exceeds_sqlite_variable_limit(nauru_example):
+    links = nauru_example.tables.links
+    link_ids = links.data["link_id"].to_list()
+    remaining_link_id, *link_ids_to_delete = link_ids
+
+    # Use SQLite's historical default limit to reproduce the issue across builds.
+    variable_limit = 999
+    assert len(link_ids_to_delete) > variable_limit
+    with nauru_example.db_connection as conn:
+        conn.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, variable_limit)
+
+    assert links.delete_from(link_ids_to_delete) == len(link_ids_to_delete)
+    assert links.data["link_id"].to_list() == [remaining_link_id]
 
 
 def test_spatial_table_interfaces(sioux_falls_test):

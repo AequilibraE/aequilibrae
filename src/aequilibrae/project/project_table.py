@@ -1,10 +1,12 @@
 """Table objects backed by a scenario's persistent SQLite connection."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import closing
 from dataclasses import fields as dataclass_fields
 from dataclasses import make_dataclass
 from functools import lru_cache
+from sqlite3 import SQLITE_LIMIT_VARIABLE_NUMBER
 from typing import Any
 
 import geopandas as gpd
@@ -33,6 +35,8 @@ _NON_EXISTANT_ID_SQL = (
     "SELECT _temp_subset.id FROM _temp_subset "
     'WHERE _temp_subset.id NOT IN (SELECT "{key}" FROM "{table}")'
 )
+# Keep VALUES statements small even when SQLite allows many more parameters.
+_MISSING_ID_BATCH_SIZE = 1_000
 _CREATE_INDEX_SQL = "CREATE INDEX IF NOT EXISTS {index} ON {table} ({columns})"
 _VALUE_PLACEHOLDER = "?"
 _GEOMETRY_COLUMN = 'ST_AsBinary("geometry") AS "geometry"'
@@ -371,7 +375,7 @@ class ProjectTable(ABC):
             conn.executemany(self._update_statement(columns), rows)
 
         self._invalidate()
-        return len(rows)
+        return len(frame)
 
     def delete_from(self, keys: list[Any], allow_missing: bool = False) -> int:
         """
@@ -397,7 +401,7 @@ class ProjectTable(ABC):
                 )
 
         with self._connection.transaction() as conn:
-            conn.executemany(self._delete_sql, [(key,) for key in keys])
+            conn.executemany(self._delete_sql, ((key,) for key in keys))
 
         self._invalidate()
         return len(keys)
@@ -415,13 +419,13 @@ class ProjectTable(ABC):
         row.update((column, value) for column, value in values.items() if value is not None)
         return row
 
-    def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> list[tuple[Any, ...]]:
-        """Convert DataFrame records into SQLite parameter rows."""
+    def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> Iterator[tuple[Any, ...]]:
+        """Iterate over DataFrame records as SQLite parameter rows."""
         if self.key not in frame.columns:
             raise ValueError(f"table key ({self.key}) not found in dataframe columns ({frame.columns})")
 
         frame = frame[list(value_columns)].fillna(self.defaults)
-        return list(frame.itertuples(index=False, name=None))
+        return frame.itertuples(index=False, name=None)
 
     def _insert_statement(self, columns: tuple[str, ...]) -> str:
         """Return the INSERT statement for a column shape."""
@@ -444,31 +448,51 @@ class ProjectTable(ABC):
                 raise self._missing_record(key)
         self._invalidate()
 
-    def find_missing(self, keys: list[Any], fetch_limit: int = -1) -> list[Any]:
+    def find_missing(self, keys: Sequence[Any], fetch_limit: int = -1) -> list[Any]:
         """
         Find which keys are not used. Returns a subset of unused keys.
 
         :Arguments:
-            **keys** (:obj:`list[Any]`): Keys to check usage of.
+            **keys** (:obj:`collections.abc.Sequence`): Keys to check usage of.
 
             **fetch_limit** (:obj:`int`, *Optional*): Limit returned keys to this number. Defaults to all.
 
         :Returns:
             **missing keys** (:obj:`list[Any]`): Return a subset of the input **keys** which are not used.
         """
-        if not keys:
+        if not keys or fetch_limit == 0:
             return []
 
-        values = ",".join("(?)" for _ in keys)
-        sql = self._non_existant_id_sql.format(values=values)
-        cursor = self._connection._connection.execute(sql, keys)
+        missing_keys = []
 
-        if fetch_limit >= 0:
-            missing_rows = cursor.fetchmany(size=fetch_limit)
-        else:
-            missing_rows = cursor.fetchall()
+        # Keep a single read snapshot across batches.
+        with self._connection as conn:
+            variable_limit = conn.getlimit(SQLITE_LIMIT_VARIABLE_NUMBER)
+            # Let SQLite report the bind error if the connection disallows all parameters.
+            batch_size = max(1, min(len(keys), _MISSING_ID_BATCH_SIZE, variable_limit))
 
-        return [row[0] for row in missing_rows]
+            values = ",".join("(?)" for _ in range(batch_size))
+            sql = self._non_existant_id_sql.format(values=values)
+
+            for start in range(0, len(keys), batch_size):
+                batch = keys[start : start + batch_size]
+
+                # Only a shorter final batch needs a different statement.
+                if len(batch) < batch_size:
+                    values = ",".join("(?)" for _ in range(len(batch)))
+                    sql = self._non_existant_id_sql.format(values=values)
+
+                with closing(conn.execute(sql, batch)) as cursor:
+                    if fetch_limit < 0:
+                        missing_rows = cursor.fetchall()
+                    else:
+                        missing_rows = cursor.fetchmany(size=fetch_limit - len(missing_keys))
+
+                missing_keys.extend(row[0] for row in missing_rows)
+                if len(missing_keys) == fetch_limit:
+                    break
+
+        return missing_keys
 
     def _missing_record(self, key: Any) -> ValueError:
         """Build the consistent error used when a record does not exist."""
@@ -545,7 +569,7 @@ class SpatialProjectTable(ProjectTable):
     def _database_value(self, value: Any) -> Any:
         return value.wkb if isinstance(value, BaseGeometry) else value
 
-    def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> list[tuple[Any, ...]]:
+    def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> Iterator[tuple[Any, ...]]:
         """Convert bulk geometry values to WKB for SQLite bindings."""
         if "geometry" in value_columns:
             frame = frame.to_wkb()

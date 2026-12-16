@@ -180,11 +180,9 @@ class Results(NonSpatialProjectTable):
     def clear_database(self) -> None:
         """Remove metadata for absent tables."""
         with self._connection.transaction() as conn:
-            names = [row[0] for row in conn.execute("SELECT table_name FROM results").fetchall()]
-            missing = [(name,) for name in names if not self.table_exists(name)]
-
-            if missing:
-                conn.executemany("DELETE FROM results WHERE table_name=?", missing)
+            conn.execute(
+                "DELETE FROM results WHERE table_name NOT IN (SELECT name FROM sqlite_master WHERE type='table')"
+            )
 
         self._invalidate()
 

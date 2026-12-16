@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 import pandas as pd
@@ -38,7 +38,7 @@ class TurnRestrictions(SpatialProjectTable):
             values["penalty"] = self.__normalise_penalty(values["penalty"])
         super().update(key, **values)
 
-    def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> list[tuple[Any, ...]]:
+    def _prepare_rows(self, frame: pd.DataFrame, value_columns: tuple[str, ...]) -> Iterator[tuple[Any, ...]]:
         if "penalty" in value_columns:
             try:
                 # ``astype`` cannot convert pandas' scalar ``NA`` directly;
