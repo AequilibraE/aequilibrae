@@ -6,15 +6,32 @@ from aequilibrae.routing.cython.search_results cimport CppSearchResults
 
 
 cdef extern from "path_files.hpp" namespace "aequilibrae::paths::cpp::routing" nogil:
+    cdef cppclass CppOriginTrees "aequilibrae::paths::cpp::routing::OriginTrees":
+        vector[uint32_t] states
+        vector[uint8_t] ranks
+        vector[uint64_t] bits
+
+    cdef cppclass CppTreeArchive "aequilibrae::paths::cpp::routing::TreeArchive":
+        void init(size_t zones, size_t states) except +
+        size_t zone_count()
+        size_t state_count()
+        size_t iteration_count()
+        size_t exception_count()
+        void next_iteration() except +
+        void export_origin(
+            size_t origin, const vector[size_t] &iterations, uint8_t *base_out, CppOriginTrees &out,
+        ) noexcept
+
     cdef cppclass CppTreeRecorder "aequilibrae::paths::cpp::routing::TreeRecorder":
         size_t state_count
         const uint8_t *link_ranks
-        uint8_t *ranks
+        CppTreeArchive *archive
 
     void cpp_record_tree "aequilibrae::paths::cpp::routing::record_tree"[Cost, DemandRow](
         const CppSearchResults[Cost] &results,
         const DemandRow &demand,
         const CppTreeRecorder &recorder,
+        uint8_t *row,
         size_t origin,
     ) noexcept
 
@@ -53,3 +70,8 @@ cdef extern from "path_files.hpp" namespace "aequilibrae::paths::cpp::routing" n
             const CppPathFileSelection &selection,
             size_t origin,
         ) noexcept
+
+
+cdef class TreeArchive:
+    cdef CppTreeArchive archive
+    cdef int cores

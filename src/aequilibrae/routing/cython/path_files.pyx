@@ -1,11 +1,68 @@
 # cython: language_level=3
-"""Select link over saved path-file trees, one pass per origin for all iterations."""
+"""Path-file trees: merged during assignment, then select link over them, one pass per origin for all iterations."""
 
 import numpy as np
 
 from cython.parallel cimport prange, threadid
 from libc.stdint cimport int64_t, uint8_t, uint32_t, uint64_t
+from libc.string cimport memcpy
 from libcpp.vector cimport vector
+
+
+cdef class TreeArchive:
+    """Every origin's shortest-path trees from all iterations so far, merged by the AoN workers as they search."""
+
+    def __init__(self, size_t zones, size_t states, int cores):
+        self.archive.init(zones, states)
+        self.cores = cores
+
+    @property
+    def iterations(self):
+        return self.archive.iteration_count()
+
+    @property
+    def exceptions(self):
+        return self.archive.exception_count()
+
+    def export(self, iterations):
+        """The trees of the given iterations (zero-based), which become bits 0, 1, ...
+
+        Returns the base [zones, states], exception offsets per origin, and exception states, ranks and bits.
+        """
+        cdef vector[size_t] chosen = [int(i) for i in iterations]
+        cdef size_t zones = self.archive.zone_count(), states = self.archive.state_count()
+        cdef size_t words = max(1, (chosen.size() + 63) // 64)
+        cdef vector[CppOriginTrees] trees
+        cdef CppTreeArchive *archive = &self.archive
+        cdef Py_ssize_t origin
+        cdef size_t count, start
+
+        base = np.empty((zones, states), dtype=np.uint8)
+        cdef uint8_t[:, ::1] base_view = base
+        trees.resize(zones)
+        with nogil:
+            for origin in prange(<Py_ssize_t>zones, num_threads=self.cores, schedule="dynamic"):
+                archive.export_origin(origin, chosen, &base_view[origin, 0], trees[origin])
+
+        offsets = np.zeros(zones + 1, dtype=np.int64)
+        for origin in range(<Py_ssize_t>zones):
+            offsets[origin + 1] = offsets[origin] + trees[origin].states.size()
+        exception_states = np.empty(offsets[-1], dtype=np.uint32)
+        exception_ranks = np.empty(offsets[-1], dtype=np.uint8)
+        exception_bits = np.empty((offsets[-1], words), dtype=np.uint64)
+        cdef uint32_t[::1] states_view = exception_states
+        cdef uint8_t[::1] ranks_view = exception_ranks
+        cdef uint64_t[:, ::1] bits_view = exception_bits
+        cdef int64_t[::1] offsets_view = offsets
+        with nogil:
+            for origin in prange(<Py_ssize_t>zones, num_threads=self.cores, schedule="static"):
+                count = trees[origin].states.size()
+                if count:
+                    start = offsets_view[origin]
+                    memcpy(&states_view[start], trees[origin].states.data(), count * sizeof(uint32_t))
+                    memcpy(&ranks_view[start], trees[origin].ranks.data(), count)
+                    memcpy(&bits_view[start, 0], trees[origin].bits.data(), count * words * sizeof(uint64_t))
+        return base, offsets, exception_states, exception_ranks, exception_bits
 
 
 def select_link_from_trees(

@@ -1,4 +1,5 @@
 from libc.stddef cimport size_t
+from libc.stdint cimport uint8_t
 
 from aequilibrae.routing.cython.context cimport CppSkimmingContext, CppSelectLinkContext
 from aequilibrae.routing.cython.demand cimport DenseDemandRow, SparseDemandRow
@@ -30,6 +31,7 @@ cdef extern from "aon.hpp" namespace "aequilibrae::paths::cpp::routing" nogil:
         CppAoNWorkspace[T] workspace
         CppLoadingOutputs[T] loading
         CppSelectLinkLoadingOutputsView[T] selected_loading
+        uint8_t *tree
 
         T turn_cost_total
         T unassigned_demand

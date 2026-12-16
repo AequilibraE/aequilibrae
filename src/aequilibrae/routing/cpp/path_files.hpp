@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <utility>
 #include <vector>
 
 #if defined(_MSC_VER)
@@ -15,19 +17,215 @@ namespace aequilibrae::paths::cpp::routing {
 
 inline constexpr std::uint8_t no_rank = 255;
 
+inline unsigned lowest_bit(std::uint64_t word) noexcept {
+#if defined(_MSC_VER)
+  unsigned long index;
+  _BitScanForward64(&index, word);
+  return static_cast<unsigned>(index);
+#else
+  return static_cast<unsigned>(__builtin_ctzll(word));
+#endif
+}
+
+inline std::size_t bit_count(std::uint64_t word) noexcept {
+#if defined(_MSC_VER)
+  return static_cast<std::size_t>(__popcnt64(word));
+#else
+  return static_cast<std::size_t>(__builtin_popcountll(word));
+#endif
+}
+
+// One origin's trees: exceptions to its base byte per state, each another
+// incoming link with the iterations (one bit each) that used it.
+struct OriginTrees {
+  std::vector<std::uint32_t> states; // ascending, a state's exceptions together
+  std::vector<std::uint8_t> ranks;
+  std::vector<std::uint64_t> bits; // [exceptions, words]
+};
+
+// Every origin's trees from all iterations so far, merged as AoN workers
+// record them. A state off an iteration's tree reads as the base link there:
+// no demand passes it, so any link will do.
+class TreeArchive {
+public:
+  void init(std::size_t zones, std::size_t states) {
+    states_ = states;
+    words_ = 1;
+    iterations_ = 0;
+    base_.assign(zones * states, no_rank);
+    origins_.assign(zones, OriginTrees{});
+  }
+
+  std::size_t zone_count() const noexcept { return origins_.size(); }
+  std::size_t state_count() const noexcept { return states_; }
+  std::size_t iteration_count() const noexcept { return iterations_; }
+
+  std::size_t exception_count() const noexcept {
+    std::size_t count = 0;
+    for (const auto &o : origins_)
+      count += o.states.size();
+    return count;
+  }
+
+  // Called before each iteration's searches; widens the bits every 64.
+  void next_iteration() {
+    if (++iterations_ <= words_ * 64)
+      return;
+    const auto old = words_++;
+    for (auto &o : origins_) {
+      std::vector<std::uint64_t> bits(o.states.size() * words_, 0);
+      for (std::size_t e = 0; e < o.states.size(); ++e)
+        std::copy_n(o.bits.begin() + e * old, old, bits.begin() + e * words_);
+      o.bits.swap(bits);
+    }
+  }
+
+  // This iteration's tree of one origin; one thread adds each origin.
+  void add(std::size_t origin, const std::uint8_t *tree) {
+    auto *base = base_.data() + origin * states_;
+    auto &o = origins_[origin];
+    const auto word = (iterations_ - 1) / 64;
+    const auto bit = std::uint64_t{1} << ((iterations_ - 1) % 64);
+    std::vector<std::pair<std::uint32_t, std::uint8_t>> added;
+    std::size_t e = 0;
+    const auto merge = [&](std::size_t s) {
+      const auto rank = tree[s];
+      if (rank == no_rank)
+        return;
+      if (base[s] == no_rank) {
+        base[s] = rank;
+        return;
+      }
+      while (e < o.states.size() && o.states[e] < s)
+        ++e;
+      auto x = e;
+      while (x < o.states.size() && o.states[x] == s && o.ranks[x] != rank)
+        ++x;
+      if (x < o.states.size() && o.states[x] == s)
+        o.bits[x * words_ + word] |= bit;
+      else
+        added.emplace_back(static_cast<std::uint32_t>(s), rank);
+    };
+    // Eight states at a time, visiting only those that differ from the base.
+    std::size_t s = 0;
+    for (; s + 8 <= states_; s += 8) {
+      std::uint64_t t, b;
+      std::memcpy(&t, tree + s, 8);
+      std::memcpy(&b, base + s, 8);
+      for (auto diff = t ^ b; diff;) {
+        const auto byte = lowest_bit(diff) / 8;
+        merge(s + byte);
+        diff &= ~(std::uint64_t{0xff} << (byte * 8));
+      }
+    }
+    for (; s < states_; ++s)
+      if (tree[s] != base[s])
+        merge(s);
+    if (added.empty())
+      return;
+
+    OriginTrees merged;
+    const auto copy = [&](std::size_t from) {
+      merged.states.push_back(o.states[from]);
+      merged.ranks.push_back(o.ranks[from]);
+      merged.bits.insert(merged.bits.end(), o.bits.begin() + from * words_,
+                         o.bits.begin() + (from + 1) * words_);
+    };
+    e = 0;
+    for (const auto &[state, rank] : added) {
+      for (; e < o.states.size() && o.states[e] <= state; ++e)
+        copy(e);
+      merged.states.push_back(state);
+      merged.ranks.push_back(rank);
+      merged.bits.resize(merged.bits.size() + words_, 0);
+      merged.bits[merged.bits.size() - words_ + word] = bit;
+    }
+    for (; e < o.states.size(); ++e)
+      copy(e);
+    o = std::move(merged);
+  }
+
+  // One origin's trees from the given iterations, which become bits 0, 1, ...
+  // The base becomes the link most of them use at each state.
+  void export_origin(std::size_t origin,
+                     const std::vector<std::size_t> &iterations,
+                     std::uint8_t *base_out, OriginTrees &out) const {
+    const auto *base = base_.data() + origin * states_;
+    std::copy_n(base, states_, base_out);
+    const auto &o = origins_[origin];
+    const auto words = std::max<std::size_t>(1, (iterations.size() + 63) / 64);
+    std::vector<std::uint64_t> bits, unused(words, 0);
+    out = OriginTrees{};
+
+    const auto push = [&](std::uint32_t state, std::uint8_t rank,
+                          const std::uint64_t *from) {
+      if (std::all_of(from, from + words, [](auto w) { return w == 0; }))
+        return;
+      out.states.push_back(state);
+      out.ranks.push_back(rank);
+      out.bits.insert(out.bits.end(), from, from + words);
+    };
+
+    for (std::size_t first = 0, last = 0; first < o.states.size();
+         first = last) {
+      const auto state = o.states[first];
+      while (last < o.states.size() && o.states[last] == state)
+        ++last;
+      bits.assign((last - first) * words, 0);
+      for (std::size_t j = 0; j < iterations.size(); ++j)
+        unused[j / 64] |= std::uint64_t{1} << (j % 64);
+      for (auto e = first; e < last; ++e)
+        for (std::size_t j = 0; j < iterations.size(); ++j) {
+          const auto i = iterations[j];
+          if (o.bits[e * words_ + i / 64] >> (i % 64) & 1) {
+            bits[(e - first) * words + j / 64] |= std::uint64_t{1} << (j % 64);
+            unused[j / 64] &= ~(std::uint64_t{1} << (j % 64));
+          }
+        }
+
+      const auto count = [&](const std::uint64_t *from) {
+        std::size_t total = 0;
+        for (std::size_t w = 0; w < words; ++w)
+          total += bit_count(from[w]);
+        return total;
+      };
+      auto best = last;
+      auto best_count = count(unused.data());
+      for (auto e = first; e < last; ++e)
+        if (count(bits.data() + (e - first) * words) > best_count) {
+          best = e;
+          best_count = count(bits.data() + (e - first) * words);
+        }
+      if (best != last) {
+        push(state, base[state], unused.data());
+        base_out[state] = o.ranks[best];
+      }
+      for (auto e = first; e < last; ++e)
+        if (e != best)
+          push(state, o.ranks[e], bits.data() + (e - first) * words);
+    }
+  }
+
+private:
+  std::size_t states_ = 0, words_ = 1, iterations_ = 0;
+  std::vector<std::uint8_t> base_; // [zones, states]
+  std::vector<OriginTrees> origins_;
+};
+
 // A tree is one byte per state: the position of the state's incoming link
 // among all links entering it, or no_rank when no demand passes through it.
 struct TreeRecorder {
   std::size_t state_count = 0;
   const std::uint8_t *link_ranks = nullptr; // [links]
-  std::uint8_t *ranks = nullptr;            // [zones, states]; null when off
+  TreeArchive *archive = nullptr;           // null when off
 };
 
 // Node routing only: a state is a node, and its parent is its link's tail.
+// row is the worker's scratch [states].
 template <typename Cost, typename DemandRow>
 void record_tree(const SearchResults<Cost> &results, const DemandRow &demand,
-                 const TreeRecorder &recorder, std::size_t origin) noexcept {
-  auto *row = recorder.ranks + origin * recorder.state_count;
+                 const TreeRecorder &recorder, std::uint8_t *row,
+                 std::size_t origin) noexcept {
   std::fill_n(row, recorder.state_count, no_rank);
   const auto root = results.metadata->root;
 
@@ -36,21 +234,16 @@ void record_tree(const SearchResults<Cost> &results, const DemandRow &demand,
     if (std::none_of(values, values + demand.field_count,
                      [](auto value) { return value != 0; }))
       continue;
-    const auto state = results.terminal_states[demand.destination(entry)];
-    if (state != invalid_state && state != root)
-      row[state] = recorder.link_ranks[results.connectors[state]];
-  }
-
-  // Parents are settled before their children, so a reverse sweep marks every
-  // ancestor of a destination with demand.
-  for (std::size_t i = results.metadata->settled_count; i-- > 0;) {
-    const auto state = results.settlement_order[i];
-    if (state == root || row[state] == no_rank)
+    // Walk up to the root or to a state an earlier destination marked.
+    auto state = results.terminal_states[demand.destination(entry)];
+    if (state == invalid_state)
       continue;
-    const auto parent = results.predecessors[state];
-    if (parent != root && row[parent] == no_rank)
-      row[parent] = recorder.link_ranks[results.connectors[parent]];
+    while (state != root && row[state] == no_rank) {
+      row[state] = recorder.link_ranks[results.connectors[state]];
+      state = results.predecessors[state];
+    }
   }
+  recorder.archive->add(origin, row);
 }
 
 // One origin's trees from every iteration share a base byte per state. An
@@ -84,16 +277,6 @@ struct PathFileSelection {
   std::size_t set_count = 0;
   const std::uint8_t *members = nullptr; // [sets, links]
 };
-
-inline unsigned lowest_bit(std::uint64_t word) noexcept {
-#if defined(_MSC_VER)
-  unsigned long index;
-  _BitScanForward64(&index, word);
-  return static_cast<unsigned>(index);
-#else
-  return static_cast<unsigned>(__builtin_ctzll(word));
-#endif
-}
 
 class PathFileWorker {
 public:

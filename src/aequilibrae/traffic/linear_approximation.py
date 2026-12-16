@@ -621,8 +621,6 @@ class LinearApproximation(WorkerThread):
                 inputs = self.inputs[c._id]
                 inputs.update_costs(self.congested_time, c.fixed_cost)
                 inputs.driver.run(c._aon_results.output)
-                if self.path_writers:
-                    self.path_writers[c._id].add(inputs.driver.tree_ranks)
                 c._aon_results.state.update_totals()
                 aon_flows.append(c.pce * c._aon_results.total_link_loads)
                 if c._aon_results.unassigned_demand:
@@ -686,7 +684,7 @@ class LinearApproximation(WorkerThread):
 
         self.aon_weights = self._weights["result"][1 : self.iter + 1].copy()
         for writer in self.path_writers.values():
-            writer.finish(self.aon_weights)
+            writer.save(self.aon_weights)
 
         if self.congested_time is not None:
             congested_time = self.congested_time.copy()
