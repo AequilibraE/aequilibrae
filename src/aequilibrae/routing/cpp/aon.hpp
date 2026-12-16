@@ -2,6 +2,7 @@
 
 #include "context.hpp"
 #include "outputs.hpp"
+#include "path_files.hpp"
 #include "search_query.hpp"
 #include "search_results.hpp"
 #include "workspaces.hpp"
@@ -19,6 +20,7 @@ template <typename DemandRow> struct AoNOrigin {
 template <typename T> struct AoNInputs {
   SkimmingContext<T> skimming;
   SelectLinkContext selection;
+  TreeRecorder recorder;
 };
 
 template <typename T> struct AoNWorkerView {

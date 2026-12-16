@@ -20,13 +20,6 @@ def test_set_cores():
     assert a.cores == max(1, omp_get_max_threads() - 2)
 
 
-def test_set_save_path_file():
-    a = AssignmentResults()
-
-    # Never save by default
-    assert a.save_path_file is False
-
-
 @pytest.fixture
 def make_results():
     links = pd.DataFrame(

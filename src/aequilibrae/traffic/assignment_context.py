@@ -115,6 +115,7 @@ class AssignmentInputs:
         cost_name: str | None = None,
         heap: str = "4ary",
         select_link_od=True,
+        record_trees=False,
     ):
         self.mapping = graph.mapping
         self.demand = assignment_demand(matrix, graph.centroids)
@@ -154,6 +155,7 @@ class AssignmentInputs:
             selected_links=self.selection,
             heap=heap,
             select_link_od=select_link_od,
+            record_trees=record_trees,
         )
 
     def update_costs(self, congested_time: np.ndarray | None, fixed_cost: np.ndarray) -> None:

@@ -110,6 +110,8 @@ from aequilibrae.routing.cython.outputs cimport (
     CppSelectLinkODOriginView, CppSelectLinkODOutputsView,
 )
 from aequilibrae.routing.cython.select_link_loading cimport cpp_select_link_loading, cpp_reduce_select_link_loading
+from aequilibrae.routing.cython.path_files cimport cpp_record_tree
+from libc.stdint cimport uint8_t
 
 
 cdef class _AoNWorker:
@@ -188,6 +190,8 @@ cdef class PreparedAoN:
     cdef size_t zone_count, class_count
     cdef int cores
     cdef object heap_name
+    cdef uint8_t[::1] link_ranks_buffer
+    cdef uint8_t[:, ::1] tree_ranks_buffer
 
     cdef list workers
     cdef vector[CppAoNOrigin[DenseDemandRow]] dense_origin_queries
@@ -212,6 +216,7 @@ cdef class PreparedAoN:
         select_link_loads=True,
         select_link_od=True,
         heap="4ary",
+        record_trees=False,
     ):
         if self.context is not None:
             raise RuntimeError("PreparedAoN cannot be reinitialised")
@@ -255,6 +260,25 @@ cdef class PreparedAoN:
 
         self.__prepare_origins()
         self.__prepare_workers()
+        if record_trees:
+            self.__prepare_tree_recorder()
+
+    def __prepare_tree_recorder(self):
+        """Each origin's tree as one byte per state: its incoming link's position at its head."""
+        if not isinstance(self.context, NodeBasedContext):
+            raise NotImplementedError("Path files need node-based routing")
+        heads = np.asarray(self.context.heads, dtype=np.int64)
+        by_head = np.argsort(heads, kind="stable")
+        starts = np.searchsorted(heads[by_head], np.arange(self.context.node_count))
+        ranks = np.empty(heads.size, dtype=np.int64)
+        ranks[by_head] = np.arange(heads.size) - starts[heads[by_head]]
+        if ranks.size and ranks.max() >= 255:
+            raise ValueError("Path files need fewer than 255 links entering each node")
+        self.link_ranks_buffer = ranks.astype(np.uint8)
+        self.tree_ranks_buffer = np.full((self.zone_count, self.context.state_count), 255, dtype=np.uint8)
+        self.inputs.recorder.state_count = self.context.state_count
+        self.inputs.recorder.link_ranks = &self.link_ranks_buffer[0]
+        self.inputs.recorder.ranks = &self.tree_ranks_buffer[0, 0]
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -341,6 +365,11 @@ cdef class PreparedAoN:
                 self.selected_outputs.push_back(view.selected_loading)
             if self.write_selected_od:
                 self.selected_od_outputs.push_back(view.workspace.selected_od)
+
+    @property
+    def tree_ranks(self):
+        """The last run's trees [zones, states], or None when not recording."""
+        return None if self.tree_ranks_buffer is None else readonly_view(self.tree_ranks_buffer)
 
     @property
     def origins(self):
@@ -519,6 +548,8 @@ cdef void assign_origin(
     if worker.workspace.selected_od.set_count:
         selected_od = worker.workspace.selected_od.origin(origin)
     load_origin(search, query.loading, inputs, worker, selected_od)
+    if inputs.recorder.ranks != NULL:
+        cpp_record_tree(search, query.loading, inputs.recorder, origin)
 
 
 cdef void load_origin(

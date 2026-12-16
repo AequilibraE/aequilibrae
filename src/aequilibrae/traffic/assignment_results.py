@@ -18,7 +18,6 @@ class AssignmentResults(AssignmentResultsBase):
         self._state = None
         self.classes = {"number": 0, "names": ()}
         self._heap = "4ary"
-        self.save_path_file = False
         self.write_feather = True
 
     def bind(self, state, class_names):

@@ -2,6 +2,7 @@ from libc.stddef cimport size_t
 
 from aequilibrae.routing.cython.context cimport CppSkimmingContext, CppSelectLinkContext
 from aequilibrae.routing.cython.demand cimport DenseDemandRow, SparseDemandRow
+from aequilibrae.routing.cython.path_files cimport CppTreeRecorder
 from aequilibrae.routing.cython.outputs cimport CppLoadingOutputs, CppSelectLinkLoadingOutputsView
 from aequilibrae.routing.cython.search_query cimport CppSearchQuery
 from aequilibrae.routing.cython.search_results cimport CppMutableSearchResults
@@ -20,6 +21,7 @@ cdef extern from "aon.hpp" namespace "aequilibrae::paths::cpp::routing" nogil:
 
         CppSkimmingContext[T] skimming
         CppSelectLinkContext selection
+        CppTreeRecorder recorder
 
     cdef cppclass CppAoNWorkerView "aequilibrae::paths::cpp::routing::AoNWorkerView"[T]:
         CppAoNWorkerView() noexcept
