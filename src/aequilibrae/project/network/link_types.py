@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from string import ascii_letters
 from typing import Any
 
@@ -59,11 +60,11 @@ class LinkTypes(NonSpatialProjectTable):
             raise ValueError(f"Link type {link_type} does not exist in the model")
         return self._build_record(row)
 
-    def available_ids(self, full_list: list[str] | None = None) -> list[str]:
+    def available_ids(self, full_list: Sequence[str] | None = None) -> list[str]:
         """
         Get a list of IDs that are not used in the provided list.
 
-        :Arguments: **full_list** (:obj:`list[str]`, *Optional*): Full list of IDs, defaults to
+        :Arguments: **full_list** (:obj:`collections.abc.Sequence`, *Optional*): Full list of IDs, defaults to
         ``string.ascii_letters```
 
         :Returns:
@@ -73,14 +74,4 @@ class LinkTypes(NonSpatialProjectTable):
         if full_list is None:
             full_list = list(ascii_letters)
 
-        if len(full_list) == 0:
-            return []
-
-        values = ",".join("(?)" for _ in full_list)
-
-        return [
-            row[0]
-            for row in self._connection._connection.execute(
-                self._non_existant_id_sql.format(values=values), full_list
-            ).fetchall()
-        ]
+        return self.find_missing(full_list)
