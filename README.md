@@ -7,7 +7,9 @@
 [![Code coverage](https://github.com/AequilibraE/aequilibrae/actions/workflows/test_linux_with_coverage.yml/badge.svg)](https://github.com/AequilibraE/aequilibrae/actions/workflows/test_linux_with_coverage.yml)
 [![Packaging](https://github.com/AequilibraE/aequilibrae/actions/workflows/build_wheels.yml/badge.svg)](https://github.com/AequilibraE/aequilibrae/actions/workflows/build_wheels.yml)
 
-<img align="right" width="320" src="https://www.aequilibrae.com/latest/assets/illustrations/flow-map-graphite.svg" alt="Illustrative flow map of a transport network, with thicker, lighter lines for higher volumes.">
+<p align="center">
+  <img width="100%" src="docs/source/_images/flow-map-readme.svg" alt="Illustrative flow map of a transport network, with thicker, lighter lines for higher volumes.">
+</p>
 
 AequilibraE is a fully featured, open-source Python library for transportation
 modelling and the first comprehensive package of its kind for the Python
