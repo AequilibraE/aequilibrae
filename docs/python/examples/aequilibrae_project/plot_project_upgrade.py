@@ -46,10 +46,6 @@ project = create_example(fldr)
 # However, it is possible to upgrade only the project database.
 
 # %%
-project.upgrade(ignore_transit=True, ignore_results=True)
-
-# %% [markdown]
-# Finally, we close the project
-
-# %%
+# Close the project before upgrading
 project.close()
+project.upgrade(fldr)
