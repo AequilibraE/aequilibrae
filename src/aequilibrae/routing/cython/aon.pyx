@@ -110,6 +110,8 @@ from aequilibrae.routing.cython.outputs cimport (
     CppSelectLinkODOriginView, CppSelectLinkODOutputsView,
 )
 from aequilibrae.routing.cython.select_link_loading cimport cpp_select_link_loading, cpp_reduce_select_link_loading
+from aequilibrae.routing.cython.path_files cimport TreeArchive, cpp_record_tree
+from libc.stdint cimport uint8_t
 
 
 cdef class _AoNWorker:
@@ -188,6 +190,9 @@ cdef class PreparedAoN:
     cdef size_t zone_count, class_count
     cdef int cores
     cdef object heap_name
+    cdef uint8_t[::1] link_ranks_buffer
+    cdef uint8_t[:, ::1] tree_rows_buffer
+    cdef readonly TreeArchive trees
 
     cdef list workers
     cdef vector[CppAoNOrigin[DenseDemandRow]] dense_origin_queries
@@ -212,6 +217,7 @@ cdef class PreparedAoN:
         select_link_loads=True,
         select_link_od=True,
         heap="4ary",
+        record_trees=False,
     ):
         if self.context is not None:
             raise RuntimeError("PreparedAoN cannot be reinitialised")
@@ -255,6 +261,23 @@ cdef class PreparedAoN:
 
         self.__prepare_origins()
         self.__prepare_workers()
+        if record_trees:
+            self.__prepare_tree_recorder()
+
+    def __prepare_tree_recorder(self):
+        heads = np.asarray(self.context.heads, dtype=np.int64)
+        by_head = np.argsort(heads, kind="stable")
+        starts = np.searchsorted(heads[by_head], np.arange(self.context.node_count))
+        ranks = np.empty(heads.size, dtype=np.int64)
+        ranks[by_head] = np.arange(heads.size) - starts[heads[by_head]]
+        self.link_ranks_buffer = ranks.astype(np.uint8)
+        self.tree_rows_buffer = np.empty((self.worker_views.size(), self.context.state_count), dtype=np.uint8)
+        self.trees = TreeArchive(self.zone_count, self.context.state_count, self.cores)
+        self.inputs.recorder.state_count = self.context.state_count
+        self.inputs.recorder.link_ranks = &self.link_ranks_buffer[0]
+        self.inputs.recorder.archive = &self.trees.archive
+        for worker in range(self.worker_views.size()):
+            self.worker_views[worker].tree = &self.tree_rows_buffer[worker, 0]
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -429,6 +452,8 @@ cdef class PreparedAoN:
         cdef bint sparse = isinstance(self.demand, SparseMatrix)
 
         self.validate_outputs(out)
+        if self.trees is not None:
+            self.trees.archive.next_iteration()
         if self.write_selected_od:
             out.select_link.od.reset()
         output = out.view()
@@ -519,6 +544,8 @@ cdef void assign_origin(
     if worker.workspace.selected_od.set_count:
         selected_od = worker.workspace.selected_od.origin(origin)
     load_origin(search, query.loading, inputs, worker, selected_od)
+    if inputs.recorder.archive != NULL:
+        cpp_record_tree(search, query.loading, inputs.recorder, worker.tree, origin)
 
 
 cdef void load_origin(

@@ -25,6 +25,7 @@ exts = [
     'skimming',
     'dijkstra',
     'turns',
+    'path_files',
 ]
 
 py.install_sources(

@@ -2,6 +2,7 @@
 
 #include "context.hpp"
 #include "outputs.hpp"
+#include "path_files.hpp"
 #include "search_query.hpp"
 #include "search_results.hpp"
 #include "workspaces.hpp"
@@ -19,6 +20,7 @@ template <typename DemandRow> struct AoNOrigin {
 template <typename T> struct AoNInputs {
   SkimmingContext<T> skimming;
   SelectLinkContext selection;
+  TreeRecorder recorder;
 };
 
 template <typename T> struct AoNWorkerView {
@@ -26,6 +28,7 @@ template <typename T> struct AoNWorkerView {
   AoNWorkspace<T> workspace;
   LoadingOutputs<T> loading;
   SelectLinkLoadingOutputsView<T> selected_loading;
+  std::uint8_t *tree = nullptr;
   // Unlike the borrowed buffers, this scalar lives in the worker table itself.
   // Origin calls take that table entry by reference so additions persist.
   T turn_cost_total = 0;

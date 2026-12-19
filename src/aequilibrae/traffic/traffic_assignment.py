@@ -361,6 +361,7 @@ class TrafficAssignment(AssignmentBase):
         bfw_conjugacy="approximate",
         steps_below_needed_to_terminate=1,
         log_specification=True,
+        path_files=None,
     ) -> pd.DataFrame:
         """Prepare graphs, run assignment, and return link results.
 
@@ -399,6 +400,9 @@ class TrafficAssignment(AssignmentBase):
             (``parallel_numpy``/VDF) operations. When not provided, it is resolved from the
             ``AEQ_ELEMENTWISE_CPUS`` environment variable or ``parameters.yml``, defaulting to at most
             8 threads
+
+            **path_files** (:obj:`str` or :obj:`Path`, `Optional`): Zip file to save every class's shortest-path
+            trees in, for select link after the run with :class:`PathFiles`. Node-based graphs only.
         """
         defaults = self.parameters["assignment"]["equilibrium"]
         if max_iterations is None:
@@ -427,6 +431,7 @@ class TrafficAssignment(AssignmentBase):
         fields = self._validate_network_configuration(network)
 
         self.max_iter = max_iterations
+        self.path_files = path_files
         self.rgap_target = float(rgap)
         self.bfw_conjugacy = bfw_conjugacy.lower()
         self.steps_below_needed_to_terminate = steps_below_needed_to_terminate

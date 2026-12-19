@@ -10,6 +10,7 @@ from scipy.optimize import root_scalar
 
 from aequilibrae.routing.cython.parallel_numpy import linear_combination_1d, sum_a_times_b_minus_c
 from aequilibrae.traffic.assignment_context import AssignmentInputs, AssignmentState
+from aequilibrae.traffic.path_files import save_path_files
 
 if TYPE_CHECKING:
     from aequilibrae.traffic.assignment_context import PreparedTrafficClass
@@ -467,9 +468,26 @@ class LinearApproximation(WorkerThread):
 
             current.update_totals()
             self.step_direction_flow += c.pce * current.total_link_loads
+        self._track_direction_weights()
 
         if self.preload is not None:
             self.step_direction_flow += self.preload
+
+    def _track_direction_weights(self):
+        w = self._weights
+        aon = np.zeros(self.max_iter + 1)
+        aon[self.iter] = 1.0
+        if self.current_direction == "fw":
+            w["step"] = aon
+            return
+        if self.current_direction == "cfw":
+            w["spare"] = self.conjugate_stepsize * w["step"] + (1.0 - self.conjugate_stepsize) * aon
+        else:
+            w["spare"] = self.betas[0] * aon + self.betas[1] * w["step"] + self.betas[2] * w["previous"]
+        if self.algorithm == "cfw":
+            w["step"], w["spare"] = w["spare"], w["step"]
+        else:
+            w["step"], w["previous"], w["spare"] = w["spare"], w["step"], w["previous"]
 
     def _direction_turn_cost(self):
         return sum(c.pce * self.step_direction[c._id].output.turn_cost_total for c in self.traffic_classes)
@@ -509,12 +527,6 @@ class LinearApproximation(WorkerThread):
         self.blend_options = {"cores": self.elementwise_cores, "threading_threshold": self.threading_threshold}
 
         for c in self.traffic_classes:
-            # FIXME: Add turn-state path saving.
-            if c.results.save_path_file or c._aon_results.save_path_file:
-                raise NotImplementedError(
-                    "Path file saving is not yet supported by the prepared assignment driver. "
-                    "If this feature may be of use for you please file an issue or contact us."
-                )
             inputs = AssignmentInputs(
                 c.graph,
                 c.configuration.demand,
@@ -526,6 +538,7 @@ class LinearApproximation(WorkerThread):
                 field_values=c.fields.__getitem__,
                 skim_fields=c.configuration.skimming,
                 cost_name=c.configuration.cost,
+                record_trees=self.assig.path_files is not None,
             )
             self.inputs[c._id] = inputs
             for results in (c.results, c._aon_results):
@@ -569,6 +582,7 @@ class LinearApproximation(WorkerThread):
         self.current_direction = "fw"
         self.betas[:] = (1.0, 0.0, 0.0)
         self.fw_total_turn_cost = 0.0
+        self._weights = {name: np.zeros(self.max_iter + 1) for name in ("result", "step", "previous", "spare")}
 
         self._apply_assigned_flow(np.zeros_like(self.total_flow))
         if self.vdf is not None:
@@ -626,6 +640,12 @@ class LinearApproximation(WorkerThread):
                 self.__calculate_step_direction()
                 self.calculate_stepsize()
 
+            if self.iter == 1:
+                self._weights["result"][1] = 1.0
+            else:
+                w = self._weights
+                w["result"] = self.stepsize * w["step"] + (1.0 - self.stepsize) * w["result"]
+
             flows = np.zeros_like(self.total_flow)
             for c in self.traffic_classes:
                 if self.iter == 1:
@@ -648,6 +668,10 @@ class LinearApproximation(WorkerThread):
             self._append_convergence_report()
             msg = f"Equilibrium Assignment - Iteration: {self.iter}/{self.max_iter} - RGap: {self.rgap:.6}"
             self.signal.emit(["set_text", msg])
+
+        if self.assig.path_files is not None:
+            weights = self._weights["result"][1 : self.iter + 1]
+            save_path_files(self.assig.path_files, self.traffic_classes, self.inputs, weights)
 
         if self.congested_time is not None:
             congested_time = self.congested_time.copy()
