@@ -14,11 +14,16 @@ class OptimalStrategies:
         self.__results = {}
         self.__demand = {}
 
+        # None if never set on the assignment, in which case the graphs keep their own fields
+        skimming_fields = self.__assig_spec._config["Skimming Fields"]
+
         for cls in self.__assig_spec.classes:
             if len(cls.matrix) != 1:
                 raise ValueError("Transit assignment requires exactly one demand matrix per class")
 
             self.__demand[cls._id] = assignment_demand(cls.matrix, cls.graph.centroids, transpose=True)
+            if skimming_fields is not None:
+                cls.graph.set_skimming_fields(skimming_fields)
             cls.results.prepare(cls.graph, cls.matrix)
 
             self.__results[cls._id] = cls.results

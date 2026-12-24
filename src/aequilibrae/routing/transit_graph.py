@@ -1153,7 +1153,9 @@ class TransitGraph(_GraphBase):
         self.frequency_field = frequency_field
         self.a_node_field = a_node_field
         self.b_node_field = b_node_field
-        self.od_node_mapping = od_node_mapping.copy() if od_node_mapping is not None else None
+        # Demand and skims are positional and in the order of the sorted centroids, so the mapping must be too
+        origin_key = "node_id" if "node_id" in od_node_mapping.columns else "o_node_id"
+        self.od_node_mapping = od_node_mapping.sort_values(origin_key).reset_index(drop=True)
 
         # Build graph structure
         self.all_nodes, self.nodes_to_indices, _, self.graph = _build_directed_graph(

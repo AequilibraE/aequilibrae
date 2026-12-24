@@ -93,6 +93,7 @@ These are the elements required to describe an assignment graph.
 
   Associated with each sub-line, the headway corresponds to the mean time range between consecutive 
   vehicles — the inverse of the line frequency used as a link attribute in the assignment algorithm.
+  It is the length of the period divided by the number of departures from the first stop within it.
 
 * **Line segments**: a line segment represents a portion of a transit line between two consecutive 
   stops. Using the example line 'L1_a1', we derive two distinct line segments:
