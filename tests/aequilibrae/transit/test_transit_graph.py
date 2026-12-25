@@ -197,3 +197,10 @@ def test_skimming_fields_of_the_graph_are_kept(empty_project, tmp_path):
     assig = assignment(graph, matrix)
     assig.execute()
     assert list(assig.get_skim_results()["pt"]) == ["boardings"]
+
+    # A field that does not exist leaves the graph with the fields it had
+    failing = assignment(graph, matrix)
+    failing.set_skimming_fields(["not_a_field"])
+    with pytest.raises(KeyError, match="not_a_field"):
+        failing.execute()
+    assert graph.skimming_fields == graph.config["skimming_fields"] == ["boardings"]
