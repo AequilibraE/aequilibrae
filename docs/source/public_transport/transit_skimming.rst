@@ -63,7 +63,7 @@ Skims are always dense ``AequilibraeMatrix`` objects using the demand's zone ind
     >>> assig.set_time_field("trav_time")
     >>> assig.set_frequency_field("freq")
 
-    >>> assig.set_skimming_fields(skim_cols) # Skimming must be set after a transit assignment class is added
+    >>> assig.set_skimming_fields(skim_cols)
 
     >>> assig.set_algorithm("os")
 
@@ -123,7 +123,6 @@ One example is skimming travel time in rail only.
     >>> assig.set_time_field("trav_time")
     >>> assig.set_frequency_field("freq")
 
-    >>> # Skimming must be set after a transit assignment class is added
     >>> assig.set_skimming_fields(["rail_trav_time"])  # doctest: +SKIP
 
     >>> assig.set_algorithm("os")

@@ -219,6 +219,9 @@ class TransitAssignment(AssignmentBase):
 
         Provide no argument to disable.
 
+        The fields replace those of the graph of every class when the assignment is executed. The graphs keep their own
+        fields if this method is never called.
+
         :Arguments:
             **skimming_fields** (:obj:`list[str]`): Optional list of field names, or predefined skimming type.
         """
@@ -230,7 +233,5 @@ class TransitAssignment(AssignmentBase):
             if not isinstance(skimming_fields, list):
                 raise TypeError("Skimming Fields should be defined on a list, tuple or set")
 
-        # FIXME(transit): Forward skim changes, including None, to each prepared
-        # graph's set_skimming_fields() before OptimalStrategies.execute uses its context.
         fields = list(skimming_fields or [])
         self._config["Skimming Fields"] = fields

@@ -1153,7 +1153,9 @@ class TransitGraph(_GraphBase):
         self.frequency_field = frequency_field
         self.a_node_field = a_node_field
         self.b_node_field = b_node_field
-        self.od_node_mapping = od_node_mapping.copy() if od_node_mapping is not None else None
+        # Demand and skims are positional and in the order of the sorted centroids, so the mapping must be too
+        origin_key = "node_id" if "node_id" in od_node_mapping.columns else "o_node_id"
+        self.od_node_mapping = od_node_mapping.sort_values(origin_key).reset_index(drop=True)
 
         # Build graph structure
         self.all_nodes, self.nodes_to_indices, _, self.graph = _build_directed_graph(
@@ -1195,11 +1197,9 @@ class TransitGraph(_GraphBase):
 
     def set_skimming_fields(self, skimming_fields: list[str] | None = None) -> None:
         """Set the fields to skim and rebuild the hyperpath context if needed."""
-        self.skimming_fields = list(skimming_fields or [])
-        if self._config:
-            self._config["skimming_fields"] = self.skimming_fields
+        fields = list(skimming_fields or [])
 
-        # Rebuild context
+        # Rebuild the context first, so that the graph keeps its fields if any of the new ones is not valid
         o_key, d_key = ("node_id", "node_id") if len(self.od_node_mapping.columns) == 2 else ("o_node_id", "d_node_id")
         self.context = HyperpathGenerating(
             self.graph,
@@ -1207,11 +1207,15 @@ class TransitGraph(_GraphBase):
             tail=self.b_node_field,
             trav_time=self.time_field,
             freq=self.frequency_field,
-            skim_cols=self.skimming_fields,
+            skim_cols=fields,
             o_vert_ids=self.od_node_mapping[o_key].to_numpy(),
             d_vert_ids=self.od_node_mapping[d_key].to_numpy(),
             nodes_to_indices=self.nodes_to_indices,
         )
+
+        self.skimming_fields = fields
+        if self._config:
+            self._config["skimming_fields"] = fields
 
     @property
     def config(self):
