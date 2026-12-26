@@ -318,7 +318,7 @@ cdef class TurnBasedContext(GraphContext):
         self.second_label_begin = n + own.size
 
         reversals = np.full(heads.size, no_reversal, dtype=np.uintp)
-        if not self.allow_uturns:
+        if heads.size and not self.allow_uturns:
             # Match each link with the moves out of its head that start towards its last node.
             width = max(first_nodes.max(), last_nodes.max()) + 1
             moves = tails * width + first_nodes

@@ -9,8 +9,9 @@ from aequilibrae.matrix.cython.dense_matrix import DenseMatrix
 from aequilibrae.routing import Network
 from aequilibrae.routing.cython.aon import PreparedAoN
 from aequilibrae.routing.cython.context import SelectLinkContext, SkimmingContext
+from aequilibrae.routing.cython.workspaces import SearchWorkspace
 
-from .routing_helpers import assert_state_tree, make_context, search
+from .routing_helpers import allocate_results, assert_state_tree, make_context, search
 
 
 def make_pair(links, costs, turns, **options):
@@ -51,7 +52,7 @@ def random_neighbours(rng, links):
 @pytest.mark.parametrize("compressed", [False, True])
 def test_same_costs_as_link_states_on_random_networks(kind, allow_uturns, compressed):
     rng = np.random.default_rng(1)
-    for _ in range(60):
+    for case in range(60):
         links = random_links(rng, kind)
         turn_share, ban_share = rng.choice([0.01, 0.05, 0.2, 0.6]), rng.choice([0, 0.5, 1])
         turns = {
@@ -62,6 +63,7 @@ def test_same_costs_as_link_states_on_random_networks(kind, allow_uturns, compre
         }
         first, last = random_neighbours(rng, links) if compressed else np.array(links).T[::-1]
         costs = rng.integers(0, 4, len(links)) if rng.random() < 0.5 else rng.uniform(0.1, 5, len(links))
+        costs = np.where(rng.random(len(links)) < 0.03, np.inf, costs)
         full, hybrid = make_pair(
             links,
             costs,
@@ -71,11 +73,16 @@ def test_same_costs_as_link_states_on_random_networks(kind, allow_uturns, compre
             first_nodes=first,
             last_nodes=last,
         )
+        results = allocate_results(hybrid)
+        workspace = SearchWorkspace(hybrid.node_count, hybrid.state_count, ["4ary", "pairing", "std"][case % 3])
         for origin in range(full.node_count):
-            reference, results = search(full, origin), search(hybrid, origin)
+            targets = rng.integers(full.node_count, size=2) if rng.random() < 0.3 else None
+            reference = search(full, origin)
+            search(hybrid, origin, targets, results, workspace)
             assert_state_tree(hybrid, results)
             for node in range(full.node_count):
-                assert results.path_cost_to(node) == pytest.approx(reference.path_cost_to(node))
+                if targets is None or node in targets or results.reachable_to(node):
+                    assert results.path_cost_to(node) == pytest.approx(reference.path_cost_to(node))
                 path = results.path_links_to(node).tolist()
                 moves = list(zip(path[:-1], path[1:], strict=True))
                 assert allow_uturns or all(pair in turns or first[pair[1]] != last[pair[0]] for pair in moves)
@@ -90,6 +97,11 @@ def test_turnaround_far_from_the_banned_turn(allow_uturns, expected):
     links = [(0, 1), (1, 2), (2, 3), (2, 4), (4, 2), (4, 5), (5, 4), (5, 6), (6, 7), (7, 5)]
     _, context = make_pair(links, np.ones(len(links)), {(1, 2): np.inf}, allow_uturns=allow_uturns)
     np.testing.assert_array_equal(search(context, 0).path_links_to(3), expected)
+
+
+def test_network_without_links():
+    context = make_context([0, 0], [], [], {}, allow_uturns=False, use_hybrid=True)
+    assert search(context, 0).path_cost_to(0) == 0
 
 
 def test_one_restriction_adds_few_states():
