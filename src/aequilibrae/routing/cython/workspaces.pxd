@@ -14,9 +14,14 @@ cdef extern from "workspaces.hpp" namespace "aequilibrae::paths::cpp::routing" n
     cdef cppclass CppSearchHeapStorage "aequilibrae::paths::cpp::routing::SearchHeapStorage"[T]:
         CppSearchHeapStorage(size_t, CppSearchHeap) except +
 
+    cdef cppclass CppArrivalRecord "aequilibrae::paths::cpp::routing::ArrivalRecord":
+        CppArrivalRecord() noexcept
+
     cdef cppclass CppSearchWorkspace "aequilibrae::paths::cpp::routing::SearchWorkspace"[T]:
         CppSearchWorkspace() noexcept
         CppSearchHeapStorage[T] *heap
+        CppArrivalRecord *arrivals
+        size_t *branches
 
     cdef cppclass CppAStarEstimateCache "aequilibrae::paths::cpp::routing::AStarEstimateCache"[T]:
         CppAStarEstimateCache() noexcept
@@ -59,6 +64,8 @@ cdef class SearchWorkspace:
     cdef readonly size_t node_count, state_count
     cdef readonly object heap
     cdef CppSearchHeapStorage[double] *heap_storage
+    cdef vector[CppArrivalRecord] arrival_records
+    cdef vector[size_t] branches
     cdef CppSearchWorkspace[double] view(self) noexcept nogil
 
 

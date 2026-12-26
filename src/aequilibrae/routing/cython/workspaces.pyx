@@ -9,7 +9,7 @@ from aequilibrae.utils.cython.array_allocations import readonly_view
 
 
 cdef class SearchWorkspace:
-    """Heap for Dijkstra."""
+    """Heap and arrival records for Dijkstra."""
 
     def __cinit__(self):
         self.heap_storage = NULL
@@ -32,6 +32,8 @@ cdef class SearchWorkspace:
         else:
             raise ValueError("heap must be one of ['4ary', 'pairing', 'std']")
 
+        self.arrival_records.resize(node_count)
+        self.branches.resize(node_count)
         self.heap_storage = new CppSearchHeapStorage[double](state_count, heap_type)
         self.node_count = node_count
         self.state_count = state_count
@@ -44,6 +46,8 @@ cdef class SearchWorkspace:
     cdef CppSearchWorkspace[double] view(self) noexcept nogil:
         cdef CppSearchWorkspace[double] workspace
         workspace.heap = self.heap_storage
+        workspace.arrivals = self.arrival_records.data()
+        workspace.branches = self.branches.data()
         return workspace
 
 

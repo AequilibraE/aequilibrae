@@ -135,6 +135,13 @@ cdef class GraphContext:
             other_turns.turn_penalties_buffer = source_turns.turn_penalties_buffer
             other_turns.first_nodes_buffer = source_turns.first_nodes_buffer
             other_turns.last_nodes_buffer = source_turns.last_nodes_buffer
+            other_turns.use_hybrid = source_turns.use_hybrid
+            if source_turns.use_hybrid:
+                other_turns.state_labels_buffer = source_turns.state_labels_buffer
+                other_turns.second_labels_buffer = source_turns.second_labels_buffer
+                other_turns.reversal_nodes_buffer = source_turns.reversal_nodes_buffer
+                other_turns.second_label_begin = source_turns.second_label_begin
+                other_turns.hybrid_root = source_turns.hybrid_root
         return other
 
     cdef CppNodeBasedContext[double] graph_view(self) noexcept nogil:
@@ -193,6 +200,11 @@ cdef class TurnBasedContext(GraphContext):
     ``turn_fs`` has ``link_count + 1`` entries. Explicit turns are grouped by their
     incoming link. The "search states" include the incoming links plus a virtual root.
 
+    With ``use_hybrid``, Dijkstra searches give a state of its own only to links with explicit
+    turns. Other links into a node share one, plus a second state for turning back where U-turns
+    are banned. Costs to every node are the same as with one state per link. States are then not
+    link indices: read a state's link from ``connectors``. A* always uses one state per link.
+
     ``first_nodes`` and ``last_nodes`` identify the physical neighbours immediately after
     each link's tail and before its head. For compressed links, these are the b_node of
     the first link and the a_node of the last link in the chain.  For uncompressed links,
@@ -234,6 +246,7 @@ cdef class TurnBasedContext(GraphContext):
             blocked_centroid_count=0,
             centroid_count: int | None = None,
             block_centroid_flows: bool = True,
+            use_hybrid: bool = False,
             first_nodes=None,
             last_nodes=None,
     ):
@@ -293,6 +306,58 @@ cdef class TurnBasedContext(GraphContext):
         if self.first_nodes_buffer.shape[0] != m or self.last_nodes_buffer.shape[0] != m:
             raise ValueError("boundary nodes must have one value per link")
 
+        self.use_hybrid = use_hybrid
+        if use_hybrid:
+            self._prepare_hybrid_labels()
+
+    def _prepare_hybrid_labels(self):
+        """Number the labels of the hybrid search and find where banned U-turns lead."""
+        n, m = self.node_count, self.link_count
+        none = np.iinfo(np.uintp).max
+        heads, tails = np.asarray(self.heads_buffer), np.asarray(self.tails_buffer)
+        first_nodes, last_nodes = np.asarray(self.first_nodes_buffer), np.asarray(self.last_nodes_buffer)
+
+        # Arrivals are interchangeable unless their link has turns of its own.
+        own = np.diff(np.asarray(self.turn_offsets)) > 0
+        labels = heads.copy()
+        labels[own] = n + np.arange(np.count_nonzero(own), dtype=np.uintp)
+        self.second_label_begin = n + np.count_nonzero(own)
+
+        reversals = np.full(m, none, dtype=np.uintp)
+        second = np.full(m, none, dtype=np.uintp)
+        paired_nodes = np.empty(0, dtype=np.uintp)
+        if m and not self.allow_uturns:
+            # Group the moves out of each node by the physical node they go to first, then
+            # look up the group that each incoming link would turn back into.
+            width = max(first_nodes.max(), last_nodes.max()) + 1
+            moves = tails * width + first_nodes
+            order = np.argsort(moves, kind="stable")
+            groups, starts = np.unique(moves[order], return_index=True)
+            lowest = np.minimum.reduceat(heads[order], starts)
+            highest = np.maximum.reduceat(heads[order], starts)
+
+            back = heads * width + last_nodes
+            group = np.minimum(np.searchsorted(groups, back), groups.size - 1)
+            turns_back = groups[group] == back
+            to_tail = (lowest[group] == tails) & (highest[group] == tails)
+            reversals[turns_back] = np.where(to_tail, tails, n)[turns_back]
+
+            # The best arrival cannot turn back to its previous node, but the best one from
+            # another previous node can.
+            shared_arrivals = np.bincount(heads[~own].astype(np.intp), minlength=n)
+            paired = np.zeros(n, dtype=bool)
+            paired[heads[~own & turns_back]] = True
+            paired &= shared_arrivals > 1
+            paired_nodes = np.flatnonzero(paired)
+            node_seconds = np.full(n, none, dtype=np.uintp)
+            node_seconds[paired_nodes] = self.second_label_begin + np.arange(paired_nodes.size, dtype=np.uintp)
+            second[~own] = node_seconds[heads[~own]]
+
+        self.hybrid_root = self.second_label_begin + paired_nodes.size
+        self.state_labels_buffer = labels
+        self.second_labels_buffer = second
+        self.reversal_nodes_buffer = reversals
+
     cdef CppTurnBasedContext[double] view(self) noexcept nogil:
         """Borrow the graph and turn buffers for a turn-based search."""
         cdef CppTurnBasedContext[double] turns
@@ -304,12 +369,19 @@ cdef class TurnBasedContext(GraphContext):
         turns.first_nodes = const_array_pointer(self.first_nodes_buffer)
         turns.last_nodes = const_array_pointer(self.last_nodes_buffer)
         turns.allow_uturns = self.allow_uturns
+        turns.use_hybrid = self.use_hybrid
+        if self.use_hybrid:
+            turns.state_labels = const_array_pointer(self.state_labels_buffer)
+            turns.second_labels = const_array_pointer(self.second_labels_buffer)
+            turns.reversal_nodes = const_array_pointer(self.reversal_nodes_buffer)
+            turns.second_label_begin = self.second_label_begin
+            turns.hybrid_root = self.hybrid_root
         return turns
 
     @property
     def state_count(self):
-        """One search state per incoming link, plus the root."""
-        return self.link_count + 1
+        """One search state per incoming link, plus the root; more only if the hybrid labels need it."""
+        return max(self.link_count, self.hybrid_root) + 1
 
     @property
     def tails(self):

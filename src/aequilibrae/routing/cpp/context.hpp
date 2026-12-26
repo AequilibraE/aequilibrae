@@ -27,6 +27,22 @@ template <typename T> struct TurnBasedContext {
   const std::size_t *first_nodes = nullptr;
   const std::size_t *last_nodes = nullptr;
   bool allow_uturns = true;
+
+  // The remaining fields describe the hybrid search and are unused without it.
+  bool use_hybrid = false;
+  // Label for arriving by each link. Links with explicit turns keep their own;
+  // all others into a node share the node's label, numbered as the node.
+  const std::size_t *state_labels = nullptr;
+  // With U-turns banned, a second shared label keeps the best arrival from a
+  // different previous node (the maximum value where none is needed).
+  const std::size_t *second_labels = nullptr;
+  // Node that a banned U-turn after each link would return to. The maximum
+  // value means there is no such move; node_count means the moves back do not
+  // all lead to the link's tail and must be looked up.
+  const std::size_t *reversal_nodes = nullptr;
+  // Second labels occupy [second_label_begin, hybrid_root).
+  std::size_t second_label_begin = 0;
+  std::size_t hybrid_root = 0;
 };
 
 // Link fields come first, then the optional cost and turn-cost labels.
