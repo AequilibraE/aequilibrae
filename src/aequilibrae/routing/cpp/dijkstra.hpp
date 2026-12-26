@@ -92,11 +92,11 @@ void dijkstra_with_queue(const NodeBasedContext<T> &context,
 
 // Decides whether another arrival at a settled node can still matter.
 //
-// A node's first arrival takes every move but its U-turn and its explicit turns,
-// at a cost no later arrival can beat. A later one is only useful if such
-// leftover moves, taken one after another through settled nodes, lead to an
-// unsettled node. Settled nodes never gain leftover moves, so useless arrivals
-// stay useless.
+// A node's first arrival takes every move but its U-turn and its explicit
+// turns, at a cost no later arrival can beat. A later one is only useful if
+// such leftover moves, taken one after another through settled nodes, lead to
+// an unsettled node. Settled nodes never gain leftover moves, so useless
+// arrivals stay useless.
 //
 // branches[node] is the closest node up the path with explicit turns left over,
 // no_reversal if nothing left over is useful, or any_reversal if unknown.
@@ -172,7 +172,8 @@ template <typename T> struct Arrival {
 
 template <class Queue, typename T>
 void set_arrival(const MutableSearchResults<T> &results, Queue &queue,
-                 std::size_t label, T cost, const Arrival<T> &arrival) noexcept {
+                 std::size_t label, T cost,
+                 const Arrival<T> &arrival) noexcept {
   if (queue.effective_state(label) == NOT_IN_HEAP) {
     queue.insert(label, cost);
   } else {
@@ -291,7 +292,8 @@ void hybrid_dijkstra_with_queue(const TurnBasedContext<T> &context,
         continue;
       }
 
-      const Arrival<T> arrival{state, next, results.turn_costs[state] + penalty};
+      const Arrival<T> arrival{state, next,
+                               results.turn_costs[state] + penalty};
       const auto label = context.state_labels[next];
       const auto label_state = queue.effective_state(label);
       if (label != head || label_state == NOT_IN_HEAP) {
