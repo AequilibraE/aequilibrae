@@ -41,23 +41,10 @@ private:
       heap;
 };
 
-// What the hybrid turn search knows about the first arrival at a settled node.
-// Records are written when their node settles, so they need no clearing between
-// searches.
-struct ArrivalRecord {
-  std::size_t link = 0;
-  // Leftover move last seen to reach an unsettled node.
-  std::size_t witness = 0;
-  // How many more questions to answer without another walk, and how many next.
-  std::uint32_t skips_left = 0;
-  std::uint32_t next_skips = 0;
-};
-
-// Scratch heap and arrival records for Dijkstra.
+// Scratch heap for Dijkstra.
 template <typename T> struct SearchWorkspace {
   SearchHeapStorage<T> *heap = nullptr;
-  ArrivalRecord *arrivals = nullptr; // [nodes]
-  std::size_t *branches = nullptr;   // [nodes]
+  std::size_t *branches = nullptr; // [nodes], for the hybrid turn search
 };
 
 // Cached estimates survive copied workspace views and repeated searches to the

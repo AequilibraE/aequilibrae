@@ -8,8 +8,7 @@ from aequilibrae.routing.cython.context import GraphContext, NodeBasedContext, T
 from aequilibrae.routing.graph_building import normalise_turn_penalty
 from aequilibrae.routing.mapping import GraphMapping as NetworkGraphMapping
 
-# Both turn searches find the same costs. The hybrid one is faster while few links have turns of
-# their own (about 1.7 times with under 5% of them) and breaks even at 17% to 20%.
+# The hybrid search finds the same costs, but is only faster while few links have explicit turns.
 _HYBRID_MAX_LINK_SHARE = 0.15
 
 
@@ -235,7 +234,7 @@ def make_routing_context(
         blocked_centroid_count=centroid_count if block_centroid_flows else 0,
         centroid_count=centroid_count,
         block_centroid_flows=block_centroid_flows,
-        use_hybrid=bool(links_with_turns <= _HYBRID_MAX_LINK_SHARE * mapping.link_count),
+        use_hybrid=bool(links_with_turns < _HYBRID_MAX_LINK_SHARE * mapping.link_count),
         first_nodes=network.link_heads[first_network_links],
         last_nodes=network.link_tails[last_network_links],
     )

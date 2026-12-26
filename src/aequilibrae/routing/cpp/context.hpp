@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 namespace aequilibrae::paths::cpp::routing {
 
@@ -14,6 +15,10 @@ template <typename T> struct NodeBasedContext {
   // Nodes in this prefix may start or end a path, but cannot be used through.
   std::size_t blocked_centroid_count = 0;
 };
+
+inline constexpr std::size_t no_reversal =
+    std::numeric_limits<std::size_t>::max();
+inline constexpr std::size_t any_reversal = no_reversal - 1;
 
 template <typename T> struct TurnBasedContext {
   NodeBasedContext<T> graph;
@@ -28,21 +33,15 @@ template <typename T> struct TurnBasedContext {
   const std::size_t *last_nodes = nullptr;
   bool allow_uturns = true;
 
-  // The remaining fields describe the hybrid search and are unused without it.
+  // Hybrid search only. Links with explicit turns have a label of their own;
+  // others share the label of their head, numbered as the node. Second labels
+  // follow in node order, then the root.
   bool use_hybrid = false;
-  // Label for arriving by each link. Links with explicit turns keep their own;
-  // all others into a node share the node's label, numbered as the node.
   const std::size_t *state_labels = nullptr;
-  // With U-turns banned, a second shared label keeps the best arrival from a
-  // different previous node (the maximum value where none is needed).
-  const std::size_t *second_labels = nullptr;
-  // Node that a banned U-turn after each link would return to. The maximum
-  // value means there is no such move; node_count means the moves back do not
-  // all lead to the link's tail and must be looked up.
-  const std::size_t *reversal_nodes = nullptr;
-  // Second labels occupy [second_label_begin, hybrid_root).
   std::size_t second_label_begin = 0;
-  std::size_t hybrid_root = 0;
+  // Node that a banned U-turn after each link leads to, no_reversal, or
+  // any_reversal if it need not lead to the link's tail.
+  const std::size_t *reversal_nodes = nullptr;
 };
 
 // Link fields come first, then the optional cost and turn-cost labels.
