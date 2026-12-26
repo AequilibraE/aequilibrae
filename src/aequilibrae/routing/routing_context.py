@@ -8,6 +8,9 @@ from aequilibrae.routing.cython.context import GraphContext, NodeBasedContext, T
 from aequilibrae.routing.graph_building import normalise_turn_penalty
 from aequilibrae.routing.mapping import GraphMapping as NetworkGraphMapping
 
+# The hybrid search finds the same costs, but is only faster while few links have explicit turns.
+_HYBRID_MAX_LINK_SHARE = 0.15
+
 
 def _copy_ids(values: np.ndarray, count: int | None, name: str) -> np.ndarray:
     """Copy node IDs to a C-contiguous, read-only array."""
@@ -216,6 +219,8 @@ def make_routing_context(
 
     turn_offsets, outgoing_links, penalty_values = _build_turn_penalty_csr(mapping.link_count, turn_penalties)
 
+    links_with_turns = np.count_nonzero(np.diff(turn_offsets))
+
     # Searches do not leave blocked centroids other than their origin, so no
     # turn through one is possible, whatever its explicit penalty.
     return TurnBasedContext(
@@ -229,6 +234,7 @@ def make_routing_context(
         blocked_centroid_count=centroid_count if block_centroid_flows else 0,
         centroid_count=centroid_count,
         block_centroid_flows=block_centroid_flows,
+        use_hybrid=bool(links_with_turns < _HYBRID_MAX_LINK_SHARE * mapping.link_count),
         first_nodes=network.link_heads[first_network_links],
         last_nodes=network.link_tails[last_network_links],
     )

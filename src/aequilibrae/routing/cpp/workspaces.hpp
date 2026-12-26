@@ -44,6 +44,7 @@ private:
 // Scratch heap for Dijkstra.
 template <typename T> struct SearchWorkspace {
   SearchHeapStorage<T> *heap = nullptr;
+  std::size_t *branches = nullptr; // [nodes], for the hybrid turn search
 };
 
 // Cached estimates survive copied workspace views and repeated searches to the

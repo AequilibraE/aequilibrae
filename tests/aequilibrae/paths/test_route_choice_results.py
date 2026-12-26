@@ -1,6 +1,7 @@
 """Route tables, path-file round trips and project-backed result persistence."""
 
 from pathlib import Path
+from urllib.parse import unquote
 
 import numpy as np
 import pandas as pd
@@ -147,7 +148,8 @@ def test_streamed_routes_match_memory(route_choice_setup, tmp_path, kwargs, code
     assert parquet_compressions(path) == {codec}
 
     # Non-overridden defaults still apply: the dataset remains hive partitioned by origin.
-    assert all(directory.name.startswith("origin id=") for directory in path.iterdir())
+    # PyArrow 27 and later percent-encode the column name.
+    assert all(unquote(directory.name).startswith("origin id=") for directory in path.iterdir())
     order = ["origin id", "destination id", "cost"]
     actual = choice.get_results()
     pd.testing.assert_frame_equal(

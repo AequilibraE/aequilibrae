@@ -24,6 +24,10 @@ cdef extern from "context.hpp" namespace "aequilibrae::paths::cpp::routing" nogi
         const size_t *first_nodes
         const size_t *last_nodes
         cpp_bool allow_uturns
+        cpp_bool use_hybrid
+        const size_t *state_labels
+        size_t second_label_begin
+        const size_t *reversal_nodes
 
     cdef cppclass CppSkimmingContext "aequilibrae::paths::cpp::routing::SkimmingContext"[T]:
         CppSkimmingContext() noexcept
@@ -39,6 +43,8 @@ cdef extern from "context.hpp" namespace "aequilibrae::paths::cpp::routing" nogi
         cpp_bool needs_state_sums() noexcept
         cpp_bool has_cost_field() noexcept
         cpp_bool has_turn_cost_field() noexcept
+
+    size_t no_reversal, any_reversal
 
     size_t select_link_word_count(size_t set_count) noexcept
 
@@ -66,7 +72,10 @@ cdef class NodeBasedContext(GraphContext):
 cdef class TurnBasedContext(GraphContext):
     cdef const size_t[::1] tails_buffer, turn_offsets, turn_links
     cdef const size_t[::1] first_nodes_buffer, last_nodes_buffer
+    cdef const size_t[::1] state_labels_buffer, reversal_nodes_buffer
     cdef double[::1] turn_penalties_buffer
+    cdef readonly cpp_bool use_hybrid
+    cdef size_t second_label_begin
     cdef CppTurnBasedContext[double] view(self) noexcept nogil
 
 

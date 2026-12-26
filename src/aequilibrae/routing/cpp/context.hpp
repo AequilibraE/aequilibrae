@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 namespace aequilibrae::paths::cpp::routing {
 
@@ -15,6 +16,10 @@ template <typename T> struct NodeBasedContext {
   std::size_t blocked_centroid_count = 0;
 };
 
+inline constexpr std::size_t no_reversal =
+    std::numeric_limits<std::size_t>::max();
+inline constexpr std::size_t any_reversal = no_reversal - 1;
+
 template <typename T> struct TurnBasedContext {
   NodeBasedContext<T> graph;
   const std::size_t *tails = nullptr;
@@ -27,6 +32,16 @@ template <typename T> struct TurnBasedContext {
   const std::size_t *first_nodes = nullptr;
   const std::size_t *last_nodes = nullptr;
   bool allow_uturns = true;
+
+  // Hybrid search only. Links with explicit turns have a label of their own;
+  // others share the label of their head, numbered as the node. Second labels
+  // follow in node order, then the root.
+  bool use_hybrid = false;
+  const std::size_t *state_labels = nullptr;
+  std::size_t second_label_begin = 0;
+  // Node that a banned U-turn after each link leads to, no_reversal, or
+  // any_reversal if it need not lead to the link's tail.
+  const std::size_t *reversal_nodes = nullptr;
 };
 
 // Link fields come first, then the optional cost and turn-cost labels.
