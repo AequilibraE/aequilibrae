@@ -291,6 +291,16 @@ class GTFSRouteSystemBuilder(WorkerThread):
         self.select_links.clear()
         self.select_patterns.clear()
         self.select_trips.clear()
+        self.map_matchers.clear()
+
+        trips_by_route = {route: self._get_trips_by_date_and_route(route, self.day) for route in self.select_routes}
+        for route_id, trips in trips_by_route.items():
+            for trip in trips:
+                for stop_id in trip.stops:
+                    if stop_id not in self.select_stops:
+                        stop = self.gtfs_data.stops[stop_id]
+                        stop.route_type = self.select_routes[route_id].route_type
+                        self.select_stops[stop_id] = stop
 
         if self.__do_execute_map_matching:
             self.builds_map_matchers()
@@ -298,7 +308,7 @@ class GTFSRouteSystemBuilder(WorkerThread):
         msg = f"Loading data for {self.day} (Step: 9/12) - "
         c = Constants()
         for route_id, route in simple_progress(self.select_routes.items(), self.signal, msg):
-            new_trips = self._get_trips_by_date_and_route(route_id, self.day)
+            new_trips = trips_by_route[route_id]
 
             all_pats = [trip.pattern_hash for trip in new_trips]
             cntr = route.route_id + PATTERN_ID_MULTIPLIER
@@ -344,11 +354,6 @@ class GTFSRouteSystemBuilder(WorkerThread):
         p.seated_capacity = route.seated_capacity
         p.total_capacity = route.total_capacity
         for stop_id in self.gtfs_data.stop_times[trip.trip].stop_id.values:
-            if stop_id not in self.select_stops:
-                stp = self.gtfs_data.stops[stop_id]
-                stp.route_type = route.route_type
-                stp.stop = stp.stop
-                self.select_stops[stop_id] = stp
             p.stops.append(self.gtfs_data.stops[stop_id])
         if self.__do_execute_map_matching:
             p.map_match()
