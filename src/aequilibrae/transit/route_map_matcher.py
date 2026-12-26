@@ -9,12 +9,13 @@ from shapely.geometry.multilinestring import MultiLineString
 from shapely.ops import linemerge
 
 from aequilibrae.routing.network import Network
-from aequilibrae.routing.results.path_results import PathResults
 from aequilibrae.transit.functions.breaking_links_for_stop_access import split_links_at_stops
 from aequilibrae.utils.geo_utils import metre_crs_for_gdf
 from aequilibrae.utils.interface.worker_thread import WorkerThread
 
 DEAD_END_RUN = 40
+MAX_LEAP = 3  # A route moves on by up to this many stops, passing over those that no path goes through
+SKIP_COST = 1e7  # Cost of each stop passed over, above that of any path
 
 logger = logging.getLogger(__name__)
 
@@ -72,11 +73,7 @@ class RouteMapMatcher(WorkerThread):
         # `pattern_id` is accepted for API compatibility and reserved for future use (e.g., logging/filtering).
         _ = pattern_id
 
-        if np.all(np.isin(route_stops.stop_id.values, self.available_stops)):
-            path_directions, path_links = self._build_full_path_on_broken_links(route_stops, route_shape)
-        else:
-            path_directions, path_links = [], []
-
+        path_directions, path_links = self._build_full_path_on_broken_links(route_stops, route_shape)
         return self._build_path_df(path_directions, path_links)
 
     def __build_graph_from_scratch(self):
@@ -95,7 +92,7 @@ class RouteMapMatcher(WorkerThread):
         joined = gpd.sjoin(buffered_points, nodes, how="inner", predicate="intersects")
 
         geos = joined[["node_id"]].merge(nodes[["node_id", "geometry"]], on="node_id", how="left")[["geometry"]]
-        connector_geo = joined.reset_index(drop=True).geometry.shortest_line(geos.reset_index(drop=True).geometry)
+        connector_geo = joined.reset_index(drop=True).orig_geometry.shortest_line(geos.reset_index(drop=True).geometry)
 
         df = joined[["stop_id", "node_id"]].rename(columns={"stop_id": "a_node", "node_id": "b_node"})
         connectors: gpd.GeoDataFrame = gpd.GeoDataFrame(df, geometry=connector_geo).set_crs(
@@ -109,10 +106,10 @@ class RouteMapMatcher(WorkerThread):
             is_connector=1,
             speed_ab=min_speed,
             speed_ba=min_speed,
-            distance=max(1.2 * (connectors.geometry.length**1.3)),
+            distance=connectors.geometry.length,
         )
 
-        net_data: pd.DataFrame = pd.concat([broken_links, connectors], ignore_index=True)
+        net_data: pd.DataFrame = pd.concat([broken_links.assign(is_connector=0), connectors], ignore_index=True)
         net_data["link_id"] = np.arange(1, net_data.shape[0] + 1)
 
         # Guarantees a non-zero distance
@@ -130,6 +127,8 @@ class RouteMapMatcher(WorkerThread):
         centroids = np.array(self.stops.stop_id.values)
         all_nodes = np.unique(np.hstack([net_data.a_node.to_numpy(), net_data.b_node.to_numpy()]))
         centroids = centroids[np.isin(centroids, all_nodes)]
+        self.available_stops = self.stop_ids["real_stop_id"][self.stop_ids.stop_id.isin(centroids)].to_numpy()
+        centroids = centroids if centroids.size else None
         network = Network(routing_links, centroids=centroids)
         self._routing_network = network
         self.graph = network.build_graph("map_match", cost="distance", skimming=["distance", "time"], compact=False)
@@ -140,126 +139,67 @@ class RouteMapMatcher(WorkerThread):
         self.reverse_graph = self._reverse_network.build_graph(
             "map_match", cost="distance", skimming=["distance", "time"], compact=False
         )
-        self.available_stops = self.stop_ids["real_stop_id"][self.stop_ids.stop_id.isin(centroids)].to_numpy()
 
     def _build_full_path_on_broken_links(
         self, route_stops: gpd.GeoDataFrame, route_shape: Optional[LineString] = None
     ) -> tuple[list[int], list[int]]:
         # It assumes that both the graph, stops AND route shape are in the same CRS
 
-        if route_stops.shape[0] <= 1:
+        # Stops without a road within reach are skipped
+        reachable = route_stops[route_stops.stop_id.isin(self.available_stops)]
+        if reachable.shape[0] <= 1:
             return [], []
 
         # If the route shape is not defined, we build it from the stops as a sequence of line segments
         if route_shape is None:
             route_shape = LineString(route_stops.geometry.tolist())
 
-        route_stops: pd.DataFrame = route_stops.rename(columns={"stop_id": "real_stop_id"})
-        route_stops: pd.DataFrame = route_stops.merge(self.stop_ids, on="real_stop_id")
-
-        if not np.all(np.isin(route_stops.real_stop_id.values, self.available_stops)):
-            logger.critical("Route is not completely connected.")
-            return [], []
-
         # We discount the likely links for this route to favor them in the map-matching
-        likely_links = self.__graph_discount(route_shape)
-        likely_links = np.asarray(likely_links, dtype=np.int64)
-        is_road_link = self._network_links.set_index("link_id").loc[likely_links, "is_connector"].to_numpy() == 0
-        discounted_links = likely_links[is_road_link]
-        discounted = self._routing_network.field_values("distance").copy()
-        discounted[np.isin(self._routing_network.link_ids, discounted_links)] *= 0.1
-        self.graph.set_costs(discounted)
-        reverse_costs = self._reverse_network.field_values("distance").copy()
-        reverse_costs[np.isin(self._reverse_network.link_ids, discounted_links)] *= 0.1
-        self.reverse_graph.set_costs(reverse_costs)
+        network = self._routing_network
+        costs = network.field_values("distance").copy()
+        costs[np.isin(network.link_ids, self.__graph_discount(route_shape))] *= 0.1
 
-        current_stop = int(route_stops.stop_id.iat[0])
+        # Dynamic programming finds the access nodes with the least total cost for the whole route. The search from each
+        # stop leaves through connectors that cost as much as the best path so far to their access nodes.
+        links = self._network_links.set_index("link_id")
+        connectors = links[links.is_connector == 1]
+        forward = np.flatnonzero(network.directions == 1)
+        position = pd.Series(forward, index=network.link_ids[forward])
+        stop_ids = self.stop_ids.set_index("real_stop_id").stop_id.loc[reachable.stop_id].tolist()
+        access = [connectors[connectors.a_node == stop] for stop in stop_ids]
 
-        res: PathResults = self.graph.compute_path(current_stop, int(route_stops.stop_id.iat[-1]), early_exit=True)
-        network_path = res.get_network_links()
-        if network_path is None:
-            return [], []
+        # Cost, previous stop and access node, and links and directions from there, by stop and access node
+        best = [{} for _ in access]
+        for i, links in enumerate(access[:MAX_LEAP]):
+            for node, distance in zip(links.b_node, links["distance"], strict=True):
+                best[i][node] = (distance + SKIP_COST * i, None, [], [])
 
-        if route_stops.shape[0] == 2:
-            link_ids, directions = network_path
-            plnks = list(link_ids[1:-1])
-            pdirecs = list(directions[1:-1])
-            return pdirecs, plnks
+        for i, stop in enumerate(stop_ids):
+            costs[position.loc[access[i].index]] = [best[i].get(node, (np.inf,))[0] for node in access[i].b_node]
+            self.graph.set_costs(costs)
+            result = self.graph.compute_path(stop, stop, early_exit=True)
+            for j in range(i + 1, min(i + 1 + MAX_LEAP, len(stop_ids))):
+                for node, distance in zip(access[j].b_node, access[j]["distance"], strict=True):
+                    result.update_trace(node)
+                    if result.path is None:
+                        continue
+                    cost = result.milepost[-1] + distance + SKIP_COST * (j - i - 1)
+                    if cost < best[j].get(node, (np.inf,))[0]:
+                        link_ids, directions = result.get_network_links()
+                        best[j][node] = (cost, (i, result.path_nodes[1]), link_ids[1:], directions[1:])
 
-        access_links = self._network_links[self._network_links.a_node.isin(route_stops.stop_id.values)]
+        ends = {
+            (i, node): state[0] - SKIP_COST * i
+            for i in range(max(0, len(best) - MAX_LEAP), len(best))
+            for node, state in best[i].items()
+        }
+        at = min(ends, key=ends.get, default=None)
         path_links, path_directions = [], []
-
-        is_first = True
-        for i in range(1, route_stops.shape[0]):
-            next_stop = int(route_stops.stop_id.iat[i])
-            is_not_last = i < route_stops.shape[0] - 1
-
-            # Get the next stop for look-ahead path estimation (if not at the end)
-            following_stop = int(route_stops.stop_id.iat[i + 1]) if is_not_last else None
-            logging.debug(f"Computing path from node {current_stop} to stop {next_stop}")
-
-            connection_candidates = access_links[access_links.a_node == next_stop].b_node.values
-
-            idx_ = 1 if is_first else 0
-            is_first = False
-
-            # If this is the last stop, then we just compute the path directly
-            if not is_not_last:
-                res.compute_path(current_stop, next_stop, early_exit=True)
-                network_path = res.get_network_links()
-                if network_path is None:
-                    return [], []
-                link_ids, directions = network_path
-                path_links.extend(list(link_ids[idx_:-1]))
-                path_directions.extend(list(directions[idx_:-1]))
-                continue
-
-            # Let's see if we can reach the following stop while going through the next one
-            # This would save us some path computation
-            assert following_stop is not None
-            res.compute_path(current_stop, following_stop, early_exit=False)
-            indices_in_a = np.where(np.isin(connection_candidates, res.path_nodes))[0]
-            if indices_in_a.shape[0] > 0:
-                # We found a candidate that is already in the path to the following stop
-                best_access_node = connection_candidates[indices_in_a[-1]]
-            else:
-                # Find the best network node to exit this stop from
-                # We evaluate all connector links from this stop and choose the one
-                # that minimizes total cost (current path + estimated cost to next stop)
-                # That is MUCH easier done with the reverse graph, though
-
-                res.update_trace(next_stop)
-                if res.path_nodes is None or res.path_nodes.shape[0] == 0:
-                    logging.debug("Failed to find path to the next stop")
-                    return [], []
-                idx_where = np.where(np.isin(res.path_nodes, connection_candidates))
-                indices = idx_where[0]
-                first_leg_costs = res.milepost[indices]
-
-                res_reverse = self.reverse_graph.compute_path(following_stop, next_stop, early_exit=True)
-                if res_reverse.path_nodes is None or res_reverse.path_nodes.shape[0] == 0:
-                    logging.debug("Failed to find path to the following stop")
-                    return [], []
-                indices = np.where(np.isin(res_reverse.path_nodes, connection_candidates))[0]
-                second_leg_costs = res_reverse.milepost[indices]
-
-                best_idx = np.argmin(first_leg_costs + second_leg_costs)
-                best_access_node = connection_candidates[best_idx]
-
-            assert next_stop != current_stop
-            # Update the trace to end at the best access node
-            res.update_trace(int(best_access_node))
-
-            # Determine how many links to include
-            # Skip connectors at start and (if not last stop) at end
-            network_path = res.get_network_links()
-            if network_path is None:
-                return [], []
-            link_ids, directions = network_path
-            path_links.extend(list(link_ids[idx_:]))
-            path_directions.extend(list(directions[idx_:]))
-
-            current_stop = best_access_node
+        while at is not None:
+            i, node = at
+            _, at, link_ids, directions = best[i][node]
+            path_links[:0] = link_ids
+            path_directions[:0] = directions
 
         return path_directions, path_links
 

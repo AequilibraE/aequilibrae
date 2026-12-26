@@ -8,6 +8,8 @@ from aequilibrae.transit.functions.breaking_links_for_stop_access import split_l
 from aequilibrae.transit.lib_gtfs import GTFSRouteSystemBuilder
 from aequilibrae.transit.route_map_matcher import RouteMapMatcher
 
+from .synthetic_gtfs import add_stop, add_trip, base_tables, import_feed
+
 
 @pytest.fixture
 def map_matcher():
@@ -165,3 +167,109 @@ def test_break_links_with_stops(route_system_builder):
     )
     assert broken_links.shape[0] >= links.shape[0] + stops.shape[0]
     assert new_nodes.shape[0] >= stops.shape[0]
+
+
+def match(nodes, links, stops, shape=None):
+    """Match stops to links, given as (a_node, b_node, direction), with coordinates in metres."""
+    crs = "EPSG:32719"
+    origin = np.array([300_000, 6_700_000])
+    points = {node: Point(origin + xy) for node, xy in nodes.items()}
+    a_node, b_node, direction = zip(*links, strict=True)
+    geometry = [LineString([points[a], points[b]]) for a, b, _ in links]
+    link_gdf = gpd.GeoDataFrame(
+        {
+            "link_id": np.arange(len(links)) + 1,
+            "a_node": a_node,
+            "b_node": b_node,
+            "direction": direction,
+            "distance": [line.length for line in geometry],
+            "modes": "t",
+            "speed_ab": 30.0,
+            "speed_ba": 30.0,
+        },
+        geometry=geometry,
+        crs=crs,
+    )
+    node_gdf = gpd.GeoDataFrame({"node_id": list(points)}, geometry=list(points.values()), crs=crs)
+    stop_gdf = gpd.GeoDataFrame(
+        {"stop_id": np.arange(len(stops))}, geometry=[Point(origin + s) for s in stops], crs=crs
+    )
+    matcher = RouteMapMatcher(link_gdf, node_gdf, stop_gdf)
+    matcher.initialize_graph()
+    route_shape = None if shape is None else LineString(origin + np.array(shape))
+    return matcher.map_match_route(stop_gdf.to_crs(matcher.crs), route_shape).link_id.tolist()
+
+
+ROAD = {1: (0, 0), 2: (500, 0), 3: (1000, 0), 5: (500, 200)}
+STREETS = [(1, 2, 0), (2, 3, 0), (2, 5, 0)]
+STOPS = [(10, 10), (500, 220), (990, 10)]
+
+
+def test_intermediate_stop_uses_a_node_with_a_through_path():
+    assert match(ROAD | {4: (480, 200)}, [*STREETS, (4, 5, 1)], STOPS) == [1, 3, 3, 2]
+
+
+def test_access_nodes_do_not_lead_into_a_dead_end():
+    links = [(1, 2, 0), (2, 3, 0), (2, 5, 1)]
+    assert match(ROAD, links, [(10, 10), (505, 30), (990, 10)]) == [1, 2]
+
+
+def test_stop_away_from_the_network_is_skipped():
+    assert match(ROAD, STREETS, [*STOPS, (1200, 400)]) == [1, 3, 3, 2]
+
+
+@pytest.mark.parametrize(
+    "branch, position",
+    [([], 0), ([], 1), ([], 3), ([(2, 7, 1)], 1), ([(2, 7, -1)], 1)],
+    ids=["isolated_first", "isolated_middle", "isolated_last", "no_way_out", "no_way_in"],
+)
+def test_stop_that_cannot_be_passed_through_is_skipped(branch, position):
+    nodes = ROAD | {6: (0, 900), 7: (500, 900)}
+    stops = [*STOPS[:position], (10, 900), *STOPS[position:]]
+    assert match(nodes, [*STREETS, (6, 7, 0), *branch], stops) == [1, 3, 3, 2]
+
+
+def test_no_stop_near_the_network():
+    assert match(ROAD, STREETS, [(10, 500), (990, 500)]) == []
+
+
+def test_stops_at_existing_nodes():
+    assert match(ROAD, STREETS, [ROAD[1], ROAD[3]]) == [1, 2]
+
+
+def test_route_shape_is_followed():
+    nodes = {1: (0, 0), 2: (500, 0), 3: (1000, 0), 4: (500, 400)}
+    links = [(1, 2, 0), (2, 3, 0), (1, 4, 0), (4, 3, 0)]
+    shape = [nodes[1], nodes[4], nodes[3]]
+    assert match(nodes, links, [(0, 0), (1000, 0)], shape) == [3, 4]
+
+
+def test_nearest_road_is_preferred():
+    nodes = {1: (0, 0), 2: (0, 40), 3: (1000, 0), 4: (1000, 40)}
+    links = [(1, 3, 0), (2, 4, 0)]
+    assert match(nodes, links, [(100, 5), (500, 5), (900, 5)]) == [1]
+    assert match(nodes, links, [(100, 35), (500, 35), (900, 35)]) == [2]
+
+
+def test_every_pattern_is_matched_on_load(empty_project, tmp_path):
+    longitudes = [-43.200, -43.195, -43.190, -43.185]
+    with empty_project.transaction():
+        for start, end in zip(longitudes[:-1], longitudes[1:], strict=True):
+            empty_project.tables.links.insert(
+                geometry=LineString([(start, -22.9), (end, -22.9)]),
+                modes="ct",
+                link_type="default",
+                direction=0,
+                speed_ab=30,
+                speed_ba=30,
+            )
+    tables = base_tables()
+    for stop, lon in {"A": -43.1986, "B": -43.1936, "C": -43.1926, "D": -43.1876}.items():
+        add_stop(tables, stop, -22.90005, lon)
+    add_trip(tables, "R1", "T1", [("A", 28800, 28800), ("B", 29100, 29100)])
+    add_trip(tables, "R2", "T2", [("C", 28800, 28800), ("D", 29100, 29100)])
+
+    gtfs = import_feed(empty_project, tables, tmp_path / "feed.zip", set_allow_map_match=True)
+
+    links = [pattern.pattern_mapping.link_id.tolist() for pattern in gtfs.select_patterns.values()]
+    assert links == [[1, 2], [2, 3]]

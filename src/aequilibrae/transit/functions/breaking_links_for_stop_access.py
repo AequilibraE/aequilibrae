@@ -90,7 +90,8 @@ def split_links_at_stops(
 
     if valid_splits.empty:
         logging.debug("No valid splits found within tolerance? The map-matching will likely fail.")
-        return (links.copy(), gpd.GeoDataFrame([], columns=["node_id", "geometry"], crs=links.crs))
+        no_nodes = gpd.GeoDataFrame({"node_id": np.array([], dtype=np.int64)}, geometry=[], crs=links.crs)
+        return (links.assign(original_id=links.link_id, distance=links.geometry.length), no_nodes)
 
     # Identify unique split locations per link
     # A point maps to (link_id, distance).
